@@ -33,14 +33,24 @@ export class Engine implements AudioEngine {
   constructor(o: { ctx?: BaseAudioContext; sync?: boolean } = {}) {
     this.lib = new Library(o.sync); this.live = !o.ctx; if (o.ctx) { this.ctx = o.ctx; this.graph(); return; }
     const go = () => { this.unlock(); if (this.ctx && this.ctx.state === 'running') for (const n of ['pointerdown', 'keydown', 'touchend']) removeEventListener(n, go, true); }; for (const n of ['pointerdown', 'keydown', 'touchend']) addEventListener(n, go, true);
-    document.addEventListener('visibilitychange', () => { const c = this.ctx as AudioContext | null; if (!c) return; if (document.hidden) void c.suspend(); else void c.resume(); });
+    document.addEventListener('visibilitychange', () => { const c = this.ctx as AudioContext | null; if (!c) return; if (document.hidden) void c.suspend(); else if (!this.paused) void c.resume(); });
     for (const id of UI_IDS) for (let v = 0; v < UI_VAR; v++) this.lib.request(`ui:${id}#${v}`, 6); for (const k of SHUTTER_KINDS) for (let v = 0; v < SHUTTER_VARIANTS; v++) this.lib.request(`shutter:${k}#${v}`, 5); for (const s of SURFACES) for (let v = 0; v < STEP_VARIANTS; v++) this.lib.request(`step:${s}#${v}`, 3);
   }
   // ---------- graph ----------
   unlock() {
     if (!this.ctx) { const C = (window.AudioContext ?? (window as any).webkitAudioContext) as typeof AudioContext | undefined; if (!C) return; try { this.ctx = new C({ latencyHint: 'interactive' }); } catch { return; } this.graph(); if (this.wantMenu) this.music('menu'); this.timer = window.setInterval(() => { if (this.ctx!.state === 'running') this.pump(this.ctx!.currentTime); }, 80); }
-    const c = this.ctx as AudioContext; if (c.state !== 'running' && !document.hidden) void c.resume?.();
+    const c = this.ctx as AudioContext; if (c.state !== 'running' && !document.hidden && !this.paused) void c.resume?.();
   }
+  private paused = false; private side: AudioContext | null = null;
+  /** the whole context stops, so voices, loops and reverb tails carry on exactly where they were */
+  setPaused(on: boolean) {
+    if (on === this.paused) return; this.paused = on; const c = this.ctx as AudioContext | null; if (!c || !this.live) return; this.tick();
+    if (on) { const g = this.master.gain; g.cancelScheduledValues(this.now); g.setTargetAtTime(0, this.now, 0.012); setTimeout(() => { if (this.paused) void c.suspend(); }, 70); return; }
+    /* the place was left while paused: nothing of it may ring on */ if (this.ambId === null) for (const v of [...this.voices]) if (v.o.bus === this.world || v.o.bus === this.sfx) { try { v.src.stop(); } catch { /* not started */ } v.kill(); }
+    this.lastHear = performance.now(); const go = () => { this.tick(); this.master.gain.cancelScheduledValues(this.now); this.setVolume(this.vol[0], this.vol[1]); }; if (document.hidden) go(); else void c.resume().then(go);
+  }
+  /** menu clicks while the world is frozen */
+  private sideClick(key: string, gain: number, rate: number) { const s = this.lib.get(key); if (!s) return; try { const c = (this.side ??= new AudioContext()), g = c.createGain(), n = c.createBufferSource(); if (c.state !== 'running') void c.resume(); n.buffer = s.b; n.playbackRate.value = rate; g.gain.value = gain * Math.pow(this.vol[0] / 0.8, 2); n.connect(g); g.connect(c.destination); n.start(); } catch { /* sound is optional */ } }
   private graph() {
     const c = this.ctx!, G = (to: AudioNode | null, v = 1) => { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }; this.now = c.currentTime;
     // master -> glue/limiter (its built-in make-up gain undone) -> soft ceiling just under full scale
@@ -56,7 +66,7 @@ export class Engine implements AudioEngine {
   private variant(id: string, n: number) { if (n < 2) return 0; const last = this.lastVar.get(id) ?? -1; let v = Math.floor(Math.random() * (last < 0 ? n : n - 1)); if (last >= 0 && v >= last) v++; this.lastVar.set(id, v); return v; }
   private tight(key: string, bus: GainNode, gain: number, o: { rate?: number; pan?: number; wet?: number } = {}) { if (!this.ctx) return; this.tick(); const s = this.lib.get(key); if (!s) { this.lib.request(key, 9); return; } new Voice(this, s, { bus, gain, ...o }); }
   private tick() { if (this.live && this.ctx) this.now = this.ctx.currentTime; }
-  ui(id: (typeof UI_IDS)[number]) { this.tick(); if (!UI_IDS.includes(id)) return; const l = this.lastUi.get(id) ?? -1; if (this.now - l < (id === 'hover' ? 0.045 : 0.018)) return; this.lastUi.set(id, this.now); const still = id === 'focus' || id === 'success' || id === 'level' || id === 'error'; this.tight(`ui:${id}#${this.variant(id, UI_VAR)}`, this.uiBus, still ? 1 : db(rand(-1.5, 0.5)), { rate: still ? 1 : rand(0.97, 1.03) }); }
+  ui(id: (typeof UI_IDS)[number]) { this.tick(); if (!UI_IDS.includes(id)) return; if (this.paused) { if (id !== 'raise' && id !== 'lower') this.sideClick(`ui:${id}#${this.variant(id, UI_VAR)}`, id === 'hover' ? 0.7 : 0.9, 1); return; } const l = this.lastUi.get(id) ?? -1; if (this.now - l < (id === 'hover' ? 0.045 : 0.018)) return; this.lastUi.set(id, this.now); const still = id === 'focus' || id === 'success' || id === 'level' || id === 'error'; this.tight(`ui:${id}#${this.variant(id, UI_VAR)}`, this.uiBus, still ? 1 : db(rand(-1.5, 0.5)), { rate: still ? 1 : rand(0.97, 1.03) }); }
   shutter(kind: string, t: number) {
     if (!this.ctx) return; this.tick(); if (!(SHUTTER_KINDS as string[]).includes(kind)) kind = 'mirrorless'; const s = this.lib.get(`shutter:${kind}#${this.variant(kind, SHUTTER_VARIANTS)}`); if (!s?.cuts) { this.lib.request(`shutter:${kind}#0`, 9); return; }
     const [oe, ce, lag, gap] = s.cuts, n0 = this.now + 0.002, shut = n0 + lag + Math.min(Math.max(t, 0.0035), 60), rate = rand(0.985, 1.015), gain = db(rand(-0.9, 0.5)), base = { bus: this.sfx, rate, wet: 0.16 }; new Voice(this, s, { ...base, gain, when: n0, dur: oe }); new Voice(this, s, { ...base, gain, when: shut, offset: oe, dur: ce - oe, fadeIn: 0.0002 });

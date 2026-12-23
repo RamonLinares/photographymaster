@@ -2,12 +2,13 @@
 import type { UI } from './app'; import { h, fill, kbd, icon, btn } from './dom';
 interface Step { title: string; text: string; touch?: string; keys: string[]; done: () => boolean; enter?: () => void }
 export class Tour {
-  el = h('section', { class: 'slip tour', 'aria-live': 'polite' }); active = false; private i = -1; private steps: Step[] = []; private hold = 0; private shots = 0; private d0 = 0; private y0 = 0; private a0 = 0; private s0 = 0; private t = 0;
+  el = h('section', { class: 'slip tour', 'aria-live': 'polite' }); active = false; private i = -1; private steps: Step[] = []; private hold = 0; private shots = 0; private d0 = 0; private y0 = 0; private a0 = 0; private s0 = 0; private f0 = 50; private t = 0;
   constructor(private ui: UI) {
     const g = ui.game; this.el.hidden = true; g.on('photo', () => { this.shots++; }); const p = g.player, s = () => g.gear.settings; const has = (m: 'A' | 'S') => g.gear.body.modes.includes(m);
     this.steps = [
       { title: 'Take a walk', text: 'Look around with the mouse and walk a few metres.', touch: 'Drag on the left to walk and on the right to look.', keys: ['W', 'A', 'S', 'D'], enter: () => { this.d0 = g.store.data.stats.distance; this.y0 = p.yaw; }, done: () => g.store.data.stats.distance - this.d0 > 4 },
       { title: 'Raise the camera', text: 'Right click, or press F. Do it again to lower the camera.', touch: 'Tap the camera button.', keys: ['Right click', 'F'], done: () => p.aiming && p.aimBlend > 0.9 },
+      { title: 'Zoom in', text: 'Scroll the mouse wheel, or hold + and \u2212. A longer focal length brings the subject closer.', touch: 'Pinch the picture to zoom.', keys: ['Scroll', '+', '\u2212'], enter: () => { this.f0 = s().focal; }, done: () => g.gear.lens.fMin === g.gear.lens.fMax || Math.abs(Math.log(s().focal / this.f0)) > 0.12 },
       { title: 'Half-press to focus', text: 'Put the brackets on something and hold Shift. Green means it will be sharp.', touch: 'Tap your subject in the frame. Green means it will be sharp.', keys: ['Shift'], done: () => p.aiming && g.view.focusOk && (g.view.half || ui.touch) },
       { title: 'Take the picture', text: 'Breathe out, then click.', touch: 'Press the shutter button.', keys: ['Click'], enter: () => { this.shots = 0; }, done: () => this.shots > 0 },
       { title: 'Open the aperture', text: 'Press Q a few times. A low f-number, in yellow, lets in more light and blurs the background.', touch: 'Tap the yellow number, then minus.', keys: ['Q'], enter: () => { if (has('A')) { g.setSetting('mode', 'A'); g.setSetting('aperture', 8); } this.a0 = s().aperture; }, done: () => !has('A') || Math.abs(Math.log2(s().aperture / this.a0)) > 0.25 && s().mode === 'A' || s().mode === 'M' && s().aperture !== this.a0 },

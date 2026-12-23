@@ -45,7 +45,7 @@ Photos and progress stay in your browser. Nothing is uploaded.
 | Right click or `F` | Raise or lower the camera (`Esc` also lowers it) |
 | Click | Take the picture |
 | `Q` `E` / `Z` `X` / `T` `Y` | Aperture / shutter speed / ISO |
-| Mouse wheel | Zoom |
+| Mouse wheel, or `+` `-` | Zoom, with the camera raised and a zoom lens |
 | `H` / `J` / `G` / `P` | Hint / missions / gear / last photo |
 
 The full list is under About in the main menu.

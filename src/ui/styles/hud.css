@@ -53,3 +53,6 @@ body:not([data-screen=play]) .moments{display:none}
 
 .vf-exit{all:unset;position:absolute;right:1rem;bottom:calc(100% - var(--fy) + .55rem);display:flex;gap:.45rem;align-items:center;white-space:nowrap;font-size:.86rem;color:#d5d9d8;cursor:pointer;pointer-events:auto}.vf-exit:focus-visible{outline:2px solid currentColor;outline-offset:4px}.touch-ui .vf-exit{display:none}
 @media (max-aspect-ratio:95/100),(max-height:480px){.vf-exit{bottom:auto;top:.5rem}}
+
+.vf-top .vt-m{display:flex;gap:.9rem;align-items:center}.vz{display:none;align-items:center;gap:.4rem;font-size:.78rem;color:#c3c8c7}.vz.on{display:flex}.vz small{font-size:inherit}.vz-b{position:relative;width:5.5rem;height:2px;background:rgba(255,255,255,.35);border-radius:1px}.vz-b i{position:absolute;top:50%;width:.6rem;height:.6rem;margin:-.3rem 0 0 -.3rem;border-radius:50%;background:#fff}.vz em{font-style:normal;margin-left:.35rem}.touch-ui .vz em{display:none}
+@media (max-width:1000px){.vz em{display:none}}@media (max-aspect-ratio:95/100),(max-height:480px){.vz-b{width:3rem}}

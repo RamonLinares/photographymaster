@@ -40,7 +40,7 @@ export class Game extends Emitter {
   private applyResScale() { this.quality.pixelRatio = QUALITY[this.quality.level].pixelRatio * this.resScale; this.resize(); }
   resize() { this.pipeline.setSize(innerWidth, innerHeight); }
   setQuality(l: Quality['level']) { Object.assign(this.quality, QUALITY[l]); this.resScale = 1; this.store.data.settings.quality = l; this.store.save(); this.resize(); this.emit('settings', undefined); }
-  setState(to: GameState) { const from = this.state; if (from === to) return; this.state = to; this.input.enabled = to === 'playing'; if (to !== 'playing') { this.input.clear(); this.input.unlock(); this.toggleAim = this.rWas = false; this.setAim(false); } this.emit('state', { from, to }); }
+  setState(to: GameState) { const from = this.state; if (from === to) return; this.state = to; this.input.enabled = to === 'playing'; if (to !== 'playing') { this.input.clear(); this.input.unlock(); this.toggleAim = this.rWas = false; this.setAim(false); } this.audio?.setPaused(!!this.stage && to !== 'playing' && to !== 'loading' && to !== 'stages' && to !== 'title'); this.emit('state', { from, to }); }
   resume() { if (this.stage) { this.setState('playing'); this.input.lock(); } }
   // ---------- gear ----------
   setBody(b: CameraBody) { this.gear.body = b; if (b.fixedLens) this.gear.lens = lensById(b.fixedLens) ?? this.gear.lens; else if (!lensFits(this.gear.lens, b)) this.gear.lens = LENSES.find(l => lensFits(l, b) && l.cls === 'standard') ?? LENSES.find(l => lensFits(l, b))!; this.applyGear(); }
@@ -115,7 +115,8 @@ export class Game extends Emitter {
     /* right button: hold to look, tap to keep the camera up, press again to lower it */ if (i.mouseR && !this.rWas) { this.rWas = true; this.rAt = performance.now(); if (this.toggleAim) this.lowerCamera(); } else if (!i.mouseR && this.rWas) { this.rWas = false; if (!this.rSkip && performance.now() - this.rAt < 260) this.toggleAim = true; this.rSkip = false; }
     if (i.pressed('Escape') && (this.player.aiming || performance.now() - this.escAt < 350)) { if (this.player.aiming) this.lowerCamera(); i.eat('Escape'); } const want = (i.mouseR && !this.rSkip) || this.toggleAim; this.setAim(want); const w = i.takeWheel(); if (i.pressed('KeyV')) this.player.firstPerson = !this.player.firstPerson;
     if (this.player.aiming) { const hp = i.down('ShiftLeft') || i.down('ShiftRight'); if (hp && !v.half && v.focusOk) this.audio?.ui('focus'); v.half = hp;
-      if (w) { if (s.focusMode === 'MF' && !i.down('AltLeft') && (this.gear.lens.fMin === this.gear.lens.fMax || i.down('KeyR'))) this.adjust('focus', -w); else if (i.down('KeyR')) this.adjust('focus', -w); else this.adjust('focal', -w * 1.5); }
+      if (w) { if (s.focusMode === 'MF' && !i.down('AltLeft') && (this.gear.lens.fMin === this.gear.lens.fMax || i.down('KeyR'))) this.adjust('focus', -w); else if (i.down('KeyR')) this.adjust('focus', -w); else this.zoom(-w * 1.5); }
+      const z = i.axis('Minus', 'Equal', 'NumpadSubtract', 'NumpadAdd'); if (z) this.zoom(z * dt * 16);
       const st = (k: string, a: Parameters<Game['adjust']>[0], d: number) => { if (i.pressed(k)) this.adjust(a, d); }; st('KeyQ', 'aperture', -1); st('KeyE', 'aperture', 1); st('KeyZ', 'shutter', -1); st('KeyX', 'shutter', 1); st('KeyT', 'iso', -1); st('KeyY', 'iso', 1); st('Comma', 'ev', -1); st('Period', 'ev', 1);
       if (i.pressed('KeyM')) { const m = this.gear.body.modes; this.setSetting('mode', m[(m.indexOf(s.mode) + 1) % m.length]); } if (i.pressed('KeyN') && this.gear.body.af !== 'none') { const m = ['AF-S', 'AF-C', 'MF'] as const; this.setSetting('focusMode', m[(m.indexOf(s.focusMode) + 1) % 3]); } if (i.pressed('KeyO')) this.setSetting('orientation', s.orientation === 'landscape' ? 'portrait' : 'landscape'); if (i.pressed('KeyB')) this.setSetting('burst', !s.burst); if (i.pressed('KeyL')) this.setSetting('flash', !s.flash); if (i.pressed('KeyI')) { this.setSetting('autoIso', !s.autoIso); }
       if (i.pressed('KeyU')) this.cycleWb();
@@ -125,6 +126,9 @@ export class Game extends Emitter {
     } else if (i.clicked()) { this.toggleAim = true; }
     if (i.pressed('KeyH') || i.pressed('Slash')) this.requestHelp(); for (const k of ['Tab', 'KeyG', 'KeyP', 'KeyJ', 'Escape', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6']) if (i.pressed(k)) this.emit('key', k);
   }
+  private primeAt = -1e9;
+  /** turns the zoom ring; a prime lens explains itself */
+  private zoom(d: number) { const l = this.gear.lens; if (l.fMin !== l.fMax) { this.adjust('focal', d); return; } const n = performance.now(); if (n - this.primeAt > 6000) { this.primeAt = n; this.emit('toast', { msg: `This lens is always ${l.fMin} mm. Walk closer or further, or press G for a zoom lens.` }); } }
   toggleAim = false; private rWas = false; private rSkip = false; private rAt = 0; private escAt = -1e9;
   /** back to walking, however the camera was raised */
   lowerCamera() { this.toggleAim = false; this.rSkip = this.input.mouseR; this.escAt = performance.now(); this.setAim(false); }

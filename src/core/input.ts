@@ -6,7 +6,7 @@ export class Input {
     el.addEventListener('mousedown', e => { if (!this.enabled) return; if (!this.locked) { this.lock(); this.drag = true; if (e.button === 0) return; } if (e.button === 0) { this.mouseL = true; this.hitL = true; } if (e.button === 2) this.mouseR = true; });
     addEventListener('mouseup', e => { if (e.button === 0) this.mouseL = false; if (e.button === 2) this.mouseR = false; this.drag = false; }); el.addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('mousemove', e => { if (this.enabled && (this.locked || this.drag)) { this.lx += Math.max(-150, Math.min(150, e.movementX)); this.ly += Math.max(-150, Math.min(150, e.movementY)); } });
-    el.addEventListener('wheel', e => { if (!this.enabled) return; e.preventDefault(); this.wheel += Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 40 + 0.4); }, { passive: false });
+    el.addEventListener('wheel', e => { if (!this.enabled) return; e.preventDefault(); const d = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 33 : 1); /* a wheel jumps in notches, a trackpad sends many small moves; pinching arrives as ctrl + wheel */ this.wheel += Math.sign(e.deltaY) * (e.ctrlKey ? Math.min(1.5, d / 8) : d >= 40 ? Math.min(3, d / 40 + 0.4) : d / 45); }, { passive: false });
     document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === el; if (this.locked && !l && this.enabled) this.onLockLost?.(); this.locked = l; });
   }
   lock() { try { const p: any = this.el.requestPointerLock(); p?.catch?.(() => {}); } catch { /* unsupported */ } }
