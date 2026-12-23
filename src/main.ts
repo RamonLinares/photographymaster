@@ -1,0 +1,3 @@
+import { Game } from './core/game'; import { mountUI } from './ui/ui'; import { createAudio } from './audio/audio'; import type { StageId } from './core/types';
+const canvas = document.getElementById('gl') as HTMLCanvasElement; const game = new Game(canvas); (window as any).__game = game; const q = new URLSearchParams(location.search);
+if (q.get('q')) game.setQuality(q.get('q') as any); if (!q.has('mute')) game.audio = createAudio(); mountUI(document.getElementById('ui')!, game); game.start(); const s = q.get('stage') as StageId | null; if (s) void game.loadStage(s).then(() => { (window as any).__ready = true; }).catch(e => { console.error(e); (window as any).__error = String(e?.stack ?? e); });

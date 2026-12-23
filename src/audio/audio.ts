@@ -1,0 +1,4 @@
+import type * as THREE from 'three'; import type { EnvSpec } from '../core/types';
+export interface SoundHandle { stop(): void; move(p: THREE.Vector3): void }
+export interface AudioEngine { unlock(): void; setVolume(master: number, music: number): void; setAmbience(id: string | null, env?: EnvSpec): void; play(id: string, pos?: THREE.Vector3, o?: { volume?: number; loop?: boolean; rate?: number }): SoundHandle; ui(id: 'dial' | 'raise' | 'lower' | 'focus' | 'click' | 'hover' | 'back' | 'success' | 'level' | 'error'): void; shutter(kind: string, t: number): void; step(surface: string, gain: number): void; music(id: 'menu' | null): void; listener(cam: THREE.Camera, dt: number): void }
+export function createAudio(): AudioEngine { const h = { stop() {}, move() {} }; return { unlock() {}, setVolume() {}, setAmbience() {}, play: () => h, ui() {}, shutter() {}, step() {}, music() {}, listener() {} }; }

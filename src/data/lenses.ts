@@ -1,0 +1,5 @@
+import type { CameraBody, Lens } from '../core/types';
+export const LENSES: Lens[] = [{ id: 'aria-24-70', name: 'Aria 24-70mm f/2.8', maker: 'Aria', cls: 'zoom', mounts: ['aria'], fMin: 24, fMax: 70, apWide: 2.8, apTele: 2.8, apMin: 22, minFocus: 0.35, blades: 9, stabil: 0, distortion: 0.02, vignette: 0.3, ca: 0.1, flare: 0.2, sharp: 0.95, swirl: 0, weight: 800, length: 120, diameter: 88, blurb: 'Workhorse zoom.', bestFor: ['event', 'reporter'], price: 2300 },
+ { id: 'aria-70-200', name: 'Aria 70-200mm f/2.8', maker: 'Aria', cls: 'zoom', mounts: ['aria'], fMin: 70, fMax: 200, apWide: 2.8, apTele: 2.8, apMin: 22, minFocus: 0.9, blades: 9, stabil: 4, distortion: 0, vignette: 0.25, ca: 0.05, flare: 0.1, sharp: 0.95, swirl: 0, weight: 1100, length: 200, diameter: 90, blurb: 'Sideline staple.', bestFor: ['sports'], price: 2700 }];
+export const lensById = (id: string) => LENSES.find(l => l.id === id);
+export const lensFits = (l: Lens, b: CameraBody) => b.fixedLens ? l.id === b.fixedLens : l.mounts.some(m => b.mounts.includes(m));

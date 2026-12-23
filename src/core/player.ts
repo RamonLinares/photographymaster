@@ -1,0 +1,36 @@
+/** The photographer: third-person walking, first-person viewfinder, camera boom, handheld sway. */
+import * as THREE from 'three';
+import type { Colliders } from './colliders'; import type { PlayerView, StageInstance } from './types'; import type { Input } from './input';
+export class Player implements PlayerView {
+  position = new THREE.Vector3(); forward = new THREE.Vector3(0, 0, -1); yaw = 0; pitch = 0; aiming = false; crouch = false; speed = 0; noise = 0;
+  /** 0 = third person, 1 = in the viewfinder */ aimBlend = 0; firstPerson = false; eye = 1.66; bodyYaw = 0; vel = new THREE.Vector3(); weight = 1200; steady = 0; breath = 1;
+  panVel = new THREE.Vector2(); tilt = 0; private sway = 0; private boom = 3.1; private py = 0; private pp = 0; private stepDist = 0; onStep: (() => void) | null = null; /** sensitivity multiplier from settings */ sens = 1; invertY = false;
+  update(dt: number, input: Input, stage: StageInstance, col: Colliders, cam: THREE.PerspectiveCamera, fovAim: number, fovWalk: number) {
+    const zoomK = this.aimBlend > 0.5 ? Math.min(1, fovAim / 60) : 1; const lk = input.takeLook(); this.yaw -= lk.x * 0.0022 * zoomK * this.sens; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - lk.y * 0.0022 * zoomK * this.sens * (this.invertY ? -1 : 1)));
+    if (input.pressed('KeyC')) this.crouch = !this.crouch;
+    const mx = input.axis('KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight') + input.moveX, mz = input.axis('KeyW', 'KeyS', 'ArrowUp', 'ArrowDown') + input.moveZ; const len = Math.hypot(mx, mz);
+    const run = (input.down('ShiftLeft') || input.down('ShiftRight')) && !this.aiming && !this.crouch; const load = Math.max(0.72, 1 - (this.weight - 1000) / 16000); const max = (this.aiming ? 1.3 : run ? 5.4 : this.crouch ? 1.1 : 2.3) * load;
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let tx = 0, tz = 0; if (len > 0.01) { const k = Math.min(1, len) / len * max; tx = (mx * c + mz * s) * k; tz = (-mx * s + mz * c) * k; }
+    const a = 1 - Math.exp(-dt * (len > 0.01 ? 9 : 12)); this.vel.x += (tx - this.vel.x) * a; this.vel.z += (tz - this.vel.z) * a;
+    const p = { x: this.position.x + this.vel.x * dt, z: this.position.z + this.vel.z * dt }; const b = stage.bounds; p.x = Math.max(b.minX, Math.min(b.maxX, p.x)); p.z = Math.max(b.minZ, Math.min(b.maxZ, p.z));
+    col.resolve(p, 0.32, this.position.y, this.position.y + 1.7); const g0 = stage.groundHeight(p.x, p.z), rise = g0 - this.position.y, hd = Math.hypot(p.x - this.position.x, p.z - this.position.z); if (rise > 0.5 && rise > hd * 1.6) { p.x = this.position.x; p.z = this.position.z; }
+    this.speed = dt > 0 ? Math.hypot(p.x - this.position.x, p.z - this.position.z) / dt : 0; this.position.x = p.x; this.position.z = p.z; const gy = col.floor(p.x, p.z, this.position.y, stage.groundHeight(p.x, p.z)); this.position.y += (gy - this.position.y) * (1 - Math.exp(-dt * 14));
+    this.noise += ((this.crouch ? 0.15 : 0.35) + this.speed * (this.crouch ? 0.12 : 0.2) - this.noise) * Math.min(1, dt * 2); this.stepDist += this.speed * dt; if (this.stepDist > (run ? 1.15 : 0.75)) { this.stepDist = 0; this.onStep?.(); }
+    this.eye += ((this.crouch ? 0.82 : 1.66) - this.eye) * (1 - Math.exp(-dt * 9)); this.aimBlend += ((this.aiming || this.firstPerson ? 1 : 0) - this.aimBlend) * (1 - Math.exp(-dt * 13)); if (this.aimBlend > 0.995) this.aimBlend = 1; if (this.aimBlend < 0.005) this.aimBlend = 0;
+    const holding = this.aiming && input.down('Space') && this.breath > 0.02; this.breath = Math.max(0, Math.min(1, this.breath + (holding ? -dt / 5 : dt / 4))); this.steady += ((holding ? 1 : 0) - this.steady) * Math.min(1, dt * 5);
+    if (this.aiming || this.firstPerson) this.bodyYaw = this.yaw; else if (this.speed > 0.2) { const want = Math.atan2(-this.vel.x, -this.vel.z); let e = want - this.bodyYaw; e = Math.atan2(Math.sin(e), Math.cos(e)); this.bodyYaw += e * (1 - Math.exp(-dt * 10)); }
+    this.forward.set(-s * Math.cos(this.pitch), Math.sin(this.pitch), -c * Math.cos(this.pitch));
+    // smoothed pan speed: the photo capture continues this motion through the exposure
+    if (dt > 0) { const k = 1 - Math.exp(-dt * 12); this.panVel.x += ((this.yaw - this.py) / dt - this.panVel.x) * k; this.panVel.y += ((this.pitch - this.pp) / dt - this.panVel.y) * k; } this.py = this.yaw; this.pp = this.pitch;
+    this.tilt += ((this.aiming ? input.axis('BracketLeft', 'BracketRight') * 0.35 : 0) - this.tilt) * Math.min(1, dt * 5);
+    this.sway += dt; const e = this.easeAim(); const amp = (0.0011 + this.speed * 0.0012) * (this.crouch ? 0.55 : 1) * (1 - this.steady * 0.85) * e; const sy = (Math.sin(this.sway * 1.1) + Math.sin(this.sway * 2.3 + 1) * 0.5) * amp, sp = (Math.sin(this.sway * 1.7 + 2) + Math.sin(this.sway * 0.7) * 0.7) * amp;
+    // camera placement
+    const head = new THREE.Vector3(this.position.x, this.position.y + this.eye + (e > 0.5 ? Math.abs(Math.sin(this.stepDist * 4)) * 0.015 * Math.min(1, this.speed) : 0), this.position.z);
+    const back = new THREE.Vector3(s * Math.cos(this.pitch * 0.85), -Math.sin(this.pitch * 0.85), c * Math.cos(this.pitch * 0.85)); const side = new THREE.Vector3(c, 0, -s); const pivot = head.clone().addScaledVector(side, 0.48).add(new THREE.Vector3(0, 0.06, 0));
+    let want = 3.1; for (let d = 0.4; d <= 3.1; d += 0.2) { const q = pivot.clone().addScaledVector(back, d); const t = { x: q.x, z: q.z }; if (q.y < stage.groundHeight(q.x, q.z) + 0.15 || col.resolve(t, 0.18, q.y - 0.4, q.y + 0.1)) { want = Math.max(0.35, d - 0.25); break; } }
+    this.boom += (want - this.boom) * (want < this.boom ? 1 : 1 - Math.exp(-dt * 4)); const third = pivot.addScaledVector(back, this.boom);
+    cam.position.lerpVectors(third, head, e); cam.rotation.set(this.pitch + sp, this.yaw + sy, this.tilt * e, 'YXZ'); cam.fov = fovWalk + (fovAim - fovWalk) * (this.aiming ? e : 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  }
+  easeAim() { const t = this.aimBlend; return t * t * (3 - 2 * t); }
+  teleport(x: number, z: number, yaw: number, pitch = 0, stage?: StageInstance) { this.position.set(x, stage ? stage.groundHeight(x, z) : 0, z); this.yaw = this.bodyYaw = this.py = yaw; this.pitch = this.pp = pitch; this.vel.set(0, 0, 0); this.panVel.set(0, 0); }
+}
