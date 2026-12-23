@@ -2,8 +2,8 @@
  *  - every lamp is baked at load into two small maps over the ground plan (colour of the light, and where it comes from). All standard materials read them.
  *  - five real point lights and one shadow-casting spot follow the photographer for highlights and shadows. */
 import * as THREE from 'three'; import type { StageContext } from '../../core/types'; import { clamp, REST, STUDIO, V } from './plan';
-export interface Lamp { p: THREE.Vector3; c: number; /** strength */ i: number; /** softness, m */ s?: number; /** may use a real light */ real?: number; d?: number; day?: boolean }
-export interface KeyZone { p: THREE.Vector3; t: THREE.Vector3; c: number; i: number; angle: number; pen: number; d: number; at: THREE.Vector3; r: number }
+export interface Lamp { p: THREE.Vector3; c: number; /** strength */ i: number; /** softness, m */ s?: number; /** may use a real light */ real?: number; d?: number; day?: boolean; /** live multiplier, for fires */ flick?: () => number }
+export interface KeyZone { p: THREE.Vector3; t: THREE.Vector3; c: number; i: number; angle: number; pen: number; d: number; at: THREE.Vector3; r: number; k?: () => number }
 const X0 = -13, Z0 = -64, WX = 38, WZ = 132, NX = 95, NZ = 330;
 const inStudio = (x: number, z: number) => x < REST.split && x > REST.x0 - .5 && z < REST.z1 - .4 && z > REST.z0 - .5, inRest = (x: number, z: number) => x > REST.x0 - .5 && x < REST.x1 + .4 && z < REST.z1 - .3 && z > REST.z0 - .5;
 export function bakeField(lamps: Lamp[]) {
@@ -37,14 +37,14 @@ export function installField(scene: THREE.Scene, f: { E: THREE.Texture; D: THREE
 interface Slot { L: THREE.PointLight; a: Lamp | null; k: number }
 export function createLights(ctx: StageContext, all: Lamp[], zones: KeyZone[]) {
   const { scene, player } = ctx, lamps = all.filter(l => l.real), low = ctx.quality.level === 'low'; const slots: Slot[] = Array.from({ length: low ? 3 : 5 }, () => { const L = new THREE.PointLight(0xffffff, 0, 10, 1.9); scene.add(L); return { L, a: null, k: 0 }; });
-  const spot = new THREE.SpotLight(0xffffff, 0, 14, .7, .5, 1.7); spot.castShadow = !low; spot.shadow.mapSize.setScalar(1536); spot.shadow.bias = -.0004; spot.shadow.normalBias = .012; spot.shadow.radius = 4; spot.shadow.camera.near = .2; scene.add(spot, spot.target); let zone: KeyZone | null = null, zk = 0, first = 3; const eye = V(), fw = V(); /** extra flicker for fires: set by the cast */ const boost = new Map<string, number>();
-  return { spot, boost, update(dt: number) {
+  const spot = new THREE.SpotLight(0xffffff, 0, 14, .7, .5, 1.7); spot.castShadow = !low; spot.shadow.mapSize.setScalar(1536); spot.shadow.bias = -.0004; spot.shadow.normalBias = .012; spot.shadow.radius = 4; spot.shadow.camera.near = .2; scene.add(spot, spot.target); let zone: KeyZone | null = null, zk = 0, first = 3; const eye = V(), fw = V();
+  return { spot, update(dt: number) {
     fw.set(player.forward.x, 0, player.forward.z); if (fw.lengthSq() < .02) fw.set(0, 0, 0); else fw.normalize(); eye.copy(player.position).addScaledVector(fw, player.aiming ? 5 : 4);
     const score = (a: Lamp) => { const bx = a.p.x - player.position.x, bz = a.p.z - player.position.z, bd = Math.hypot(bx, bz), behind = bd > 5 && bx * fw.x + bz * fw.z < 0; const d2 = (a.p.x - eye.x) ** 2 + (a.p.z - eye.z) ** 2; if (inRest(a.p.x, a.p.z) !== inRest(player.position.x, player.position.z) && bd > 6) return .01 * a.real! / (d2 + 9); return (behind ? .1 : 1) * a.real! / (d2 + 9); };
     const best = lamps.map(a => ({ a, s: score(a) * (slots.some(s => s.a === a) ? 1.35 : 1) })).sort((p, q) => q.s - p.s).slice(0, slots.length).map(x => x.a);
-    for (const s of slots) { if (s.a && best.includes(s.a)) s.k = Math.min(1, s.k + dt * 2.5); else { s.k -= dt * 3; if (s.k <= 0 || !s.a) { const n = best.find(a => !slots.some(o => o.a === a)); s.a = n ?? null; s.k = 0; if (n) { s.L.position.copy(n.p); s.L.color.setHex(n.c); s.L.distance = n.d ?? 9; } } } if (first) s.k = s.a ? 1 : 0; s.L.intensity = s.a ? s.a.real! * clamp(s.k) : 0; }
+    for (const s of slots) { if (s.a && best.includes(s.a)) s.k = Math.min(1, s.k + dt * 2.5); else { s.k -= dt * 3; if (s.k <= 0 || !s.a) { const n = best.find(a => !slots.some(o => o.a === a)); s.a = n ?? null; s.k = 0; if (n) { s.L.position.copy(n.p); s.L.color.setHex(n.c); s.L.distance = n.d ?? 9; } } } if (first) s.k = s.a ? 1 : 0; s.L.intensity = s.a ? s.a.real! * clamp(s.k) * (s.a.flick?.() ?? 1) : 0; }
     let z: KeyZone | null = null, zd = 1; for (const q of zones) { const d = Math.hypot(q.at.x - eye.x, q.at.z - eye.z) / q.r, e = Math.hypot(q.at.x - player.position.x, q.at.z - player.position.z) / q.r, m = Math.min(d, e * 1.05); if (m < zd) { zd = m; z = q; } }
-    if (z !== zone) { zk -= dt * 4; if (zk <= 0 || first) { zone = z; zk = first ? 1 : 0; if (zone) { spot.position.copy(zone.p); spot.target.position.copy(zone.t); spot.target.updateMatrixWorld(); spot.color.setHex(zone.c); spot.angle = zone.angle; spot.penumbra = zone.pen; spot.distance = zone.d; } } } else if (zone) zk = Math.min(1, zk + dt * 2.5); spot.intensity = zone ? zone.i * clamp(zk) : 0; if (first) first--;
+    if (z !== zone) { zk -= dt * 4; if (zk <= 0 || first) { zone = z; zk = first ? 1 : 0; if (zone) { spot.position.copy(zone.p); spot.target.position.copy(zone.t); spot.target.updateMatrixWorld(); spot.color.setHex(zone.c); spot.angle = zone.angle; spot.penumbra = zone.pen; spot.distance = zone.d; } } } else if (zone) zk = Math.min(1, zk + dt * 2.5); spot.intensity = zone ? zone.i * clamp(zk) * (zone.k?.() ?? 1) : 0; if (first) first--;
   } };
 }
 void STUDIO;

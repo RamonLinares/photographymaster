@@ -14,7 +14,7 @@ const kill = setTimeout(() => { console.error('TIMEOUT 280s'); b.process()?.kill
 try {
   const p = await b.newPage(); const errs = new Map(), E = s => errs.set(s, (errs.get(s) || 0) + 1); p.on('console', m => { if (m.type() === 'error' || /THREE|WebGL/.test(m.text()) && m.type() === 'warn') E(`[${m.type()}] ${m.text().slice(0, 700)}`); }); p.on('pageerror', e => E('[pageerror] ' + (e.stack || e).toString().slice(0, 900)));
   await p.evaluateOnNewDocument(() => { window.WebSocket = class { constructor() { this.readyState = 0; } addEventListener() {} removeEventListener() {} send() {} close() {} }; }); // no hot reload in the middle of a test
-  const tl = Date.now(); await p.goto(`http://localhost:${PORT}/?stage=hipster&q=high&mute`, { waitUntil: 'load', timeout: 60000 }); await p.waitForFunction('window.__ready||window.__error', { timeout: 200000, polling: 200 }); const er = await p.evaluate('window.__error'); if (er) throw new Error('LOAD ' + er); console.log('load ms', Date.now() - tl);
+  const tl = Date.now(); await p.goto(`http://localhost:${PORT}/?stage=hipster&q=${opt("q") || "high"}&mute`, { waitUntil: 'load', timeout: 60000 }); await p.waitForFunction('window.__ready||window.__error', { timeout: 200000, polling: 200 }); const er = await p.evaluate('window.__error'); if (er) throw new Error('LOAD ' + er); console.log('load ms', Date.now() - tl);
   await p.evaluate(() => {
     window.__manual = true; document.getElementById('ui').style.visibility = 'hidden'; const g = __game, P = g.player; const find = id => g.subjects.find(s => s.id === id), V = P.position.constructor; if (g.hero) g.hero.root.visible = false;
     window.R = {

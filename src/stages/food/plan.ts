@@ -10,7 +10,7 @@ export const DECK = { x0: -9, x1: -5.4, z0: -8, z1: 9, y: 3.9, sx0: -8.9, sx1: -
 export const REST = { x0: -8.4, x1: 7.9, z0: -53, z1: -40, h: 3.7, split: -1.9 };
 /** daylight corner of the restaurant */
 export const STUDIO = { flat: V(-4.86, .5, -44.6), hero: V(-5.35, .78, -47.7), tall: V(-5.25, .78, -50.2), macro: V(-4.6, 1.2, -51.85), window: V(-8.1, 1.95, -47.6), ww: 6.6, wh: 2.5 };
-export const CHEF = { x: 2.6, z: -46.05, top: 1.02, front: -44.75 };
+export const CHEF = { x: 2.6, z: -45.98, top: 1.026, front: -44.75 };
 export const TABLES: { x: number; z: number; len: number }[] = [{ x: 3.1, z: 6.4, len: 4.6 }, { x: 3.1, z: -5.9, len: 4.6 }];
 export const RAIL_DRINK = V(7.78, 1.27, -22.1);
 export type StallKind = 'skewers' | 'fruit' | 'dumplings' | 'taco' | 'wok' | 'noodles' | 'ramen' | 'pizza' | 'tea' | 'sweets' | 'icecream' | 'bar' | 'lanterns' | 'spice';
@@ -23,7 +23,7 @@ export const STALLS: StallAt[] = [
   { k: 'tea', side: -1, z: -18.2, w: 3.2, name: 'HIGH POUR TEA', c: 0x2c5a50, c2: 0xe8dcc0, fg: '#fbeec4' }, { k: 'sweets', side: 1, z: -17, w: 3.4, name: 'SUGAR HOUR', c: 0xb8486a, c2: 0xf8e6da, fg: '#fff0e0' },
   { k: 'icecream', side: -1, z: -25.4, w: 3.0, name: 'COLD MOON', c: 0x3f7f9c, c2: 0xf6f0e2, fg: '#ffffff' }, { k: 'bar', side: 1, z: -28.2, w: 3.8, name: 'LOW TIDE BAR', c: 0x17343c, c2: 0xc79a55, fg: '#ffd9a0' },
   { k: 'lanterns', side: -1, z: -32.6, w: 3.4, name: 'PAPER & WIRE', c: 0x7a2a1c, c2: 0xf0dcb4, fg: '#ffe0a0' }, { k: 'spice', side: 1, z: -35.2, w: 3.0, name: 'NINE SPICES', c: 0x8a5a1c, c2: 0xf0e0bc, fg: '#ffe9b8' }];
-export const SX = 4.9;
+export const SX = 4.15;
 export const stallAt = (k: StallKind) => STALLS.find(s => s.k === k)!;
 /** stall frame: front (customers) = local -z, cook stands at local z +.95 */
 export function place(s: StallAt) { const yaw = s.side < 0 ? W : E, o = V(s.side * SX, 0, s.z); const m = new THREE.Matrix4().makeRotationY(yaw).setPosition(o); return { yaw, o, m, p: (x: number, y: number, z: number) => V(x, y, z).applyMatrix4(m), /** yaw of somebody working the stall */ cook: yaw, guest: yaw + PI }; }
