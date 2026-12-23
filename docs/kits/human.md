@@ -2,7 +2,9 @@
 
 `src/kits/human.ts` (people), `src/kits/crowd.ts` (instanced crowds), `src/kits/hero.ts` (the photographer).
 Everything is generated in code. All state advances only through `update(dt)`; the same seed gives the same person.
-Test page: `tests/human.html?m=portrait|body|views|zoom|clips|seeds|outfits|crowd|hero|expr|perf|hair|lod|pairs`.
+Test page: `tests/human.html?m=portrait|body|views|zoom|clips|seeds|outfits|crowd|hero|expr|perf|hair|lod|pairs|hands|faces`.
+`m=hands` shows cut-off hands: `p=flat,spread,relaxed,half,grip,pole,fist,point`, `rows=back,palm,side`, `who=man,woman,child,old`, `skins=0.1,0.9`. `m=hero&at=person,height,distance,fov&aim=1` looks at the player's camera grip.
+`m=faces` shows portraits: `k=sex:age:skin:seed:expression:yaw[:g|b]` separated by commas (yaw in radians, `g` glasses, `b` beard), `c=columns`, `light=hard|soft`, `fov=`, `look=0` stops the gaze at the camera, `clay=1` or `clay=w` hides hair and colour to judge the shape, `eye=1` frames one eye.
 
 ## API
 
@@ -45,7 +47,7 @@ Measured on the development Mac while other agents were also using it.
 
 | | triangles | draw calls | 30 people created |
 |---|---|---|---|
-| hero | 26-34k, 31k on average, about 36k with a full beard (**over the 25k target**) | 4-5 | 2.3-2.7 s (**target was under 2 s**) |
+| hero | 39k on average: 13.2k head, 6,004 both hands, 1.3k eyes, the rest hair and clothes (31k before the new hands and faces) (**over the 25k target**) | 4-5 | 2.3-2.7 s (**target was under 2 s**) |
 | mid | about 10k | 4-5 | 1.5 s |
 | far | about 3.4k | 4 | 1.1 s |
 | autoLod merged body | about 2.8k | 1, plus 1 for its shadow | adds about 6 ms per person |
@@ -78,6 +80,14 @@ Measured on the development Mac while other agents were also using it.
 ## Tips
 
 - Seats: put the root under the hips. Seat height is about 0.46 m.
+- Hands (`hands.ts`, `handmap.ts`): one welded skin per hand with three joints per finger, 6,004 triangles for both in hero, 1,664 in mid, 724 in far. Creases, nails, tendons and veins come from two shared 1024 px maps made once in code (about 90 ms). Veins and wrinkles grow with age. The skeleton has 59 bones; the last finger joints are at the end, so older bone numbers did not move.
+- Faces (`head.ts`, `materials.ts`): one signed distance shape per person, varied by sex, age and seed (4 base faces for children and old people, 8 for others; odd ones have broader noses and fuller lips and are picked more often for darker skin), slightly asymmetric, turned into a grid that is dense around eyes, nose and lips. Three shared maps made once in code (about 0.3 s) hold brows, lips, hairline, pores, wrinkles, redness and oily zones; the shader mixes them with the person's own skin tone. The merged distance body reads the first map (red male brow, green female brow, blue lips, alpha hairline), so keep those channels.
+- Smiles also raise the cheeks, deepen the nose-to-mouth fold and narrow the eyes. Children have no folds, young people almost none; `age` controls them. The upper lid follows the gaze. `lookAt` aims the eyes from the solved head, so at weight 1 the pupils meet the target within about 1 degree.
+- `curl` bends the little finger a bit more than the index, with a small difference per person; 1 is a closed fist.
+- Cameras: `createCamera3D` stores its size in `userData.hold`. Attach one to `'head'` and play `photograph` (or call `camHold`): both hands follow that camera, wherever the stage put it (`grasp.ts`, worked out once per camera, 2-5 ms).
+- Phones: `text`, `phone` and `photograph` bring their own smartphone (`human/phone.ts`, 84 triangles, one draw call, shared) for `hero` and `mid` people. It shows only with the full model and goes away with the clip. Nothing is added when the right hand already holds an attached object or, for `photograph`, when a camera is on the head. `phone: false` in `HumanOpts` turns it off.
+- `human.fret(guitar, { at, w })`: the left hand frets a `guitar` or `bass-guitar` prop wherever it is (`at` 0 body .. 1 nut). The props carry `userData.neck`. `fret(null)` lets go.
+- `human.grasp('left'|'right', solids, { of, thumb, index, pre, max, w })` closes the fingers around boxes and cylinders until they touch. Call it once, when hand and prop are in place. It does not move the arm. `grasp(side, null)` lets go.
 - Held props: in the hand frame +Y points to the thumb side and -Z along the fingers.
 - `kick`: the ball is struck about 0.58 m ahead, 0.06 m right and 0.10 m up from the root.
 - `gk_dive` goes to the keeper's right (+X at rotation 0). There is no left-hand version, so aim the shot to that side.
@@ -121,10 +131,12 @@ Call `lookAt(null)` on both during these clips. Same-sex pairs play the same par
 
 ## Known limits
 
-- Hair tips look stepped in tight close-ups. Afro and long hair can show a thin band of painted roots at the forehead.
+- Hair tips look stepped in tight close-ups. Afro and long hair can show a soft band of painted roots at the forehead.
 - Sleeves still crease at the armpit when arms are folded or raised.
+- Close-ups of very light skin still look a little smooth. People who share a base face look related.
 - Full beards have small notches under the lower lip.
 - In `hug` the woman's arm cuts slightly into the man's sleeve. In `waltz` a full wedding skirt overlaps the partner's legs, and hands meet within 5-8 cm.
 - Striped tops do not line up between sleeve and body.
 - No outfit passes a triangle budget check automatically; count them if a stage has many heroes.
 - Crowd people beyond the close tier have painted, simple faces. Use real people for anyone the player is meant to photograph.
+- Fingers close around an object only for cameras and where `grasp` is used; elsewhere they follow `curl` and can enter a prop.

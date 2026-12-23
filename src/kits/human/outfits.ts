@@ -13,8 +13,8 @@ export interface OutfitMeshes { cloth: Mesh; skin: Mesh; hatY: number }
 export const HAT_Y: Record<HatKind, number> = { cap: 0.043, beanie: 0.040, fedora: 0.050, chef: 0.056, helmet: 0.036, straw: 0.050, none: 9 };
 type Fit = 'slim' | 'regular' | 'wide' | 'skinny';
 export function outfitGeo(o: OutfitGeoOpts): OutfitMeshes {
-  const { rig, bp } = o, f = bp.sex === 'f', q = o.q; const cloth = new Mesh(), skin = new Mesh(); const c: Ctx = { rig, m: cloth, q }, cs: Ctx = { rig, m: skin, q }; const body = new Shape(rig, bp); const v = o.variant, sd = v * 3.7 + 1; const gl = (bp.child ? 0.86 : f ? 0.9 : 1);
-  const hands = (gloves = false) => { for (const s of [0, 1]) hand(gloves ? c : cs, s, gloves ? SL.ACC : 8, gl, gloves ? 0.0025 : 0); };
+  const { rig, bp } = o, f = bp.sex === 'f', q = o.q; const cloth = new Mesh(), skin = new Mesh(); const c: Ctx = { rig, m: cloth, q }, cs: Ctx = { rig, m: skin, q }; const body = new Shape(rig, bp); const v = o.variant, sd = v * 3.7 + 1;
+  const hands = (gloves = false) => { for (const s of [0, 1]) hand(gloves ? c : cs, s, gloves ? SL.ACC : 8, gloves ? 0.0025 : 0, gloves ? null : body); };
   const armSkin = (t0: number) => { for (const s of [0, 1]) sleeve(cs, body, s, t0, WRIST - 0.012, { slot: 8, part: 5, end: false, nu: 16, extra: t => -0.0045 * ss(WRIST - 0.075, WRIST - 0.012, t) }); };
   const legSkin = (y0: number, y1: number) => { for (const s of [0, 1]) legHalf(cs, body, s, y0, y1, { slot: 8, part: 5, end: false, nu: 20 }); };
   const pants = (fit: Fit, slot: number = SL.BOTTOM, y0 = 0.075, o2: { cuff?: boolean; stack?: number; amp?: number; belt?: boolean } = {}) => {
