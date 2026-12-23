@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import type { Quality } from '../core/types';
-import { FOG_A, FOG_B, FOG_COLOR_GLSL } from '../core/shaders';
+import { FOG_A, FOG_B, FOG_COLOR_GLSL, POLAR } from '../core/shaders';
 export * from './atmosphere';
 
 export interface SkyOpts {
@@ -119,7 +119,7 @@ void main(){
   vec3 L = sunE * ( hg( cs, 0.75 ) * 0.9 + 0.16 ) * 1.15 + ambTop * 0.75 + glow * 0.12; L = mix( L, haze, 1.0 - exp( -t / 140000.0 ) ); float A = d * T; col += L * A; T *= 1.0 - d; }
  gl_FragColor = vec4( col, 1.0 - T ); }`;
 const DOME_VS = /* glsl */`varying vec3 vDir; void main(){ vDir = ( modelMatrix * vec4( position, 0.0 ) ).xyz; vec4 p = projectionMatrix * vec4( ( viewMatrix * vec4( vDir, 0.0 ) ).xyz, 1.0 ); gl_Position = p.xyww; gl_Position.z = p.w * 0.9999999; }`;
-const DOME_FS = /* glsl */`precision highp float; varying vec3 vDir; uniform sampler2D tRay, tMie, tCloud; uniform vec3 sunDir, sunDisc, moonDir, moonCol, glow, fogBase, ground, base; uniform vec4 pmFogA, pmFogB; uniform float stars, cloudRot, hazeAmt, moonSize, isEnv; uniform float gain;
+const DOME_FS = /* glsl */`precision highp float; varying vec3 vDir; uniform sampler2D tRay, tMie, tCloud; uniform vec3 sunDir, sunDisc, moonDir, moonCol, glow, fogBase, ground, base; uniform vec4 pmFogA, pmFogB; uniform float stars, cloudRot, hazeAmt, moonSize, isEnv, uPol; uniform float gain;
 ${FOG_COLOR_GLSL}
 float h21( vec2 p ){ vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float vn( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f = f*f*( 3.0-2.0*f ); return mix( mix( h21( i ), h21( i+vec2( 1,0 ) ), f.x ), mix( h21( i+vec2( 0,1 ) ), h21( i+vec2( 1,1 ) ), f.x ), f.y ); }
@@ -141,6 +141,7 @@ void main(){ vec3 d = normalize( vDir ); float el = asin( clamp( d.y, -1.0, 1.0 
  c = c * clear + cl.rgb;
  // horizon haze, identical to the fog on distant geometry
  vec3 fc = fogBase + pmFogTint( normalize( vec3( d.x, max( d.y, 0.0 ), d.z ) ) ); c = mix( c, fc, hazeAmt * exp( -e * 19.0 ) ); if( el < 0.0 ) c = mix( fc, isEnv > 0.5 ? ground : fc, isEnv > 0.5 ? smoothstep( 0.0, -0.12, el ) : 0.0 );
+ if( isEnv < 0.5 && uPol > 0.001 ){ float s2 = cs*cs, dop = pow( ( 1.0 - s2 ) / ( 1.0 + s2 ), 0.7 ); float blue = clamp( ( c.b - c.r ) / max( c.b, 1e-4 ) * 2.6, 0.0, 1.0 ); c *= mix( vec3( 1.0 ), vec3( 0.34, 0.5, 0.74 ), uPol * dop * blue ); }
  gl_FragColor = vec4( min( c * gain, vec3( 900.0 ) ), 1.0 ); }`;
 
 // ------------------------------------------------------------------ helpers ---------------------------------------
@@ -234,7 +235,7 @@ export function createSky(ctx: { scene: THREE.Scene; renderer: THREE.WebGLRender
   // dome ----------------------------------------------------------------------------------------------------------
   const tRay = halfTex(ray, A, A), tMie = halfTex(mie, A, A); const gc = new THREE.Color(o.groundColor ?? 0x5c5a52); const skyE = LUM(E) * k; const gE = overcast ? greyL * 1.1 : (sunI * Math.max(0, sunDir.y) + skyE) / Math.PI; const groundRad = new THREE.Vector3(gc.r, gc.g, gc.b).multiplyScalar(gE * 0.85).add(glow.clone().multiplyScalar(0.12));
   const discCol = new THREE.Vector3(sc.r, sc.g, sc.b).multiplyScalar(sunDeg > -1.5 && !lightIsMoon ? (overcast ? 60 * (1 - amount) : curve(sunDeg, [[-1, 14], [2, 40], [8, 90], [20, 200]])) : 0);
-  const u: Record<string, { value: any }> = { tRay: { value: tRay }, tMie: { value: tMie }, tCloud: { value: cloudRT.texture }, sunDir: { value: realSun }, sunDisc: { value: discCol }, moonDir: { value: moonDir }, moonCol: { value: new THREE.Vector3(1.25, 1.18, 1.05).multiplyScalar(1.5) }, glow: { value: glow }, fogBase: { value: fogC }, ground: { value: groundRad }, base: { value: base }, pmFogA: { value: FOG_A }, pmFogB: { value: FOG_B }, stars: { value: (o.stars ?? (night > 0.4 ? 0.8 : 0)) * Math.max(0, night) * (1 - cityGlow * 0.88) }, cloudRot: { value: 0 }, hazeAmt: { value: Math.min(0.95, 0.55 + 0.08 * (o.turbidity ?? 2.2)) }, moonSize: { value: showMoon ? 0.0105 : 0 }, isEnv: { value: 1 }, gain: { value: 1 } };
+  const u: Record<string, { value: any }> = { tRay: { value: tRay }, tMie: { value: tMie }, tCloud: { value: cloudRT.texture }, sunDir: { value: realSun }, sunDisc: { value: discCol }, moonDir: { value: moonDir }, moonCol: { value: new THREE.Vector3(1.25, 1.18, 1.05).multiplyScalar(1.5) }, glow: { value: glow }, fogBase: { value: fogC }, ground: { value: groundRad }, base: { value: base }, pmFogA: { value: FOG_A }, pmFogB: { value: FOG_B }, uPol: POLAR, stars: { value: (o.stars ?? (night > 0.4 ? 0.8 : 0)) * Math.max(0, night) * (1 - cityGlow * 0.88) }, cloudRot: { value: 0 }, hazeAmt: { value: Math.min(0.95, 0.55 + 0.08 * (o.turbidity ?? 2.2)) }, moonSize: { value: showMoon ? 0.0105 : 0 }, isEnv: { value: 1 }, gain: { value: 1 } };
   const domeMat = new THREE.ShaderMaterial({ vertexShader: DOME_VS, fragmentShader: DOME_FS, uniforms: u, side: THREE.DoubleSide, depthWrite: false, fog: false }); domeMat.name = 'sky';
   const sky = new THREE.Mesh(new THREE.IcosahedronGeometry(10, 3), domeMat); sky.frustumCulled = false; sky.renderOrder = 1000; sky.raycast = () => {}; sky.name = 'sky'; sky.userData.isSky = true;
   const es = new THREE.Scene(); es.add(sky); const pm = new THREE.PMREMGenerator(renderer); const oldS = renderer.shadowMap.autoUpdate; const envRT = pm.fromScene(es, 0, 0.1, 100); renderer.shadowMap.autoUpdate = oldS; pm.dispose(); u.isEnv.value = 0; scene.add(sky); scene.background = null;

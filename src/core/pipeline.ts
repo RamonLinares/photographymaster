@@ -21,7 +21,7 @@ export interface CaptureOptions {
   width: number; height: number; samples: number; optic: OpticState; shutter: number;
   /** advance the world; called with shutter/samples */ step: (dt: number) => void;
   /** camera pose for sample i, u in 0..1 through the exposure (pan + shake) */ pose: (u: number, cam: THREE.PerspectiveCamera) => void;
-  flash?: number; onProgress?: (u: number) => void; /** yield to the browser every n samples (0 = never) */ yieldEvery?: number;
+  flash?: number; onProgress?: (u: number) => void; /** time to aim for, ms; fewer moments are rendered on slow computers */ budget?: number; /** false stops the picture (the stage was left) */ alive?: () => boolean;
 }
 export interface CaptureResult { canvas: HTMLCanvasElement; pixels: Uint8ClampedArray; width: number; height: number }
 
@@ -141,14 +141,17 @@ export class RenderPipeline {
     u.t.value = null; this.m.final.uniforms.tStar.value = B.texture; this.m.final.uniforms.star.value = 0.035 * k * k; return [A, B];
   }
   /** Physically accumulated photograph: aperture jitter + AA jitter + sun-disc jitter + time across the shutter. */
-  async capture(opt: CaptureOptions): Promise<CaptureResult> {
-    const { width: W, height: H, optic: o } = opt; /* long exposures need more moments in time */ const N = opt.shutter > 1 / 30 ? Math.max(opt.samples, Math.min(opt.samples * 5, Math.round(opt.shutter * 220))) : opt.samples; const r = this.renderer, cam = this.camera, T = this.photo, keepPos = cam.position.clone(), keepQ = cam.quaternion.clone(), keepFov = cam.fov, keepAspect = cam.aspect; const oldFrame = o.frame;
+  /** measured GPU time per rendered megapixel, ms */ costMP = 11; lastSamples = 0;
+  /** resolves when the GPU has finished everything sent so far */
+  private gpuDone() { const gl = this.renderer.getContext() as WebGL2RenderingContext, f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return new Promise<void>(res => { const t0 = performance.now(), look = () => { if (!f || gl.isContextLost() || gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED || performance.now() - t0 > 4000) { if (f) gl.deleteSync(f); res(); } else setTimeout(look, 2); }; setTimeout(look, 0); }); }
+  async capture(opt: CaptureOptions): Promise<CaptureResult | null> {
+    const { width: W, height: H, optic: o } = opt; /* long exposures need more moments in time */ const want = opt.shutter > 1 / 30 ? Math.max(opt.samples, Math.min(opt.samples * 5, Math.round(opt.shutter * 220))) : opt.samples; const cost = this.costMP * W * H / 1e6, N = opt.budget ? Math.max(Math.min(want, opt.shutter > 1 / 30 ? 44 : 20), Math.min(want, Math.round(opt.budget / cost))) : want, batch = Math.max(1, Math.round(45 / cost)); this.lastSamples = N; let tb = performance.now(), nb = 0, spent = 0, counted = 0; const r = this.renderer, cam = this.camera, T = this.photo, keepPos = cam.position.clone(), keepQ = cam.quaternion.clone(), keepFov = cam.fov, keepAspect = cam.aspect; const oldFrame = o.frame;
     T.resize(W, H, 0, this.quality, cam); T.needPhoto(); const acc = T.acc!; r.setRenderTarget(acc); const cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(); r.setClearColor(0, 0); r.clear(); r.setClearColor(cc, ca);
     cam.aspect = W / H; cam.fov = 2 * Math.atan(o.sensorH / 2 / o.focal * (o.wide ?? 1)) * 57.29578; cam.userData.focusDistance = o.focusDistance; cam.updateProjectionMatrix();
     const A = o.focal / 1000 / o.fNumber / 2, s = o.focusDistance, halfH = Math.tan(cam.fov * 0.00872665), halfW = halfH * cam.aspect; const right = new THREE.Vector3(), up = new THREE.Vector3();
     const shadowAuto = r.shadowMap.autoUpdate, cs = RenderPipeline.cocScale(o, H), jit = (this.scene?.userData.sun as any)?.shadow?.jitter as THREE.Vector2 | undefined; const moving = opt.shutter > 1 / 125, every = N >= 24 ? Math.ceil(N / 8) : moving ? 4 : N; let shadows = 0;
     const trails = opt.shutter > 1 / 30 ? this.trails() : null; // small moving lamps are drawn as exact swept discs
-    let depth: THREE.Texture | null = null; const rim = Math.round(2 * Math.sqrt(N)), fillR = 0.85 / Math.sqrt(N);
+    let stopped = false; let depth: THREE.Texture | null = null; const rim = Math.round(2 * Math.sqrt(N)), fillR = 0.85 / Math.sqrt(N);
     for (let i = 0; i < N; i++) {
       opt.step(opt.shutter / N); cam.position.copy(keepPos); cam.quaternion.copy(keepQ); opt.pose((i + 0.5) / N, cam); cam.updateMatrixWorld(true); if (i === 0 && trails) trails.detect();
       r.shadowMap.autoUpdate = shadowAuto && i % every === 0; if (r.shadowMap.autoUpdate && jit && N >= 24) { const a = shadows * 2.39996, q = Math.sqrt((shadows + 0.5) / 8); jit.set(Math.cos(a) * q, Math.sin(a) * q); shadows++; }
@@ -158,12 +161,15 @@ export class RenderPipeline {
       cam.updateProjectionMatrix(); const e = cam.projectionMatrix.elements; const jx = ((i * 0.7548776662 + 0.5) % 1 - 0.5) * 2.4 / W, jy = ((i * 0.5698402909 + 0.5) % 1 - 0.5) * 2.4 / H; e[8] += -lx / (s * halfW) + jx; e[9] += -ly / (s * halfH) + jy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
       const b = this.beauty(T, cam); depth = b.depth; let c = b.color; trails?.draw(cam, b.depth, W, H, T.ao ? T.out : T.main); const fill = cs * 1.8 / Math.sqrt(N); if (fill > 0.7) c = this.dof(T, c, b.depth, o, fill, i * 1.7, fill > 14 ? 3 : 2);
       this.m.add.uniforms.t.value = c; this.m.add.uniforms.k.value = 1 / N; this.pass(this.m.add, acc);
-      if (opt.yieldEvery && i % opt.yieldEvery === opt.yieldEvery - 1) { opt.onProgress?.((i + 1) / N); await new Promise(res => setTimeout(res, 0)); }
+      if (opt.budget && ++nb >= batch) { // let the browser breathe between batches; the first batch may include uploads, so it does not count
+        r.setRenderTarget(null); await this.gpuDone(); const n = performance.now(); if (i >= batch) { spent += n - tb; counted += nb; } nb = 0; opt.onProgress?.((i + 1) / N); if (opt.alive && !opt.alive()) { stopped = true; break; } tb = performance.now();
+      }
     }
-    trails?.dispose(); r.shadowMap.autoUpdate = shadowAuto; jit?.set(0, 0);
+    trails?.dispose(); r.shadowMap.autoUpdate = shadowAuto; jit?.set(0, 0); if (counted) this.costMP += (Math.max(2, Math.min(120, spent / counted / (W * H / 1e6))) - this.costMP) * 0.6;
+    const back = () => { o.frame = oldFrame; cam.position.copy(keepPos); cam.quaternion.copy(keepQ); cam.fov = keepFov; cam.aspect = keepAspect; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); }; if (stopped) { back(); return null; }
     // final develop (rendered upside down so that the readback is already in canvas order)
     o.frame = 1; const bl = this.bloom(T, acc.texture); this.time += 1.37; this.setFinal(o, acc.texture, bl, depth, T, true); const star = this.sunstar(o, acc.texture, W, H); this.pass(this.m.final, T.ldr, true); star?.forEach(t => t.dispose()); this.m.final.uniforms.star.value = 0; this.m.final.uniforms.tStar.value = null;
-    o.frame = oldFrame; cam.position.copy(keepPos); cam.quaternion.copy(keepQ); cam.fov = keepFov; cam.aspect = keepAspect; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+    back();
     const buf = new Uint8Array(W * H * 4), done = r.readRenderTargetPixelsAsync(T.ldr!, 0, 0, W, H, buf); r.setRenderTarget(null); await done; const px = new Uint8ClampedArray(buf.buffer);
     const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; canvas.getContext('2d')!.putImageData(new ImageData(px, W, H), 0, 0);
     return { canvas, pixels: px, width: W, height: H };

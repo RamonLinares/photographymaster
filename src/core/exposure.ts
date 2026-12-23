@@ -25,8 +25,9 @@ export function wbGains(k = 5500): [number, number, number] { const a = kelvin(5
 export function fisheye(cls: string, focal: number, sw: number, sh: number): { theta: number; wide: number } {
   if (cls !== 'fisheye') return { theta: 0, wide: 1 }; const diag = Math.hypot(sw, sh) / 2 / focal, theta = Math.min(1.187, diag); return { theta, wide: Math.tan(theta) / diag };
 }
+/** light lost in the filters, in stops */ export const filterStops = (s: CameraSettings) => (s.nd ?? 0) + (s.polar ? 1.3 : 0);
 export function autoExpose(g: GearState, sceneEV: number, /** people or animals in frame: keep the shutter fast enough for them */ moving = false) {
-  const { body: b, lens: l, settings: s } = g; const target = sceneEV - s.ev, wide = widest(l, s.focal), mode: ExposureMode = s.mode; const eq = s.focal * cropFactor(b); const steady = Math.min(1 / 60, 1 / eq) * Math.pow(2, Math.min(2, Math.max(b.ibis, l.stabil) * 0.4)); const safe = Math.min(steady, moving ? 1 / 125 : 1 / 60); // stabilisation holds the camera still, not the subject
+  const { body: b, lens: l, settings: s } = g; const target = sceneEV - s.ev, wide = widest(l, s.focal), mode: ExposureMode = s.mode; const eq = s.focal * cropFactor(b); const steady = Math.min(1 / 60, 1 / eq) * Math.pow(2, Math.min(2, Math.max(b.ibis, l.stabil) * 0.4)); const safe = s.tripod ? 30 : Math.min(steady, moving ? 1 / 125 : 1 / 60); // stabilisation holds the camera still, not the subject
   const film = !!b.film; const auto = s.autoIso && !film; const solveT = (N: number, iso: number) => (N * N) / Math.pow(2, target + Math.log2(iso / 100)); const ct = (t: number) => Math.max(b.shutterMax, Math.min(b.shutterMin, t));
   if (mode === 'M') { if (auto) s.iso = cl(100 * Math.pow(2, Math.log2((s.aperture ** 2) / s.shutter) - target), b); return; }
   if (mode === 'S') { const N = Math.sqrt(s.shutter * Math.pow(2, target + Math.log2((auto ? b.isoNative : s.iso) / 100))); s.aperture = Math.max(wide, Math.min(l.apMin, N)); if (auto) s.iso = cl(100 * Math.pow(2, Math.log2((s.aperture ** 2) / s.shutter) - target), b); return; }

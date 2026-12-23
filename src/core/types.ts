@@ -48,6 +48,7 @@ export interface CameraSettings {
   look: string;                                // film/picture look id (see data/looks.ts)
   orientation: 'landscape' | 'portrait'; burst: boolean; grid: boolean; histogram: boolean; peaking: boolean; level: boolean;
   /** white balance in kelvin; 5500 = daylight = untouched colours */ wb?: number;
+  /** on a tripod: no shake, slow shutter speeds in the automatic modes */ tripod?: boolean; /** neutral density filter, stops */ nd?: number; /** polarizing filter */ polar?: boolean;
   flash: boolean; aspect: number;              // w/h of the final frame in landscape orientation
 }
 export interface GearState { body: CameraBody; lens: Lens; settings: CameraSettings }

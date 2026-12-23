@@ -4,7 +4,7 @@ import type { Colliders } from './colliders'; import type { PlayerView, StageIns
 export class Player implements PlayerView {
   position = new THREE.Vector3(); forward = new THREE.Vector3(0, 0, -1); yaw = 0; pitch = 0; aiming = false; crouch = false; speed = 0; noise = 0;
   /** 0 = third person, 1 = in the viewfinder */ aimBlend = 0; firstPerson = false; eye = 1.66; bodyYaw = 0; vel = new THREE.Vector3(); weight = 1200; steady = 0; breath = 1;
-  panVel = new THREE.Vector2(); tilt = 0; private arrow = new THREE.Vector2(); private combo = 0; /** angle the view still has to swing */ private turn = 0; private turnV = 0; private sway = 0; private boom = 3.1; private py = 0; private pp = 0; private stepDist = 0; onStep: (() => void) | null = null; /** sensitivity multiplier from settings */ sens = 1; invertY = false;
+  panVel = new THREE.Vector2(); tilt = 0; /** the camera stands on a tripod while it is raised */ tripod = false; private arrow = new THREE.Vector2(); private combo = 0; /** angle the view still has to swing */ private turn = 0; private turnV = 0; private sway = 0; private boom = 3.1; private py = 0; private pp = 0; private stepDist = 0; onStep: (() => void) | null = null; /** sensitivity multiplier from settings */ sens = 1; invertY = false;
   update(dt: number, input: Input, stage: StageInstance, col: Colliders, cam: THREE.PerspectiveCamera, fovAim: number, fovWalk: number) {
     const zoomK = this.aimBlend > 0.5 ? Math.min(1, fovAim / 60) : 1; input.swipeLook = !this.aiming; const lk = input.takeLook(dt);
     // arrow keys turn the view without a mouse: sideways always, up and down with the camera raised
@@ -12,7 +12,7 @@ export class Player implements PlayerView {
     this.yaw -= lk.x * 0.0022 * zoomK * this.sens; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - lk.y * 0.0022 * zoomK * this.sens * (this.invertY ? -1 : 1)));
     if (input.pressed('KeyC')) this.crouch = !this.crouch;
     const kx = input.axis('KeyA', 'KeyD'), kz = this.aiming ? input.axis('KeyW', 'KeyS') : input.axis('KeyW', 'KeyS', 'ArrowUp', 'ArrowDown'), mx = kx + input.moveX, mz = kz + input.moveZ; const len = Math.hypot(mx, mz);
-    const run = (input.down('ShiftLeft') || input.down('ShiftRight')) && !this.aiming && !this.crouch; const load = Math.max(0.72, 1 - (this.weight - 1000) / 16000); const max = (this.aiming ? 1.3 : run ? 5.4 : this.crouch ? 1.1 : 2.3) * load;
+    const run = (input.down('ShiftLeft') || input.down('ShiftRight')) && !this.aiming && !this.crouch; const load = Math.max(0.72, 1 - (this.weight - 1000) / 16000); const max = (this.aiming && this.tripod ? 0 : this.aiming ? 1.3 : run ? 5.4 : this.crouch ? 1.1 : 2.3) * load;
     // walking (camera down): the view swings round to the walking direction. Keys pick a heading once per press, a stick steers.
     const follow = !this.aiming && !this.firstPerson, stick = Math.hypot(input.moveX, input.moveZ) > 0.01, combo = follow && !stick && (kx || kz) ? kx * 3 + kz : 0;
     if (combo !== this.combo) { this.combo = combo; this.turn = combo ? Math.atan2(-kx, -kz) : 0; this.turnV = 0; }
@@ -30,7 +30,7 @@ export class Player implements PlayerView {
     // smoothed pan speed: the photo capture continues this motion through the exposure
     if (dt > 0) { const k = 1 - Math.exp(-dt * 12); this.panVel.x += ((this.yaw - this.py) / dt - this.panVel.x) * k; this.panVel.y += ((this.pitch - this.pp) / dt - this.panVel.y) * k; } this.py = this.yaw; this.pp = this.pitch;
     this.tilt += ((this.aiming ? input.axis('BracketLeft', 'BracketRight') * 0.35 : 0) - this.tilt) * Math.min(1, dt * 5);
-    this.sway += dt; const e = this.easeAim(); const amp = (0.0011 + this.speed * 0.0012) * (this.crouch ? 0.55 : 1) * (1 - this.steady * 0.85) * e; const sy = (Math.sin(this.sway * 1.1) + Math.sin(this.sway * 2.3 + 1) * 0.5) * amp, sp = (Math.sin(this.sway * 1.7 + 2) + Math.sin(this.sway * 0.7) * 0.7) * amp;
+    this.sway += dt; const e = this.easeAim(); const amp = (0.0011 + this.speed * 0.0012) * (this.crouch ? 0.55 : 1) * (1 - this.steady * 0.85) * e * (this.tripod && this.aiming ? 0 : 1); const sy = (Math.sin(this.sway * 1.1) + Math.sin(this.sway * 2.3 + 1) * 0.5) * amp, sp = (Math.sin(this.sway * 1.7 + 2) + Math.sin(this.sway * 0.7) * 0.7) * amp;
     // camera placement
     const head = new THREE.Vector3(this.position.x, this.position.y + this.eye + (e > 0.5 ? Math.abs(Math.sin(this.stepDist * 4)) * 0.015 * Math.min(1, this.speed) : 0), this.position.z);
     const back = new THREE.Vector3(s * Math.cos(this.pitch * 0.85), -Math.sin(this.pitch * 0.85), c * Math.cos(this.pitch * 0.85)); const side = new THREE.Vector3(c, 0, -s); const pivot = head.clone().addScaledVector(side, 0.48).add(new THREE.Vector3(0, 0.06, 0));

@@ -4,7 +4,7 @@ export interface GameEvents {
   state: { from: GameState; to: GameState };
   loading: { p: number; label: string };
   gear: void; settings: void; aim: boolean;
-  shutter: { shutter: number; burst: boolean }; photo: Photo; focus: { ok: boolean; distance: number; x: number; y: number };
+  shutter: { shutter: number; burst: boolean }; /** a picture is being developed, 0..1 */ develop: number; photo: Photo; focus: { ok: boolean; distance: number; x: number; y: number };
   mission: { mission: Mission; photo: Photo; why: string }; xp: { gained: number; total: number }; level: { level: number; title: string };
   toast: { msg: string; kind?: 'info' | 'good' | 'warn' }; help: { topic?: string }; key: string; hint: { mission: Mission; level: number; text: string };
 }

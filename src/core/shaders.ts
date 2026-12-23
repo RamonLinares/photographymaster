@@ -8,6 +8,7 @@ import * as THREE from 'three';
 // ------------------------------------------------------------------------------------------------------------------
 /** rgb = extra in-scatter toward the sun, a = 1/scaleHeight. Shared by reference by every material. */
 export const FOG_A = new Float32Array(4);
+/** strength of the polarizing filter on the lens, read by sky, water and wet ground */ export const POLAR = { value: 0 };
 /** xyz = direction to the sun, w = base height */
 export const FOG_B = new Float32Array(4);
 export const FOG_COLOR_GLSL = /* glsl */`

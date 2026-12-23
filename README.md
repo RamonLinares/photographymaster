@@ -48,6 +48,7 @@ Photos and progress stay in your browser. Nothing is uploaded.
 | `Tab` | Camera settings you can click, with the camera raised |
 | `Shift` | Lock focus on a person and follow them; again to let go |
 | `Q` `E` / `Z` `X` / `T` `Y` | Aperture / shutter speed / ISO |
+| `7` / `8` / `9` / `L` | Tripod / ND filter / polarizer / flash |
 | Mouse wheel, or `+` `-` | Zoom, with the camera raised and a zoom lens |
 | `H` / `J` / `G` / `P` | Hint / missions / gear / last photo |
 
