@@ -5,13 +5,13 @@ import puppeteer from 'puppeteer-core'; import fs from 'node:fs'; import path fr
 /* on: subject to aim at; stand: [x, z, y?]; wait: {id,name,min} or until: js; frames: 1/60 s steps spent framing after the wait */
 const SPEC = {
   good: [
-    { name: 'm1-market', id: 'food-market', stand: [-6, -7.5, 3.9], at: [-1.5, 3.1, -26], lens: 'aurelle-24-70', focal: 24, ap: 4, sh: 1 / 60 },
+    { name: 'm1-market', id: 'food-market', stand: [-6.7, -7.5, 3.9], at: [-1.5, 3.1, -26], lens: 'aurelle-24-70', focal: 24, ap: 4, sh: 1 / 60 },
     { name: 'm2-flatlay', id: 'food-flatlay', stand: [-4.62, -44.6, .3], on: 'studio-flat', lens: 'brevik-28', ap: 5.6, sh: 1 / 100 },
     { name: 'm3-hero', id: 'food-hero', stand: [-5.3, -46.85], on: 'studio-bowl', lens: 'velmora-50', ap: 3.5, sh: 1 / 100 },
     { name: 'm4-steam', id: 'food-steam', stand: [-2.6, 33.1], on: 'steam', wait: { id: 'steam', name: 'steam_burst', min: .5 }, dy: .25, frames: 24, lens: 'brevik-35', ap: 2.8, sh: 1 / 200 },
     { name: 'm5-wok', id: 'food-wok', stand: [-2.5, 26.9], on: 'cook-wok', wait: { id: 'cook-wok', name: 'ready', min: .46 }, fine: ['cook-wok', 'wok_toss', .8], dy: -.12, frames: 1, lens: 'brevik-35', ap: 2, sh: 1 / 640, ev: -.7 },
     { name: 'm6-toast', id: 'food-diners', stand: [2.7, 10.7], at: [3.1, 1.15, 6.6], wait: { id: 'friend-3', name: 'toast', min: .6 }, frames: 16, lens: 'brevik-35', ap: 2.8, sh: 1 / 160 },
-    { name: 'm7-drink', id: 'food-drink', stand: [6.75, -22.3], on: 'drink', lens: 'velmora-50', ap: 1.8, sh: 1 / 100 },
+    { name: 'm7-drink', id: 'food-drink', stand: [6.75, -22.3], on: 'drink', dy: .09, lens: 'velmora-50', ap: 1.8, sh: 1 / 100 },
     { name: 'm8-hands', id: 'food-hands', stand: [2.45, -44.25], on: 'chef-hands', wait: { id: 'chef-hands', name: 'plating', min: .8 }, frames: 6, lens: 'aurelle-24-70', focal: 70, ap: 4, sh: 1 / 160 },
     { name: 'm9-macro', id: 'food-macro', stand: [-4.55, -51.38], on: 'studio-macro', lens: 'velmora-100-macro', ap: 8, sh: 1 / 160 },
     { name: 'm10-colour', id: 'food-colour', stand: [-5.2, -49.3], on: 'studio-tall', crouch: true, dy: .02, lens: 'velmora-50', ap: 4, sh: 1 / 100 },
@@ -21,7 +21,7 @@ const SPEC = {
     { name: 'c2-flatlay-oblique', id: 'food-flatlay', stand: [-3.2, -43.4], on: 'studio-flat', lens: 'brevik-28' },
     { name: 'c3-hero-into-window', id: 'food-hero', stand: [-4.2, -47.6], on: 'studio-bowl', lens: 'velmora-50', ap: 3.5 },
     { name: 'c4-steam-lid-on', id: 'food-steam', stand: [-2.6, 33.1], on: 'steam', wait: { id: 'cook-dumplings', name: 'folding', min: .1 }, lens: 'brevik-35' },
-    { name: 'c5-wok-auto', id: 'food-wok', stand: [-2.5, 26.9], on: 'cook-wok', wait: { id: 'cook-wok', name: 'ready', min: .46 }, fine: ['cook-wok', 'wok_toss', .8], frames: 1, lens: 'aurelle-24-70', focal: 35, ap: 4 },
+    { name: 'c5-wok-auto', id: 'food-wok', stand: [-2.5, 26.9], on: 'cook-wok', wait: { id: 'cook-wok', name: 'ready', min: .46 }, fine: ['cook-wok', 'wok_toss', .8], dy: -.12, frames: 1, lens: 'brevik-35', ap: 4 },
     { name: 'c6-toast-early', id: 'food-diners', stand: [2.7, 10.7], at: [3.1, 1.15, 6.6], wait: { id: 'friend-3', name: 'chatting', min: .3 }, frames: 10, lens: 'brevik-35' },
     { name: 'c7-drink-closed', id: 'food-drink', stand: [7.1, -22.35], on: 'drink', lens: 'brevik-28', ap: 8 },
     { name: 'c8-hands-whole-kitchen', id: 'food-hands', stand: [2.6, -41], on: 'chef-hands', lens: 'brevik-28' },
@@ -29,7 +29,7 @@ const SPEC = {
     { name: 'c10-colour-standing', id: 'food-colour', stand: [-5.2, -49.3], on: 'studio-tall', lens: 'velmora-50', ap: 4 },
   ],
   walks: [
-    { name: 'gate to restaurant to daylight room and onto the box', path: [[.5, 51.6], [0, 30], [0, 0], [-.6, -20], [-.6, -39], [-1, -41.5], [-3, -41.6], [-3.2, -44.6], [-4.1, -44.6]] },
+    { name: 'gate to restaurant to daylight room and onto the box', path: [[.5, 51.6], [0, 30], [0, 0], [-.6, -20], [-.6, -39], [-1, -41.5], [-3, -41.6], [-3.2, -44.6], [-4.95, -44.6]] }, { name: 'gallery deck', path: [[-3.6, -13], [-5, -16.1], [-8.2, -15.9], [-8.2, -8.2], [-6.4, -6], [-6.2, 7.6]] },
     { name: 'around the studio tables', path: [[-3, -41.8], [-3.2, -46.2], [-5.3, -46.7], [-4.2, -47.6], [-4, -49], [-5.2, -49.2], [-4, -50.2], [-3.9, -51.5], [-3, -46.4], [-3, -41.8]] },
     { name: 'up to the gallery and back', path: [[-3.6, -13], [-5, -16.1], [-8.2, -15.9], [-8.2, -8.2], [-6.4, -6], [-6.2, 7.6], [-6.4, -6], [-8.2, -7.6], [-8.2, -15.9], [-5, -16.1], [-3, -12]] },
     { name: 'over the bridge to the far bank', path: [[4, .5], [7.3, 0], [11.2, 0], [15.2, 0], [16.4, 8], [16.4, -8], [15.2, 0], [7.3, 0], [4, .5]] },

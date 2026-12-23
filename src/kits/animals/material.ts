@@ -18,8 +18,8 @@ function noise3D() {
 }
 /** 4 tuft variants side by side. R coverage, G per-strand shade */
 function strands() {
-  if (hairTex) return hairTex; const w = 256, h = 128, d = new Uint8Array(w * h * 4), rng = new Rng(5); for (let q = 0; q < 4; q++) for (let s = 0; s < 22; s++) {
-    const x0 = rng.range(8, 56), lean = rng.range(-12, 12), wave = rng.range(-3, 3), len = rng.range(0.62, 1), sh = rng.range(0.55, 1), th = rng.range(1.1, 2.3); for (let y = 0; y < h * len; y++) { const t = y / (h * len), cx = x0 + (32 - x0) * 0.25 * t + lean * t * t + wave * Math.sin(t * 5), r = th * (1 - t * t * 0.85) + 0.3; for (let x = Math.max(0, Math.floor(cx - r - 1)); x <= Math.min(63, cx + r + 1); x++) { const c = Math.max(0, Math.min(1, r + 0.5 - Math.abs(x - cx))), i = (y * w + q * 64 + x) * 4; if (c * 255 > d[i]) { d[i] = c * 255; d[i + 1] = 255 * sh * (0.75 + 0.25 * (1 - Math.abs(x - cx) / (r + 1))); } } } }
+  if (hairTex) return hairTex; const w = 512, h = 256, d = new Uint8Array(w * h * 4), rng = new Rng(5); for (let q = 0; q < 4; q++) for (let s = 0; s < 40; s++) {
+    const x0 = 64 + (rng.next() + rng.next() - 1) * 56, clump = 30 + 34 * Math.floor(rng.next() * 3), lean = rng.range(-14, 14), wave = rng.range(-5, 5), len = 0.45 + 0.55 * Math.sqrt(rng.next()), sh = rng.range(0.4, 1), th = rng.range(1.2, 2.5); for (let y = 0; y < h * len; y++) { const t = y / (h * len), cx = x0 + (clump - x0) * 0.62 * t * t + lean * t * t + wave * Math.sin(t * 5), r = th * (1 - t * t * 0.8) + 0.25; for (let x = Math.max(0, Math.floor(cx - r - 1)); x <= Math.min(127, cx + r + 1); x++) { const c = Math.max(0, Math.min(1, r + 0.5 - Math.abs(x - cx))), i = (y * w + q * 128 + x) * 4; if (c * 255 > d[i]) { d[i] = c * 255; d[i + 1] = 255 * sh * (0.75 + 0.25 * (1 - Math.abs(x - cx) / (r + 1))); } } } }
   for (let i = 0; i < w * h; i++) { d[i * 4 + 3] = 255; if (!d[i * 4]) d[i * 4 + 1] = 190; } const t = new THREE.DataTexture(d, w, h); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; t.userData.shared = true; return (hairTex = t);
 }
 const V_PARS = /* glsl */`

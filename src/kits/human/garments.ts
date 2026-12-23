@@ -76,7 +76,7 @@ export function shirtCollar(c: Ctx, sh: Shape, o: TorsoOpts, slot: number, k: { 
 export function lapels(c: Ctx, sh: Shape, o: TorsoOpts, slot: number, k: { w?: number; yb: number; notch?: number; roll?: number; shawl?: boolean }) {
   const W = k.w ?? 0.075; for (const m of [1, -1]) c.m.grid(n_(c.q, 7, 4), n_(c.q, 18, 7), false, (u, v) => {
     const vv = lerp(k.yb, 1, v); const g = o.gap!(vv); const s0 = torsoPoint(sh, o, g, vv).p; let w = W * Math.pow(Math.sin(clamp(v * 0.8 + 0.02) * PI * 0.62), 0.8); if (!k.shawl) { const no = k.notch ?? 0.78; if (v > no) w *= v < no + 0.06 ? 0.72 : 0.8 - (v - no) * 0.5; } const r = Math.hypot(s0[0], s0[2]) || 0.1; w *= lerp(1, k.shawl ? 0.8 : 0.62, ss(0.45, 0.8, v)); const da = w / Math.max(0.09, r) * u; const q = torsoPoint(sh, o, g + da, clamp(vv + (k.shawl ? 0 : u * 0.012 * (v < 0.78 ? 1 : -0.4)), 0, 1)); const of = 0.0055 + 0.007 * Math.sin(Math.pow(u, 1.5) * PI) + (u === 1 ? -0.002 : 0) + (u === 0 ? -0.002 : 0);
-    const p: V3 = [(q.p[0] + q.n[0] * of) * m, q.p[1] + q.n[1] * of, q.p[2] + q.n[2] * of]; return { p, w: weights(c.rig, p), uv: [u * w, v * 0.4], slot, ao: u === 1 ? 0.3 : u === 0 ? 0.6 : 1, part: 0 };
+    const p: V3 = [(q.p[0] + q.n[0] * of) * m, q.p[1] + q.n[1] * of, q.p[2] + q.n[2] * of]; return { p, w: weights(c.rig, p), uv: [u * w, v * 0.4], slot, ao: u === 1 ? 0.42 : u === 0 ? 0.6 : 1, part: 0 };
   }, { flip: m < 0 });
 }
 /** collar strip around the back of the neck joining both lapels */

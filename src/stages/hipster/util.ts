@@ -36,8 +36,8 @@ export const tex = (w: number, h: number, draw: (c: CanvasRenderingContext2D, w:
 export { Builder, PM, at, rbox };
 
 /** clear glass lets the sun through: without this no window throws light on a floor */
-export function noGlassShadow(g: THREE.Object3D) { g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m) && m.transparent) o.castShadow = false; }); }
+export function noGlassShadow(g: THREE.Object3D) { g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m) && (m.transparent || /glass/.test(m.name + o.name))) o.castShadow = false; }); }
 /** merged meshes that switch off with distance: `see` = visible within, `cast` = throws a shadow within (metres from the edge of the batch) */
 export class Culler { private l: { m: THREE.Mesh; c: THREE.Vector3; r: number; see: number; cast: number }[] = [];
   constructor(...sets: { g: THREE.Object3D; see: number; cast: number }[]) { for (const s of sets) { s.g.updateMatrixWorld(true); s.g.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere!.clone().applyMatrix4(m.matrixWorld); this.l.push({ m, c: b.center, r: b.radius, see: s.see, cast: m.castShadow ? s.cast : 0 }); }); } }
-  update(p: THREE.Vector3) { for (const q of this.l) { const d = Math.hypot(q.c.x - p.x, q.c.z - p.z) - q.r; q.m.visible = d < q.see; q.m.castShadow = d < q.cast; } } }
+  update(p: THREE.Vector3) { for (const q of this.l) { const d = Math.hypot(q.c.x - p.x, q.c.z - p.z) - q.r; q.m.visible = d < q.see; q.m.castShadow = q.cast > 0 && d < q.cast; } } }

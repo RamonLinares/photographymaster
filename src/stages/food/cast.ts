@@ -5,7 +5,8 @@ const L = 0, R = 1, Q = new THREE.Quaternion(), EU = new THREE.Euler(), M4 = new
 export interface Crowd { cast: Cast; hide: THREE.Object3D[]; update(dt: number, tele: number): void; at(id: string): THREE.Vector3 | null; clock: { t: number }; fire: { wok: number; grill: number; peel: number }; dispose(): void }
 export function populate(ctx: StageContext, st: Stalls, larder: Larder, lamps: Lamp[]): Crowd {
   const { scene, camera, player } = ctx, rng = new Rng('market'), cast = new Cast(scene, (x, z) => ground(x, z), player, rng); const fx: Fx[] = [], ticks: ((dt: number, t: number) => void)[] = [], hide: THREE.Object3D[] = [], spots = new Map<string, () => THREE.Vector3>(), clock = { t: 0 }, fire = { wok: 0, grill: 0, peel: 0 };
-  const near = (p: THREE.Vector3, d = 24) => p.distanceTo(player.position) < d * cast.tele; const S = (s: Subject) => { ctx.addSubject(s); spots.set(s.id, () => s.focus ? s.focus(V()) : V()); };
+  const near = (p: THREE.Vector3, d = 24) => p.distanceTo(player.position) < d * cast.tele; /** background extras that are seen but never scored, to stay within the 80 subject budget */
+  const extra = /^(visitor-([6-9]|1\d)|customer-(sweets|tea|pizza|taco)|parent|sous|gallery-b|diner-[45]|cook-(lanterns|spice)|dish-bar-c)$/; const S = (s: Subject) => { if (!extra.test(s.id)) ctx.addSubject(s); spots.set(s.id, () => s.focus ? s.focus(V()) : V()); };
   const add = (o: ActorOpts) => { const a = cast.add(o); S(a.subject); spots.set(o.id, () => a.pos); return a; }; const FXA = (f: Fx) => { scene.add(f.object); fx.push(f); hide.push(f.object); return f; };
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material) => { const e = new THREE.Mesh(g, m); e.castShadow = true; e.receiveShadow = true; e.userData.noBatch = true; scene.add(e); return e; };
   /** place an object or plate relative to a hand, turned with the body */
