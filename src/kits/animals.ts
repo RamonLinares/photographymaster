@@ -5,3 +5,5 @@ export type { Animal, ClipOpts, Flock, FlockOpts }; export type { ClipId } from 
 export type SpeciesName = 'elephant' | 'elephant-calf' | 'lion' | 'lioness' | 'lion-cub' | 'zebra' | 'giraffe' | 'gazelle' | 'cheetah' | 'rhino' | 'buffalo' | 'hippo' | 'warthog' | 'meerkat' | 'vulture' | 'flamingo' | 'eagle' | 'heron' | 'kingfisher' | 'duck' | 'deer' | 'fox' | 'rabbit' | 'squirrel' | 'butterfly' | 'butterfly-blue' | 'butterfly-white' | 'bee' | 'pigeon' | 'dog' | 'cat' | 'horse';
 /** Skinned hero animal (2 draw calls). Front faces -Z at rotation 0, feet at y = 0. */
 export function createAnimal(species: SpeciesName, o: { seed?: number; scale?: number } = {}): Animal { if (species === 'lioness' && (o.scale ?? 1) < 0.62) { const a = createSkinned('lion-cub', o); a.species = 'lioness'; return a; } return createSkinned(species, o); }
+/** Strength of the warm edge on coats standing against the sun (all animals, live). */
+export { BACKLIGHT } from './animals/material';
