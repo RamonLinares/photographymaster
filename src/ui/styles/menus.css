@@ -22,8 +22,8 @@
 .strip{position:relative;background:var(--film);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;padding:1.5rem .7rem;box-shadow:0 2px 5px rgba(0,0,0,.25),0 12px 26px rgba(20,26,30,.16);--h:rgba(236,240,239,.95)}
 .strip::before,.strip::after{content:"";position:absolute;left:0;right:0;height:.62rem;background:repeating-linear-gradient(90deg,transparent 0 .55rem,var(--h) .55rem 1.35rem,transparent 1.35rem 1.9rem)}.strip::before{top:.42rem}.strip::after{bottom:.42rem}
 .frame{position:relative;color:#d9a653;display:grid;gap:.15rem;min-width:0}.frame .rebate{display:flex;justify-content:space-between;align-items:center;font-size:.82rem;font-weight:600;min-height:1.35rem;white-space:nowrap;overflow:hidden}.frame .rebate b{font-weight:600}.frame .stars svg.off{stroke:#8a6a34}
-.pic{position:relative;display:block;overflow:hidden;border-radius:2px;background:#000}.pic .art{display:block;width:100%;aspect-ratio:3/2;height:auto;filter:saturate(.72) brightness(.74);transition:filter .3s,transform .6s var(--e)}
-.frame:hover .art,.frame.sel .art{filter:none}.frame:hover .art{transform:scale(1.025)}.fr-thumb img{position:absolute;right:6%;bottom:8%;width:32%;border:2px solid #fff;display:block;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.pic{position:relative;display:block;overflow:hidden;border-radius:2px;background:#000}.pic .art{display:block;width:100%;aspect-ratio:3/2;height:auto;object-fit:cover;filter:brightness(.92);transition:filter .3s,transform .6s var(--e)}
+.frame:hover .art,.frame.sel .art{filter:none}.frame:hover .art{transform:scale(1.025)}
 .mark{position:absolute;inset:-1rem -.7rem;width:calc(100% + 1.4rem);height:calc(100% + 2rem);pointer-events:none;overflow:visible}.mark path{fill:none;stroke:#f03b20;stroke-width:4;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:0}.frame.sel .mark path{opacity:.94;stroke-dashoffset:0;transition:stroke-dashoffset .5s var(--e)}
 .frame:focus-visible{outline:none}.frame:focus-visible .rebate{color:#ffd58a}
 @media (min-width:761px){.strip{align-self:center}.sheet{--w:min(100%,calc((100vh - 13.5rem)*2.55))}.strip{width:var(--w);justify-self:end}}

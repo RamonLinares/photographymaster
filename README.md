@@ -52,7 +52,7 @@ The full list is under About in the main menu.
 
 ## For developers
 
-Everything you see and hear is generated in code. There are no model, texture, sound or font files.
+Everything you see and hear is generated in code. There are no model, texture, sound or font files. The only pictures are the eight stage photos in the menus, taken inside the game; `tools/stagephoto.mjs` replaces them.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the project fits together, and its rules
 - [docs/STAGE_GUIDE.md](docs/STAGE_GUIDE.md): how to build a stage
