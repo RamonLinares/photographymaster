@@ -1,6 +1,6 @@
 /** Distant trees: the kit's own conifers and birches, photographed once at load into an atlas and drawn as crossed cards. One draw call for thousands. */
 import * as THREE from 'three'; import { createTree, type Placement, type TreeSpecies } from '../../kits/vegetation'; import { cutoutTexture, leafMaterial } from '../../kits/veg/mats';
-export const FAR = 62; const CW = 256, CH = 512;
+export const FAR = 50; const CW = 256, CH = 512;
 export interface Kind { sp: TreeSpecies; seed: number; height: number; o?: Record<string, unknown> }
 export interface Far extends Placement { kind: number; tint?: number; /** also drawn close up (nothing else stands there) */ always?: boolean }
 export function createFarTrees(renderer: THREE.WebGLRenderer, kinds: Kind[], tr: Far[]) {

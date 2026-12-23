@@ -42,7 +42,7 @@ export function createDawn(ctx: StageContext): Dawn {
       const I = 0.05 + B.int * 1.12 * V; sun.color.copy(rose).lerp(B.col, sstep(0.3, 0.85, p)); sun.intensity = I; const pk = 13 - 9 * sstep(0.05, 0.5, p); alpine.gain.value.copy(rose).lerp(B.col, sstep(0.1, 0.8, p)).multiplyScalar(pk / I); alpine.gain.value.r /= sun.color.r; alpine.gain.value.g /= sun.color.g; alpine.gain.value.b /= sun.color.b; alpine.line.value = lerp(74, 6, sstep(0.04, 0.42, p));
       B.r.fogColor.copy(A.fog).lerp(B.fog, k); fog.color.copy(B.r.fogColor); for (let i = 0; i < 3; i++) FOG_A[i] = lerp(A.a[i], B.a[i], k); fog.density = lerp(0.0017, 0.0015, V); kDisc.value = sstep(0.1, 0.5, p); (u.sunDisc.value as THREE.Vector3).copy(disc);
       D.mist = lerp(1, 0.42, sstep(0.45, 1, p)); mu.uK.value = D.mist; tmp.copy(fog.color).multiplyScalar(1.12); mu.uC.value.copy(tmp); mu.uS.value.setRGB(FOG_A[0], FOG_A[1], FOG_A[2]).multiplyScalar(0.5); mu.uD.value.copy(real);
-      D.rays = sstep(0.42, 0.66, p); raysG.visible = D.rays > 0.01; for (const m of ray) m.userData.uniforms.intensity.value = D.rays * 1.9; D.ev = lerp(9.6, 11.7, clamp(0.35 * k + 0.65 * V));
+      D.rays = sstep(0.42, 0.66, p); raysG.visible = D.rays > 0.01; for (const m of ray) m.userData.uniforms.intensity.value = D.rays * 1.9; scene.environmentIntensity = lerp(1.5, 1, V); D.ev = lerp(9.6, 11.7, clamp(0.35 * k + 0.65 * V));
       at += dt; if (at > 0.7 && Math.abs(k - envK) > 0.003) { at = 0; blendEnv(k); }
     }, dispose() { envRT.dispose(); eq.geometry.dispose(); em.dispose(); A.r.dispose(); B.r.dispose(); } };
   D.set(0); return D;

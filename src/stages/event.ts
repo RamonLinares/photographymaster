@@ -16,7 +16,8 @@ const def: StageDef = {
     // the sun itself, so that a flare in the frame can be recognised
     ctx.addSubject({ id: 'sun', label: 'Low sun', kind: 'landmark', tags: ['sun', 'golden', 'backlit'], interest: 0.2, visible: () => L.mood.sky === 'gold', bounds: b => { b.min.copy(ctx.camera.position).addScaledVector(L.sunDir, 900).subScalar(9); b.max.copy(b.min).addScalar(18); return b; }, focus: o => o.copy(ctx.camera.position).addScaledVector(L.sunDir, 900) });
     const cam = ctx.camera; const view = (name: string, x: number, z: number, yaw: number, pitch = 0, fov?: number) => ({ name, x, z, yaw, pitch, fov });
-    const inst: StageInstance & { spots: Record<string, () => THREE.Vector3>; setChapter(n: number): void } = {
+    const inst: StageInstance & { spots: Record<string, () => THREE.Vector3>; setChapter(n: number): void; chapter: string } = {
+      get chapter() { return G.ch; },
       spots: P.at, setChapter: n => G.jump(n), spawn: { x: 0.4, z: 26.5, yaw: 0.02 }, env: { ev100: L.mood.ev, wind: 0.14, wetness: 0, ambience: 'event', reverb: 0.2 }, groundHeight: ground, bounds: BOUNDS,
       surface: (x, z) => inHouse(x, z) ? (Math.abs(x) < 4.1 && z > -25.2 && z < -13 ? 'wood' : 'tile') : x > STAGE.x0 && x < STAGE.x1 && z > STAGE.z0 && z < STAGE.z1 ? 'wood' : pathD(x, z) < 0 ? 'gravel' : 'grass',
       update(dt) { G.update(dt); inst.env.ev100 = L.mood.ev; W.update(dt, cam.position); P.update(dt); L.update(dt); },

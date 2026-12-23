@@ -41,7 +41,7 @@ export const MISSIONS: Mission[] = [
     brief: 'Somebody chose every object on the little table behind the glasshouse door. Start with the wedding rings, close enough to count the reflections.',
     hints: ['The rings are never this quiet again. Photograph them before the guests come in.', 'Enter the glasshouse from the south. The table with the bouquet is on your left. A macro lens gets close enough; a zoom does not.', 'Velmora 100 mm Macro, stand against the table edge about 70 cm away, f/8, focus on the stone. Hold your breath: at this distance every tremble shows.'],
     lesson: 'Close up, depth of field is measured in millimetres. Stop down, move your body instead of the focus ring, and let the candles make the background.', target: spot('m-rings'),
-    check: m => all(hasTag(m, 'rings', { inFrame: 0.95, name: 'rings' }), macro(m, 0.14, 'rings'), sharp(m, best(m, 'rings'), 7, 'rings'), exposureOk(m, 1.2)) },
+    check: m => all(hasTag(m, 'rings', { inFrame: 0.95, name: 'pair of rings' }), macro(m, 0.14, 'rings'), sharp(m, best(m, 'rings'), 7, 'pair of rings'), exposureOk(m, 1.2)) },
   { id: 'event-kiss', title: 'You may now', xp: 110, article: 'decisive-moment', recommended: { focal: [50, 135], aperture: [2.8, 5.6], shutter: [1 / 2000, 1 / 250] },
     brief: 'The kiss under the arch lasts two seconds. Get it at its peak, both of them sharp, nobody in front.',
     hints: ['Know the programme: rings first, then the officiant steps aside. That step is your cue.', 'Stand in the aisle, low sun behind the arch, both in profile. Focus before it happens and keep the camera up.', 'Aisle, about 4 m from the couple, 50 to 85 mm, f/4, 1/500 s. When the guests jump up, count one and press.'],

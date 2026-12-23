@@ -2,7 +2,7 @@
 
 `src/kits/human.ts` (people), `src/kits/crowd.ts` (instanced crowds), `src/kits/hero.ts` (the photographer).
 Everything is generated in code. All state advances only through `update(dt)`; the same seed gives the same person.
-Test page: `tests/human.html?m=portrait|body|views|zoom|clips|seeds|outfits|crowd|hero|expr|perf`.
+Test page: `tests/human.html?m=portrait|body|views|zoom|clips|seeds|outfits|crowd|hero|expr|perf|hair|lod|pairs`.
 
 ## API
 
@@ -23,8 +23,13 @@ human.poseHook = pose => {}      // advanced: edit pose channels each frame
 new Walker(human, path, { speed, loop, clip?, idle?, ground?, start?, pingpong? }).update(dt, colliders?, playerView?)
 humanSubject(human, { id, label, tags, interest, action?, velocity?, visible? }): Subject
 
+setLodCamera(position, verticalFovDegrees)            // once per frame, before the humans update
+autoLod(human, { near?: 12, far?: 70 }): Human        // opt-in distance LOD, returns the same Human
+lodState(human) → { level: 'full'|'merged', mesh, triangles } | undefined
+
 createCrowd(rng, { positions: {x,y,z,yaw}[], mode: 'stand'|'sit'|'cheer'|'dance'|'walk',
-  palette?, outfit?: 'mixed'|'fans'|'smart'|'summer', women?, walkLength?, nearPx?, castShadow? })
+  palette?, outfit?: 'mixed'|'fans'|'smart'|'summer', women?, walkLength?, castShadow?,
+  nearPx? = 95, nearMax? = 200, closePx? = 210, closeMax? = 28 })
   → { object, update(dt), setEnergy(0..1), count }
 
 createHero(gear) → { root, update(dt, player, gear) }
@@ -40,15 +45,17 @@ Measured on the development Mac while other agents were also using it.
 
 | | triangles | draw calls | 30 people created |
 |---|---|---|---|
-| hero | 21k bald, 26-30k typical (**over the 25k target**) | 4-5 | 2.0-2.2 s (**target was under 2 s**) |
-| mid | about 11k | 4-5 | 1.25-1.35 s |
-| far | about 3.4k | 4 | 1.0 s |
+| hero | 26-34k, 31k on average, about 36k with a full beard (**over the 25k target**) | 4-5 | 2.3-2.7 s (**target was under 2 s**) |
+| mid | about 10k | 4-5 | 1.5 s |
+| far | about 3.4k | 4 | 1.1 s |
+| autoLod merged body | about 2.8k | 1, plus 1 for its shadow | adds about 6 ms per person |
 
-- About 0.75 s of every creation figure is one-off texture and rig setup for the first person. After that a hero costs about 45 ms.
+- Part of every creation figure is one-off texture and rig setup for the first person, so 30 people cost less than 30 times one.
 - `update` costs about 0.01 ms per person.
 - Shadows add another draw per mesh.
-- Crowd: 4 instanced draws plus 2 for shadows, whatever the size. 2,400 people build in about 33 ms.
-- LOD is fixed at creation. Suggested use (by eye, not measured): `hero` for people the player will photograph up close, `mid` beyond roughly 8 m, `far` beyond roughly 25 m, `createCrowd` for stands and audiences.
+- Crowd: 4 instanced draws, plus up to 4 more when people are close to the camera, plus shadow draws. Per person: 340 triangles far, 2.3-3k near, 7.6-9.6k close.
+- `nearMax` and `closeMax` cap how many people get the heavier bodies (nearest first). `nearPx` and `closePx` are the on-screen sizes in pixels where they start.
+- `lod` is fixed at creation; `autoLod` below adds switching by distance. Suggested use (by eye, not measured): `hero` for people the player will photograph up close, `mid` beyond roughly 8 m, `far` beyond roughly 25 m, `createCrowd` for stands and audiences.
 
 ## Clips
 
@@ -74,14 +81,49 @@ Measured on the development Mac while other agents were also using it.
 - `kick`: the ball is struck about 0.58 m ahead, 0.06 m right and 0.10 m up from the root.
 - `gk_dive` goes to the keeper's right (+X at rotation 0). There is no left-hand version, so aim the shot to that side.
 - One-shot actions: `setClip('kick', { once: true })`, then wait for `clipDone`.
-- Two-person clips (`kiss`, `hug`, `waltz`): face the two people towards each other.
 - Portraits look best at 85 mm or longer with a key light 30-60 degrees off the lens axis.
 - Give neighbours different seeds and `variant`s. A smile at weight 0.5-0.7 looks more natural than 1.
 
+## Distance LOD
+
+```ts
+const h = autoLod(createHuman({ seed, lod: 'hero' }), { near: 12, far: 70 });
+// every frame, before updating people:
+setLodCamera(camera.position, camera.fov);
+```
+
+- Distances are metres at a 40 degree vertical fov and scale with zoom: at 10 degrees, `near: 12` reaches about 50 m.
+- Closer than 0.4 x `near`: full model and its own shadow. Up to `near`: full model, with the merged body as the only shadow caster.
+  Up to `far`: one merged draw that also casts the shadow. Beyond `far`: one draw, no shadow. There is 8% hysteresis.
+- The choice is made inside `human.update(dt)`. A person who is never updated never switches; `update(0)` is enough.
+- Until `setLodCamera` is called everyone stays at full detail. People without `autoLod` are unaffected.
+- The merged body has flat garment colours (no plaid, florals or numbers) and no facial expression. Attached props are not merged.
+
+## Two-person clips
+
+Put both roots on the same ground, facing each other (yaw and yaw + PI), and start both with the same `phase`.
+Sizes below were tuned for a man of 1.79 m and a woman of 1.67 m; the clips have a different part for each `sex`.
+
+| clip | distance between roots | sideways |
+|---|---|---|
+| kiss | 0.34 m | none |
+| hug | 0.33 m | each person 0.05 m to their own right (0.10 m in total) |
+| waltz | 0.44 m | none; rotate the pair around its midpoint |
+
+```ts
+const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx; // facing and right of person A
+A.root.position.set(cx - fx * gap / 2 + rx * side, y, cz - fz * gap / 2 + rz * side); A.root.rotation.y = yaw;
+B.root.position.set(cx + fx * gap / 2 - rx * side, y, cz + fz * gap / 2 - rz * side); B.root.rotation.y = yaw + Math.PI;
+```
+
+Call `lookAt(null)` on both during these clips. Same-sex pairs play the same part twice, so arms will overlap.
+
 ## Known limits
 
-- Short hair shows blunt card tips in tight close-ups. Long hair has a slightly patchy sheen near the parting.
-- Sleeves crease sharply at the armpit when arms are folded.
+- Hair tips look stepped in tight close-ups. Afro and long hair can show a thin band of painted roots at the forehead.
+- Sleeves still crease at the armpit when arms are folded or raised.
+- Full beards have small notches under the lower lip.
+- In `hug` the woman's arm cuts slightly into the man's sleeve. In `waltz` a full wedding skirt overlaps the partner's legs, and hands meet within 5-8 cm.
 - Striped tops do not line up between sleeve and body.
 - No outfit passes a triangle budget check automatically; count them if a stage has many heroes.
-- Crowd people have painted, simple faces. Keep them more than about 8 m from a long lens.
+- Crowd people beyond the close tier have painted, simple faces. Use real people for anyone the player is meant to photograph.
