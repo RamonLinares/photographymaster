@@ -5,7 +5,7 @@ import puppeteer from 'puppeteer-core'; import fs from 'node:fs'; import path fr
 /* on: subject to aim at; stand: [x, z, y?]; wait: {id,name,min} or until: js; frames: 1/60 s steps spent framing after the wait */
 const SPEC = {
   good: [
-    { name: 'm1-candid', id: 'street-candid', stand: [-29.5, 27.75], on: 'cook', wait: { id: 'cook', name: 'wok_toss', min: .5 }, lens: 'brevik-35', ap: 6.3, sh: 1 / 60, mf: 2.9 },
+    { name: 'm1-candid', id: 'street-candid', stand: [-30.9, 27.8], on: 'cook', wait: { id: 'cook', name: 'wok_toss', min: .5 }, lens: 'brevik-35', ap: 6.3, sh: 1 / 60, mf: 2.9 },
     { name: 'm2-layers', id: 'street-layers', stand: [7.3, 6], at: [-2, 1.5, -2], until: "(l => l.length >= 6 && Math.min(...l) < 5.5 && Math.max(...l) > 12)(g.subjects.filter(s => s.tags.includes('crossing')).map(s => [s.root.position.x - 7.3, s.root.position.z - 6]).filter(([x, z]) => (-9.3 * x - 8 * z) / 12.27 > .88 * Math.hypot(x, z)).map(([x, z]) => Math.hypot(x, z)))", frames: 4, lens: 'brevik-28', ap: 5.6, sh: 1 / 125 },
     { name: 'm3-puddle', id: 'street-puddle', stand: [-51.4, 20.9], at: [-50.2, .6, 8], crouch: true, frames: 50, lens: 'brevik-35', ap: 5.6 },
     { name: 'm4-silhouette', id: 'street-silhouette', stand: [-49.5, 28.4], on: 'umbrella-a', wait: { id: 'umbrella-a', name: 'pause_in_the_light', min: .95 }, lens: 'velmora-50', ap: 4, sh: 1 / 125, ev: -2, settle: 9 },
@@ -46,7 +46,7 @@ const kill = setTimeout(() => { console.error('TIMEOUT 280s'); b.process()?.kill
 try {
   const p = await b.newPage(); const errs = new Map(), E = s => errs.set(s, (errs.get(s) || 0) + 1); p.on('console', m => { if (m.type() === 'error' || /THREE|WebGL/.test(m.text()) && m.type() === 'warn') E(`[${m.type()}] ${m.text().slice(0, 700)}`); }); p.on('pageerror', e => E('[pageerror] ' + (e.stack || e).toString().slice(0, 900)));
   await p.evaluateOnNewDocument(() => { window.WebSocket = class { constructor() { this.readyState = 0; } addEventListener() {} removeEventListener() {} send() {} close() {} }; }); // no hot reload in the middle of a test
-  const tl = Date.now(); await p.goto(`http://localhost:${PORT}/?stage=street&q=high&mute`, { waitUntil: 'load', timeout: 60000 }); await p.waitForFunction('window.__ready||window.__error', { timeout: 200000, polling: 200 }); const er = await p.evaluate('window.__error'); if (er) throw new Error('LOAD ' + er); console.log('load ms', Date.now() - tl);
+  const tl = Date.now(); await p.goto(`http://localhost:${PORT}/?stage=street&q=${opt('q') ?? 'high'}&mute`, { waitUntil: 'load', timeout: 60000 }); await p.waitForFunction('window.__ready||window.__error', { timeout: 200000, polling: 200 }); const er = await p.evaluate('window.__error'); if (er) throw new Error('LOAD ' + er); console.log('load ms', Date.now() - tl);
   await p.evaluate(() => {
     window.__manual = true; document.getElementById('ui').style.visibility = 'hidden'; const g = __game, P = g.player; const find = id => g.subjects.find(s => s.id === id), V = P.position.constructor; if (g.hero) g.hero.root.visible = false;
     window.g_clear = () => g.input.clear?.(); window.R = {
