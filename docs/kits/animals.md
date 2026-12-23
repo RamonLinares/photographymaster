@@ -10,12 +10,12 @@ createFlock(species, count, rng, FlockOpts): Flock          // instanced birds /
 createHerd(species, count, rng, { center?, radius?, heightAt?, march?, shadows?, lod?, spacing? })
 speciesIds(); buildSpecies(id, lod = 1)                     // call buildSpecies at load time to pre-build
 ```
-**Animal**: `root, species, label, clip, height, length, speeds, time, phase, spray`, `setClip(name, {fade, speed, phase, once})`, `update(dt)`, `headWorld(out)` (between the eyes), `facing(out)`, `bounds(out)`, `lookAt(worldPoint | null)`, `setGround((x, z) => y)`, `tipWorld(out)` (trunk tip), `dispose()`.
+**Animal**: `root, species, label, clip, height, length, speeds, time, phase, spray`, `setClip(name, {fade, speed, phase, once})`, `update(dt)`, `headWorld(out)` (between the eyes), `facing(out)`, `bounds(out)`, `lookAt(worldPoint | null)`, `setGround((x, z) => y)`, `tipWorld(out)` (trunk tip), `lod` (0 hero, 1 mid, 2 far), `setLod(0|1|2|null)`, `dispose()`.
 
 **FlockOpts**: `center, radius, mode: 'ground'|'wade'|'swim'|'air', heightAt, altitude, orbit, settle (s before landing), shadows, lod, blocked(x, z)`.
 **Flock**: `object, update(dt), scatter(from, power), airborne (0..1), position(i, out), bounds(out), centre(out), count, dispose()`.
 
-**Species**: elephant, elephant-calf, lion, lioness, zebra, giraffe, gazelle, cheetah, rhino, buffalo, hippo, warthog, meerkat, deer, fox, rabbit, squirrel, dog, cat, horse, flamingo, heron, pigeon, duck, eagle, vulture, kingfisher, butterfly, butterfly-blue, butterfly-white, bee.
+**Species**: elephant, elephant-calf, lion, lioness, lion-cub, zebra, giraffe, gazelle, cheetah, rhino, buffalo, hippo, warthog, meerkat, deer, fox, rabbit, squirrel, dog, cat, horse, flamingo, heron, pigeon, duck, eagle, vulture, kingfisher, butterfly, butterfly-blue, butterfly-white, bee.
 
 ## Moving an animal
 The kit never moves the root. Travel at `a.speeds[clip]` (times the clip `speed`) along the heading or the feet slide:
@@ -37,9 +37,16 @@ Speeds m/s (walk / trot / run): elephant 0.95 / - / 2.9 (never gallops), lion 1.
 | feed, splash | elephant trunk to mouth (6.5 s loop) / overhead spray (5 s loop): emit particles at `tipWorld` while `spray > 0`. Other species: browsing / shaking |
 | groom, swim, fly, glide | `swim`: root.y = water surface |
 
+## Water
+After `setClip('swim')` the animal is afloat: `root.position.y` is the water surface and `setGround` is ignored, so a terrain sampler may stay set. `roar`, `splash` and `alert` started from `swim` stay afloat (hippo: body low, yawn at the surface); a `once` clip returns to `swim`. Any other clip stands on the ground again. Exception, for older callers: if `setGround` returns exactly `root.position.y` when the clip starts, the animal stands on that height.
+
+## Detail levels
+Automatic. Each camera that draws an animal reports its size on screen (focal length counts) and the next `update()` picks the mesh: hero above 17 % of the picture height, mid down to 6.5 %, far below. Same skeleton and draw calls. Animals nobody draws keep their level. `InstancedAnimals`, `createHerd` and `createFlock` switch as a group, by their nearest member, below 8.5 %. Force one with `setLod`.
+`createAnimal('lioness', { scale })` below 0.62 uses the `lion-cub` mesh (bigger head, short muzzle); `species` stays `lioness`.
+
 ## Costs
-- Hero: 2 draw calls (body + fur/feathers) + shadow pass. 12.9-15.0k triangles for mammals, 6.7-10.2k birds, 3.6-5.7k insects.
-- First build of a species 2-115 ms, later instances 0.1-0.3 ms. `update` about 0.01 ms.
+- Hero: 2 draw calls (body + fur/feathers) + shadow pass. 12.8-15.0k triangles for mammals (mid 5.2-6.8k, far 2.8-3.9k), 6.7-10.2k birds (mid 2.8-4.6k, far 1.8-2.6k), 3.6-5.7k insects.
+- First build of a species, all three levels: 10-120 ms, later instances 0.1-0.3 ms. `update` about 0.01 ms.
 - Flock or herd: about 2 draw calls + shadows; 2.1k (pigeon), 2.9k (flamingo), 3.5k (zebra) triangles each. Flock of 80: 0.02-0.04 ms.
 
 ## Tips
@@ -50,11 +57,11 @@ Speeds m/s (walk / trot / run): elephant 0.95 / - / 2.9 (never gallops), lion 1.
 - Low, warm side or back light shows the fur rim and hide relief best.
 
 ## Known limits
-- Cat faces hold at head-and-shoulders size; with the face alone filling the frame, lioness and house cat look stylised (round eyes, smooth cheeks). Mane locks are visible as cards at that size.
+- Mane locks (lion, stag) are cards: single strands show at face-filling size. The house cat still has the older, simpler head.
 - Horn, tusk and ear outlines show slight facets in extreme close-ups.
 - Rabbit and squirrel hops: planted feet slip 4-9 % of a stride, toes dip 2-3 cm at full run.
 - Mouths of the other mammals only stretch slightly (chewing), so do not use `roar` close-up on them.
 - Standing on a slope, elephant and giraffe feet can hover up to 4 cm (giraffe grazing 8 cm).
 - The studio animates in fixed steps; crossfades between clips were not reviewed frame by frame.
 
-Studio: `/tests/animals.html?sp=lion,zebra&view=side,34,head&clip=idle`, `&gait=walk`, `&ctx=1&yaw=200` (200 mm golden light), `?flock=pigeon&scat=0.5`, `?herd=zebra`.
+Studio: `/tests/animals.html?sp=lion,zebra&view=side,34,head&clip=idle`, `&gait=walk`, `&ctx=1&yawd=150&mm=500&face=1&frame=0.5` (long-lens golden light; `look=1` eye contact, `bed=1.4` in water, `up=9` in the air), `&lod=0|1|2|each`, `?flock=pigeon&scat=0.5`, `?herd=zebra`.
