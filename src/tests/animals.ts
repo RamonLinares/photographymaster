@@ -1,5 +1,6 @@
 /** Animal kit studio. ?sp=lion,zebra&view=side|front|34|back|top|head&clip=idle&t=2 ; &gait=walk (8 phases) ; &ctx=1 golden-light 200mm shot ; &seeds=1,2 ; &sil=1 silhouettes */
-import * as THREE from 'three'; import { RenderPipeline } from '../core/pipeline'; import { QUALITY } from '../core/game'; import { LOOKS } from '../data/looks'; import * as K from '../kits/animals'; import { Rng } from '../core/rng';
+import * as THREE from 'three'; import { RenderPipeline } from '../core/pipeline'; import { LOOKS } from '../data/looks'; import * as K from '../kits/animals'; import { Rng } from '../core/rng';
+/* copy of core/game QUALITY.high: importing game pulls every stage + the human kit into this page */ const QUALITY = { high: { level: 'high', pixelRatio: Math.min(1.35, devicePixelRatio || 1), shadowSize: 3072, ao: true, density: 1, captureSamples: 56, captureHeight: 1200, realtimeDof: true } as any };
 const q = new URLSearchParams(location.search), g = (k: string, d = '') => q.get(k) ?? d; const cv = document.getElementById('c') as HTMLCanvasElement, W = innerWidth, H = innerHeight;
 const r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false; const pipe = new RenderPipeline(r, { ...QUALITY.high, pixelRatio: 1 }); const scene = new THREE.Scene(), cam = pipe.camera;
 const ctx = g('ctx') !== '', gold = ctx || g('gold') !== ''; const sunC = gold ? 0xffb066 : 0xfff0dc;

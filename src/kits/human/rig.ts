@@ -1,6 +1,6 @@
 /** Skeleton definition in the reference body (1.75 m tall, facing -Z, right hand on +X, arms 56 deg down). */
 import { clamp, ss, type V3 } from './math';
-export const REF_H = 1.75;
+export const REF_H = 1.762;
 export const HIPS = 0, SP1 = 1, SP2 = 2, CHEST = 3, NECK = 4, HEAD = 5, EYEL = 6, EYER = 7, HAIR = 8;
 export const ARM0 = 9, ARMN = 16; // per side: clav, up, up2, fore, fore2, hand, th1, th2, i1, i2, m1, m2, r1, r2, p1, p2
 export const LEG0 = 41; // per side: thigh, shin, foot, toe
@@ -12,13 +12,13 @@ const AC = Math.cos(56 * Math.PI / 180), AS = Math.sin(56 * Math.PI / 180);
 /** bind direction of the right arm, its up/outer perpendicular */
 export const ARM_D: V3 = [AC, -AS, 0], ARM_E: V3 = [AS, AC, 0];
 export const L_UP = 0.285, L_FORE = 0.25, L_THIGH = 0.425, L_SHIN = 0.415, ANKLE = 0.088;
-export const EYE_Y = 1.632, HEAD_Z = -0.004;
+export const EYE_Y = 1.646, HEAD_Z = -0.004;
 export interface Rig { sex: 'm' | 'f'; child: boolean; shX: number; hipX: number; bind: V3[] }
 const cache: Record<string, Rig> = {};
 export function getRig(sex: 'm' | 'f', child = false): Rig {
   const key = sex + child; if (cache[key]) return cache[key];
-  const shX = child ? 0.135 : sex === 'm' ? 0.168 : 0.146, hipX = child ? 0.078 : sex === 'm' ? 0.09 : 0.092; const b: V3[] = new Array(NB); const shY = sex === 'm' ? 1.402 : 1.400, shZ = 0.012;
-  b[HIPS] = [0, 0.95, 0.005]; b[SP1] = [0, 1.05, 0.012]; b[SP2] = [0, 1.17, 0.018]; b[CHEST] = [0, 1.29, 0.022]; b[NECK] = [0, 1.475, 0.03]; b[HEAD] = [0, 1.57, 0.014];
+  const shX = child ? 0.135 : sex === 'm' ? 0.168 : 0.146, hipX = child ? 0.078 : sex === 'm' ? 0.09 : 0.092; const b: V3[] = new Array(NB); const shY = sex === 'm' ? 1.392 : 1.392, shZ = 0.012;
+  b[HIPS] = [0, 0.95, 0.005]; b[SP1] = [0, 1.05, 0.012]; b[SP2] = [0, 1.17, 0.018]; b[CHEST] = [0, 1.29, 0.022]; b[NECK] = [0, 1.475, 0.03]; b[HEAD] = [0, 1.584, 0.014];
   for (const s of [0, 1]) {
     const m = s ? 1 : -1; const sh: V3 = [shX, shY, shZ]; const P = (d: number, e = 0, z = 0): V3 => [m * (sh[0] + ARM_D[0] * d + ARM_E[0] * e), sh[1] + ARM_D[1] * d + ARM_E[1] * e, sh[2] + z];
     b[s ? EYER : EYEL] = [m * 0.0325, EYE_Y, HEAD_Z - 0.066];

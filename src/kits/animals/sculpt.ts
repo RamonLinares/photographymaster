@@ -78,6 +78,8 @@ export class Sculpt {
   /** body shortening: everything behind f1 slides forward, by up to d behind f2. Authoring + paint keep the unsquashed coordinate. */ rear: [number, number, number] | null = null;
   sq(f: number) { const r = this.rear; return !r || f >= r[0] ? f : f <= r[1] ? f + r[2] : f + (r[2] * (r[0] - f)) / (r[0] - r[1]); }
   unsq(f: number) { const r = this.rear; return !r || f >= r[0] ? f : f <= r[1] + r[2] ? f - r[2] : r[0] - (r[0] - f) / (1 - r[2] / (r[0] - r[1])); }
+  /** jaws are modelled OPEN by `th` rad about [f,y] (gives a real mouth cavity); the rig closes them. */ jawOpen: { f: number; y: number; th: number } | null = null;
+  jw<T extends ArrayLike<number>>(p: T): T { const j = this.jawOpen; if (!j) return p; const c = Math.cos(j.th), s = Math.sin(j.th), a = p[0] - j.f, b = p[1] - j.y, q: any = Array.from(p as any); q[0] = j.f + a * c + b * s; q[1] = j.y - a * s + b * c; return q; }
   /** authoring point -> world (side = +1 right, -1 left) */ W(p: P3 | number[], side = 1): [number, number, number] { return [(p[2] ?? 0) * side, p[1] as number, -this.sq(p[0] as number)]; }
   // ---- skeleton
   bone(name: string, parent: string | null, p: P3) {
@@ -150,7 +152,7 @@ export class Sculpt {
     for (let v = 0; v < nv; v++) {
       const x = vx[v * 3]; let y = vx[v * 3 + 1], z = vx[v * 3 + 2]; let gx = x === 0 ? 0 : samp(x + g, y, z) - samp(x - g, y, z), gy = samp(x, y + g, z) - samp(x, y - g, z), gz = samp(x, y, z + g) - samp(x, y, z - g); const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
       const a1 = ao * 0.4, a2 = ao; const o1 = Math.max(0, a1 - Math.min(a1, samp(x + gx * a1, y + gy * a1, z + gz * a1))) / a1, o2 = Math.max(0, a2 - Math.min(a2, samp(x + gx * a2, y + gy * a2, z + gz * a2))) / a2; const occ = 1 - Math.min(0.85, o1 * 0.45 + o2 * 0.6);
-      this.weights(x, y, z, oi, ow); const info = out.info; info.reset(this.unsq(-z), y, x, gx, gy, gz, occ); info.tag = this.bestPrim?.tag ?? ''; info.t = this.bestT; info.flow = this.flow; info.names = this.names; info.oi = oi; info.ow = ow; paint(info);
+      this.weights(x, y, z, oi, ow); const info = out.info; info.reset(this.unsq(-z), y, x, gx, gy, gz, occ); info.tag = this.bestPrim?.tag ?? ''; info.t = this.bestT; info.flow = this.flow; info.names = this.names; info.oi = oi; info.ow = ow; { const j = this.jawOpen; if (j && info.w('jaw') > 0.5) { const c = Math.cos(j.th), s = Math.sin(j.th), a = info.f - j.f, b = info.y - j.y; info.f = j.f + a * c - b * s; info.y = j.y + a * s + b * c; } } paint(info);
       R[v] = out.vert(x, y, z, gx, gy, gz, oi, ow, info); if (x === 0) Lm[v] = R[v]; else { const mi = oi.map(i => this.mir[i]); this.flow[0] *= -1; Lm[v] = out.vert(-x, y, z, -gx, gy, gz, mi, ow, info); }
     }
     const quad = (a: number, b2: number, c: number, d: number, flip: boolean) => { if (a < 0 || b2 < 0 || c < 0 || d < 0) return; if (flip) { const t = b2; b2 = d; d = t; } const dd = (p: number, q: number) => (vx[p * 3] - vx[q * 3]) ** 2 + (vx[p * 3 + 1] - vx[q * 3 + 1]) ** 2 + (vx[p * 3 + 2] - vx[q * 3 + 2]) ** 2; if (dd(a, c) <= dd(b2, d)) { out.tri(R[a], R[b2], R[c]); out.tri(R[a], R[c], R[d]); out.tri(Lm[a], Lm[c], Lm[b2]); out.tri(Lm[a], Lm[d], Lm[c]); } else { out.tri(R[a], R[b2], R[d]); out.tri(R[b2], R[c], R[d]); out.tri(Lm[a], Lm[d], Lm[b2]); out.tri(Lm[b2], Lm[d], Lm[c]); } };

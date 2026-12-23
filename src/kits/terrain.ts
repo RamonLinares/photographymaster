@@ -87,7 +87,7 @@ const MAP = (n: number) => /* glsl */`
    if(b.x>.04){ Smp t=stoch(vTW.zy*s,l,idx,px.zy*s,py.zy*s); vec2 d=t.n.xy*2.-1.; q.a+=t.a*b.x; q.n+=t.n*b.x; nw+=normalize(gN+vec3(0.,d.y,d.x))*b.x; }
    if(b.y>.04){ Smp t=stoch(vTW.xz*s,l,idx,px.xz*s,py.xz*s); vec2 d=t.n.xy*2.-1.; q.a+=t.a*b.y; q.n+=t.n*b.y; nw+=normalize(gN+vec3(d.x,0.,d.y))*b.y; }
    if(b.z>.04){ Smp t=stoch(vTW.xy*s,l,idx,px.xy*s,py.xy*s); vec2 d=t.n.xy*2.-1.; q.a+=t.a*b.z; q.n+=t.n*b.z; nw+=normalize(gN+vec3(d.x,d.y,0.))*b.z; }
-  } else if(gN.y<.45){ bool sx=abs(gN.x)>abs(gN.z); q=sx?stoch(vTW.zy*s,l,idx,px.zy*s,py.zy*s):stoch(vTW.xy*s,l,idx,px.xy*s,py.xy*s); vec2 d=q.n.xy*2.-1.; nw=normalize(gN+(sx?vec3(0.,d.y,d.x):vec3(d.x,d.y,0.)));
+  } else if(gN.y<.45){ bool sx=abs(gN.x)>abs(gN.z); vec2 su=sx?vTW.zy:vTW.xy,sa=sx?px.zy:px.xy,sb=sx?py.zy:py.xy; q=stoch(su*s,l,idx,sa*s,sb*s); vec2 d=q.n.xy*2.-1.; nw=normalize(gN+(sx?vec3(0.,d.y,d.x):vec3(d.x,d.y,0.)));
   } else { q=stoch(vTW.xz*s,l,idx,px.xz*s,py.xz*s); vec2 d=q.n.xy*2.-1.; nw=normalize(gN+vec3(d.x,0.,d.y)); }
   // far away a much larger copy of the texture takes over: no visible repetition
   if(dist>18.){ float fs=s*.137; vec2 fu=uL[i].y>.5&&gN.y<.7?(abs(gN.x)>abs(gN.z)?vTW.zy:vTW.xy):vTW.xz; vec4 fa=texture(tAlb,vec3(fu*fs,l)); vec4 fn=texture(tNrm,vec3(fu*fs,l)); float t=smoothstep(18.,90.,dist)*.62; q.a=mix(q.a,fa,t); vec2 d=fn.xy*2.-1.; nw=normalize(nw+(uL[i].y>.5&&gN.y<.7?vec3(d.x*.5,d.y,d.x*.5):vec3(d.x,0.,d.y))*t*.9); }

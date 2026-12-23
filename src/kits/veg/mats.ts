@@ -43,8 +43,9 @@ export function patchLeaf(m: THREE.MeshStandardMaterial, o: LeafMatOpts, leaf = 
     if (leaf) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor*=.5; material.specularColorBlended*=.5; material.specularF90*=.5;');
     if (o.fragPars) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${o.fragPars}`);
     if (o.frag) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${o.frag}`); else if (leaf) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n gTrans=diffuseColor.rgb;');
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normalize( vNormal )', 'normalize( vNormal + vec3( 0.0, 1e-4, 1e-4 ) )')); // opposite petal normals can cancel out: never normalise zero
     s.fragmentShader = fastShadow(s.fragmentShader, o.taps ?? (leaf ? 3 : 5));
-    if (o.bent) s.fragmentShader = s.fragmentShader.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;').replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
+    if (o.bent) s.fragmentShader = s.fragmentShader.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;');
   };
   m.customProgramCacheKey = () => 'leaf:' + o.key + (leaf ? 1 : 0) + (o.bent ? 1 : 0); return m;
 }

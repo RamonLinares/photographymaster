@@ -18,7 +18,7 @@ export function shell(c: Ctx, nu: number, nv: number, wrap: boolean, fn: (u: num
   }, { flip: o.flip, skip: o.skip ? (i, j) => o.skip!((i - es) / (nu - 1), (j - eb) / (nv - 1)) : undefined });
 }
 export interface TorsoOpts { hem: (a: number) => number; elev: (a: number) => number; slot: number; nu?: number; nv?: number; /** half opening angle at the front by height */ gap?: (y01: number) => number; range?: number; part?: number; th?: number; region?: Region; armhole?: number; edgeTop?: boolean; y0?: number }
-export const NECK_CREW = (a: number) => lerp(0.98, 1.04, ss(0, 2.2, Math.abs(a)));
+export const NECK_CREW = (a: number) => lerp(0.98, 1.11, ss(0.3, 1.5, Math.abs(a)));
 export const NECK_TIGHT = (a: number) => lerp(1.08, 1.13, ss(0, 2, Math.abs(a)));
 export const neckV = (depth: number, width = 0.75) => (a: number) => { const b = Math.abs(a); const k = clamp(1 - b / width); return lerp(1.0, 1.1, ss(0.4, 2, b)) - k * depth; };
 const OY = 1.355;
@@ -29,14 +29,14 @@ export function torsoPoint(sh: Shape, o: TorsoOpts, a: number, v: number): S0 {
   return { p, n, nw, uv: [a * 0.16, p[1]], ao: pit, part: o.part ?? 1 };
 }
 export function torso(c: Ctx, sh: Shape, o: TorsoOpts) {
-  const nu = n_(c.q, o.nu ?? 40, 12), nv = n_(c.q, o.nv ?? 26, 8); const open = !!o.gap || !!o.range;
+  const nu = n_(c.q, o.nu ?? 38, 12), nv = n_(c.q, o.nv ?? 24, 8); const open = !!o.gap || !!o.range;
   shell(c, nu, nv, !open, (u, v) => { let a: number; if (o.range) a = (u * 2 - 1) * o.range; else if (o.gap) { const g = o.gap(v); a = lerp(g, TAU - g, u); } else a = (u - 0.5) * TAU; if (a > PI) a -= TAU; const r = torsoPoint(sh, o, a, v); if (!open) r.uv[0] = (u - 0.5) * TAU * 0.16; if (open && !o.range && u === 1) r.uv[0] = -o.gap!(v) * 0.16; return r; }, { slot: o.slot, th: o.th, bottom: true, top: o.edgeTop ?? true, sides: open, region: o.region });
 }
 /** arm tube between two distances from the shoulder */
 export function sleeve(c: Ctx, sh: Shape, side: number, t0: number, t1: number, o: { slot: number; nu?: number; nv?: number; part?: number; end?: boolean; th?: number; extra?: (t: number, phi: number) => number; w?: Infl }) {
-  const m = side ? 1 : -1, nu = n_(c.q, o.nu ?? 18, 7), nv = n_(c.q, o.nv ?? Math.max(5, Math.round((t1 - t0) / 0.026)), 4); const f = sh.f;
+  const m = side ? 1 : -1, nu = n_(c.q, o.nu ?? 16, 7), nv = n_(c.q, o.nv ?? Math.max(5, Math.round((t1 - t0) / 0.026)), 4); const f = sh.f;
   shell(c, nu, nv, true, (u, v) => {
-    const t = lerp(t1, t0, v), phi = u * TAU, A = sh.arm; const oe = A.get(t, 2), oz = A.get(t, 3); const cx: V3 = [sh.shX + ARM_D[0] * t + ARM_E[0] * oe, sh.shY + ARM_D[1] * t + ARM_E[1] * oe, sh.shZ + oz]; const ce = Math.cos(phi), sz = Math.sin(phi); const d: V3 = [ARM_E[0] * ce, ARM_E[1] * ce, sz]; const r0 = Math.max(A.get(t, 0), A.get(t, 1)); const r = cast(f, cx, d, r0 + 0.03, r0 * 0.6) + (o.extra?.(t, phi) ?? 0); const q: V3 = [cx[0] + d[0] * r, cx[1] + d[1] * r, cx[2] + d[2] * r]; const n = grad(f, q); const pit = pitAO(sh, q[0], q[1]);
+    const t = lerp(t1, t0, v), phi = u * TAU, A = sh.arm; const oe = A.get(t, 2), oz = A.get(t, 3); const cx: V3 = [sh.shX + ARM_D[0] * t + ARM_E[0] * oe, sh.shY + ARM_D[1] * t + ARM_E[1] * oe, sh.shZ + oz]; const ce = Math.cos(phi), sz = Math.sin(phi); const d: V3 = [ARM_E[0] * ce, ARM_E[1] * ce, sz]; const r0 = Math.max(A.get(t, 0), A.get(t, 1)); const r = cast(f, cx, d, r0 + 0.03, r0 * 0.6) + (o.extra?.(t, phi) ?? 0) - (t0 < -0.06 ? 0.009 * ss(-0.034, -0.068, t) : 0); const q: V3 = [cx[0] + d[0] * r, cx[1] + d[1] * r, cx[2] + d[2] * r]; const n = grad(f, q); const pit = pitAO(sh, q[0], q[1]);
     return { p: [q[0] * m, q[1], q[2]], n: [n[0] * m, n[1], n[2]], nw: ss(0.13, 0.05, t), uv: [(u - 0.5) * r0 * 6, t], ao: pit, part: o.part ?? 2, w: o.w };
   }, { slot: o.slot, flip: m < 0, bottom: o.end ?? true, th: o.th, region: 'arm' });
 }
