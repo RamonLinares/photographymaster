@@ -1,0 +1,69 @@
+# Photography Master
+
+A 3D browser game and photography course in one. You are the photographer: pick a camera and a lens, walk into a place, and come back with the picture.
+
+## Play
+
+Needs [Node.js](https://nodejs.org) 22.12 or newer and a desktop browser with WebGL 2. It has been tested in Chrome on an Apple M1 Mac.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Then open <http://localhost:5199>. For a version you can put on any static web host, run `npm run build` and upload the `dist` folder.
+
+## What is in it
+
+| Stage | Style | You practise |
+|---|---|---|
+| Rain on Mercer | Street | Low light, reflections, panning, light trails |
+| The Ninety | Sports | Fast shutter speeds, long lenses, timing |
+| Larkspur Lake | Nature | Dawn light, long exposure, macro, layers |
+| Foundry Row | Lifestyle | Window light, flat lays, hair light |
+| Amboro Plains | Wildlife | Telephoto, eye focus, patience |
+| Front Page | Reportage | Telling a story, ethics, moments |
+| Lantern Market | Food | Mixed light, white balance, steam |
+| Glasshouse | Events | Mixed light, slow shutter, emotions, silhouettes |
+
+- 18 cameras and 38 lenses, all with made-up brands, each with its own look and limits.
+- Every photo is rendered through the lens and over the shutter time you chose, so blur, motion, noise and sunstars come from your settings.
+- Each photo gets a score and a critique that says what worked and what to try next.
+- Help is always there: press `H` for a hint, `J` for the missions, or let the game show you the place and set the camera for you.
+- The Academy has 36 articles and seven working demos, and does not need the game.
+
+Photos and progress stay in your browser. Nothing is uploaded.
+
+## Main controls
+
+| Keys | Action |
+|---|---|
+| `W` `A` `S` `D`, mouse | Walk and look |
+| Right click or `F` | Raise the camera |
+| Click | Take the picture |
+| `Q` `E` / `Z` `X` / `T` `Y` | Aperture / shutter speed / ISO |
+| Mouse wheel | Zoom |
+| `H` / `J` / `G` / `P` | Hint / missions / gear / last photo |
+
+The full list is under About in the main menu.
+
+## For developers
+
+Everything you see and hear is generated in code. There are no model, texture, sound or font files.
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the project fits together, and its rules
+- [docs/STAGE_GUIDE.md](docs/STAGE_GUIDE.md): how to build a stage
+- [docs/kits](docs/kits): people, animals, plants, buildings, sky and sound
+
+The tests drive the installed Google Chrome and need the dev server running.
+
+| Command | Checks |
+|---|---|
+| `tests/all.sh` | Every mission, careless shots that must fail, and walking routes |
+| `node tests/journey.mjs street` | One stage with a real mouse and keyboard |
+| `node tests/fps.mjs all` | Frame rate and loading time |
+| `node tests/leak.mjs street` | Memory after repeated visits |
+| `node tests/learn.mjs` | Scoring, articles, cameras and lenses |
