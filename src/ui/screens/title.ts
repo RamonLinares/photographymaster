@@ -9,7 +9,7 @@ export const titleScreen: Factory = ui => {
   return { el: h('main', { class: 'screen title' }, lens.canvas, h('div', { class: 'title-c' }, h('h1', null, h('span', null, 'Photography'), h('span', null, 'Master')), nav, note), d.xp > 0 ? h('p', { class: 'title-foot' }, `${LEVELS[lv]}, level ${lv + 1}`) : null), destroy() { lens.dispose(); ui.game.audio?.music(null); } };
 };
 const CONTROLS: [string, [string[], string][]][] = [
-  ['Move', [[['W', 'A', 'S', 'D'], 'Walk'], [['Shift'], 'Run'], [['C'], 'Crouch'], [['Mouse'], 'Look around'], [['V'], 'First-person walking']]],
+  ['Move', [[['W', 'A', 'S', 'D'], 'Walk'], [['Shift'], 'Run'], [['C'], 'Crouch'], [['Mouse'], 'Look around'], [['Two fingers'], 'Look around on a trackpad'], [['\u2190', '\u2192'], 'Turn without a mouse'], [['V'], 'First-person walking']]],
   ['Shoot', [[['Right click', 'F'], 'Raise or lower the camera'], [['Esc'], 'Lower the camera'], [['Shift'], 'Lock focus on a person and follow them; again to let go'], [['Tab'], 'Camera settings you can click'], [['Click', 'Enter'], 'Take the picture'], [['Space'], 'Hold your breath'], [['B'], 'Burst'], [['L'], 'Flash'], [['O'], 'Turn the camera upright']]],
   ['Expose', [[['Q', 'E'], 'Aperture'], [['Z', 'X'], 'Shutter speed'], [['T', 'Y'], 'ISO'], [['I'], 'Auto ISO on or off'], [[',', '.'], 'Exposure compensation'], [['1', '2', '3', '4', '5'], 'Mode: Auto, P, A, S, M']]],
   ['Focus and lens', [[['Scroll'], 'Zoom, or focus with a prime in MF'], [['+', '\u2212'], 'Zoom in and out'], [['R', 'Wheel'], 'Turn the focus ring'], [['N'], 'AF-S, AF-C, manual'], [['[', ']'], 'Tilt the camera'], [['K'], 'Picture look'], [['U'], 'White balance']]],

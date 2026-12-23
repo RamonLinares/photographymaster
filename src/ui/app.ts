@@ -5,7 +5,7 @@ export type ScreenName = 'title' | 'about' | 'stages' | 'gear' | 'loading' | 'pa
 export interface View { el: HTMLElement; destroy?(): void; /** return true when handled */ key?(e: KeyboardEvent): boolean | void; /** replaces the default back action; return true when handled */ back?(): boolean | void }
 export type Factory = (ui: UI, p: any) => View;
 const STATE: Record<ScreenName, GameState> = { title: 'title', about: 'title', stages: 'stages', gear: 'gear', loading: 'loading', pause: 'paused', journal: 'paused', help: 'paused', review: 'review', gallery: 'gallery', academy: 'academy', settings: 'settings' };
-interface Local { learned: Record<string, number>; portfolio: string[]; tour: boolean; lastStage: StageId | null }
+interface Local { swipes?: boolean; learned: Record<string, number>; portfolio: string[]; tour: boolean; lastStage: StageId | null }
 const LK = 'photomaster.ui.v1';
 export class UI {
   layer = h('div', { class: 'layer' }); toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' }); moments = h('div', { class: 'moments', 'aria-live': 'polite' }); view: View | null = null; name: ScreenName | null = null; private stack: { name: ScreenName; p: any }[] = []; private opening = false;
@@ -20,7 +20,7 @@ export class UI {
   save() { try { localStorage.setItem(LK, JSON.stringify(this.local)); } catch { /* private mode */ } }
   get reduced() { return this.game.store.data.settings.reducedMotion; }
   get inStage() { return !!this.game.stage; }
-  applySettings() { const s = this.game.store.data.settings, p = this.game.player; p.sens = s.sensitivity; p.invertY = s.invertY; this.game.audio?.setVolume(s.volume, s.music); document.documentElement.style.fontSize = `${16 * s.textScale}px`; document.documentElement.classList.toggle('reduced', s.reducedMotion); document.documentElement.classList.toggle('bigtext', s.textScale > 1.1); }
+  applySettings() { const s = this.game.store.data.settings, p = this.game.player; p.sens = s.sensitivity; p.invertY = s.invertY; this.game.input.pointer = s.pointer ?? 'auto'; this.game.input.swipes ||= !!this.local.swipes; this.game.audio?.setVolume(s.volume, s.music); document.documentElement.style.fontSize = `${16 * s.textScale}px`; document.documentElement.classList.toggle('reduced', s.reducedMotion); document.documentElement.classList.toggle('bigtext', s.textScale > 1.1); }
   sfx(id: 'click' | 'hover' | 'back' | 'dial' | 'success') { this.game.audio?.ui(id); }
   /** open a screen; reset = forget where we came from */
   go(name: ScreenName, p: any = {}, reset = false) {
