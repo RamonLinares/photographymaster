@@ -85,7 +85,7 @@ export class RenderPipeline {
   /** cast shadows from the nearest surface (three's default casts back faces, which leaks light at every contact point) */
   private prepare(scene: THREE.Scene) { scene.traverse((o: any) => { if (o.castShadow && o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m.shadowSide === null) m.shadowSide = m.side === THREE.FrontSide ? THREE.FrontSide : THREE.DoubleSide; }); }
   setSize(w: number, h: number) { this.w = Math.floor(w * this.quality.pixelRatio); this.h = Math.floor(h * this.quality.pixelRatio); this.renderer.setPixelRatio(this.quality.pixelRatio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.rebuild(); }
-  private rebuild() { if (this.scene && this.w > 1) this.live.resize(this.w, this.h, this.quality.level === 'low' ? 0 : this.quality.level === 'medium' ? 2 : 4, this.quality, this.camera); }
+  private rebuild() { if (this.scene && this.w > 1) this.live.resize(this.w, this.h, this.quality.level === 'low' ? 0 : this.quality.level === 'ultra' ? 4 : 2, this.quality, this.camera); }
   private pass(mat: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null, clear = false) { this.quad.material = mat; const r = this.renderer, a = r.autoClear, s = r.shadowMap.autoUpdate; r.setRenderTarget(target); r.autoClear = clear; r.shadowMap.autoUpdate = false; r.render(this.fsScene, this.fsCam); r.autoClear = a; r.shadowMap.autoUpdate = s; }
   /** renders the scene (+AO); returns colour + depth textures */
   private beauty(T: Targets, cam: THREE.PerspectiveCamera): { color: THREE.Texture; depth: THREE.Texture } {

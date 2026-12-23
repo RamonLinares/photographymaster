@@ -5,7 +5,7 @@ import { RenderPipeline, type OpticState } from './pipeline'; import { analysePi
 import { APERTURES, ISOS, SHUTTERS, autoExpose, clampSettings, cropFactor, defaultSettings, fisheye, wbGains, WHITE_BALANCE, ev100, fmtShutter, noiseAmount, stepIn, widest } from './exposure';
 import type { CameraBody, GearState, Lens, Mission, Photo, PhotoMeta, Quality, StageContext, StageDef, StageId, StageInstance, Subject, SubjectHit } from './types';
 import { CAMERAS, cameraById } from '../data/cameras'; import { LENSES, lensById, lensFits } from '../data/lenses'; import { lookById, LOOKS } from '../data/looks';
-import { scorePhoto } from '../learn/scoring'; import { STAGES } from '../stages'; import { Store } from './store'; import { createHero, type Hero } from '../kits/hero'; import type { AudioEngine } from '../audio/audio';
+import './patches'; import { scorePhoto } from '../learn/scoring'; import { STAGES } from '../stages'; import { Store } from './store'; import { createHero, type Hero } from '../kits/hero'; import type { AudioEngine } from '../audio/audio';
 
 export const QUALITY: Record<Quality['level'], Quality> = {
   low: { level: 'low', pixelRatio: 0.75, shadowSize: 1024, ao: false, density: 0.45, captureSamples: 20, captureHeight: 720, realtimeDof: true },
@@ -33,7 +33,7 @@ export class Game extends Emitter {
   /** keeps play smooth: lowers the live render resolution (never the photo) when frames run long for ~1.5 s, and carefully raises it again after a calm spell */
   private slowMs = 0; private slowN = 0; resScale = 1; /** calm windows before sharpening again; doubles whenever that proves too much */ private patience = 4; private calm = 0; private raised = false;
   private autoResolution(ms: number) {
-    if (this.state !== 'playing' || this.capturing || ms > 250 || ms <= 0) return; this.slowMs += ms; if (++this.slowN < 80) return; const avg = this.slowMs / this.slowN; this.slowMs = this.slowN = 0;
+    if (this.state !== 'playing' || this.capturing || ms > 250 || ms <= 0) return; this.slowMs += ms; if (++this.slowN < 80 && !(this.slowN >= 24 && this.slowMs / this.slowN > 25)) return; const avg = this.slowMs / this.slowN; this.slowMs = this.slowN = 0;
     if (avg > 21.5) { this.calm = 0; if (this.raised) { this.patience = Math.min(48, this.patience * 2); this.raised = false; } if (this.resScale > 0.56) { this.resScale = Math.max(0.55, this.resScale * (avg > 32 ? 0.78 : 0.88)); this.applyResScale(); } }
     else if (avg < 17.6 && this.resScale < 1) { if (++this.calm >= this.patience) { this.calm = 0; this.raised = true; this.resScale = Math.min(1, this.resScale / 0.88); this.applyResScale(); } } else { this.calm = 0; if (avg < 17.6) this.raised = false; }
   }
@@ -63,10 +63,21 @@ export class Game extends Emitter {
     const ctx: StageContext = { scene, renderer: this.renderer, camera: this.pipeline.camera, rng: new Rng(id), colliders: this.colliders, quality: this.quality, addSubject: s => this.subjects.push(s), onUpdate: f => this.updaters.push(f), player: this.player,
       progress: async (p, label) => { this.emit('loading', { p: 0.05 + p * 0.85, label }); await new Promise(r => setTimeout(r, 0)); }, sound: (sid, pos, o) => { const h = this.audio?.play(sid, pos, o) ?? { stop() {}, move() {} }; if (o?.loop) loops.push(h); return h; }, toast: msg => this.emit('toast', { msg }) };
     this.stage = await def.build(ctx); this.hero = createHero(this.gear); scene.add(this.hero.root); const sp = this.stage.spawn; this.player.teleport(sp.x, sp.z, sp.yaw, 0, this.stage); this.player.crouch = false;
-    this.emit('loading', { p: 0.93, label: 'Compiling light' }); await new Promise(r => setTimeout(r, 0)); this.stage.update(0.016, 0); this.pipeline.setScene(scene); try { await this.renderer.compileAsync(scene, this.pipeline.camera); } catch { /* compiled lazily */ } for (let i = 0; i < 3; i++) this.step(0.016);
+    this.emit('loading', { p: 0.93, label: 'Compiling light' }); await new Promise(r => setTimeout(r, 0)); this.stage.update(0.016, 0); this.pipeline.setScene(scene); try { await this.renderer.compileAsync(scene, this.pipeline.camera); } catch { /* compiled lazily */ } this.warm(scene); for (let i = 0; i < 3; i++) this.step(0.016); this.calibrate();
     const done = this.store.data.missions; this.activeMission = def.missions.find(m => !done[m.id]) ?? def.missions[0] ?? null; this.audio?.setAmbience(this.stage.env.ambience, this.stage.env); this.emit('loading', { p: 1, label: 'Ready' }); this.setState('playing'); return this.stage;
   }
   private stageLoops: { stop(): void }[] = [];
+  /** times a few frames from the spawn point and starts at a resolution this computer can hold */
+  private calibrate() {
+    const gl = this.renderer.getContext(), px = new Uint8Array(4), t: number[] = [], sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); this.slowMs = this.slowN = this.calm = 0; this.raised = false; this.patience = 10; sync();
+    for (let i = 0; i < 7; i++) { this.step(0.008); const a = performance.now(); sync(); t.push(performance.now() - a); } const ms = t.sort((a, b) => a - b)[3]; if (ms > 19) { this.resScale = Math.max(0.6, Math.min(1, Math.sqrt(11 / (ms - 7)))); this.applyResScale(); this.step(0.008); }
+  }
+  /** draws everything once behind the loading screen, so that nothing has to be uploaded or measured the first time the player turns towards it */
+  private warm(scene: THREE.Scene) {
+    const shown: THREE.Object3D[] = [], culled: THREE.Object3D[] = []; const lit = (o: THREE.Object3D) => { let l = false; o.traverse(x => { if ((x as THREE.Light).isLight) l = true; }); return l; };
+    const walk = (o: any) => { const v = o.geometry?.attributes?.position; if (v?.count && Number.isNaN(v.getX(0))) return; /* an effect with no shape yet */ if (!o.visible) { if (lit(o)) return; o.visible = true; shown.push(o); } if (o.isMesh || o.isPoints || o.isLine) { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); if (o.boundingSphere === null && o.computeBoundingSphere) o.computeBoundingSphere(); else if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); } } for (const c of o.children) walk(c); };
+    walk(scene); const r = this.renderer, rt = new THREE.WebGLRenderTarget(32, 18, { type: THREE.HalfFloatType }), keep = r.getRenderTarget(); try { r.setRenderTarget(rt); r.render(scene, this.pipeline.camera); } finally { r.setRenderTarget(keep); rt.dispose(); for (const o of shown) o.visible = false; for (const o of culled) o.frustumCulled = true; }
+  }
   unloadStage() { this.stageLoops.forEach(l => l.stop()); this.stageLoops = []; this.stage?.dispose?.(); this.audio?.setAmbience(null); if (this.scene) { this.pipeline.setScene(null); this.scene.traverse((o: any) => { o.geometry?.dispose?.(); o.skeleton?.dispose?.(); o.shadow?.dispose?.(); if (o.isInstancedMesh || o.isBatchedMesh && o._matricesTexture) o.dispose(); /* bone, shadow and instance textures */ const m = o.material; for (const x of Array.isArray(m) ? m : m ? [m] : []) { if (x.userData?.shared) continue; for (const k in x) if (x[k]?.isTexture && !x[k].userData?.shared) x[k].dispose(); x.dispose(); } }); } this.scene = null; this.stage = null; this.hero = null; this.subjects = []; this.updaters = []; }
   leaveStage() { this.unloadStage(); this.setState('stages'); }
   /** advances the world only (used by the exposure) */
