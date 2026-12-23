@@ -33,10 +33,10 @@ vec3 kRoom(vec3 V,vec3 N,vec3 T,vec3 irr,out float cover){
  if(t==tz){vec2 a=clamp(q.xy/vec2(W,Hh),.004,.996);if(h5>.5)a.x=1.-a.x;c=textureLod(kRooms,vec2((cell+a.x)/8.,.5+a.y*.5),1.2).rgb;c=c*c*mix(vec3(1.),wall*1.5,.55);n=vec3(0,0,-1);}
  else if(t==ty){if(d.y>0.){c=vec3(.72);if(vS.z>.5)c*=.85+.3*step(.1,fract(q.x*.8))*step(.1,fract(q.z*.8));n=vec3(0,-1,0);}else{c=mix(vec3(.30,.19,.11),vec3(.34,.33,.32),step(.5,vS.z))*(.8+.35*step(.5,fract(q.x*3.5)));n=vec3(0,1,0);}}
  else{c=wall*.62;c=mix(c,vec3(.32,.22,.14),step(abs(q.z-D*.55),.42)*step(q.y,2.05)*step(.5,h5));n=vec3(-sign(d.x),0,0);}
- vec3 L=vec3(W*.5,Hh-.35,D*.5);vec3 l=L-q;float dl=dot(l,l);float e=(.30+1.9*max(0.,dot(normalize(l),n)*.75+.25)/(1.+.55*dl));
+ vec3 L=vec3(W*.5,Hh-.35,D*.5);vec3 l=L-q;float dl=dot(l,l);float e=(.13+1.25*max(0.,dot(normalize(l),n)*.75+.25)/(1.+.55*dl));
  vec3 day=irr*(.05+.34*exp(-q.z*.62)*(.55+.45*max(0.,-n.z*.6+n.y)));vec3 amb=day+warm*lit*e;c*=amb;
  /* lamp */ {float tl=max(0.,dot(L-p,d));vec3 cl=p+d*tl;float r=length(cl-L);if(tl<t){float g=smoothstep(.17,.13,r);c=mix(c,(warm*(lit*7.)+day*.6),g*step(vS.z,.5));c+=warm*lit*.10*exp(-r*4.);if(vS.z>.5&&vS.z<2.5){float tc=(Hh-.02-p.y)*inv.y;if(d.y>0.&&tc<=t+.01){vec3 qc=p+d*tc;float s=step(abs(fract(qc.x*.42)-.5),.24)*step(abs(fract(qc.z*.55)-.5),.09);c+=warm*lit*5.*s;}}}}
- /* furniture cut-outs at mid depth */ {float zm=mix(.7,1.9,h2),tm=zm*inv.z;if(tm<t){vec3 m=p+d*tm;float sz=1.55;float x0=mix(.2,max(.25,W-sz-.2),h1);vec2 a=vec2((m.x-x0)/sz,m.y/sz);if(a.x>0.&&a.x<1.&&a.y>0.&&a.y<1.&&h5>.22){float ce=floor(fract(h5*7.7)*4.)+step(.5,vS.z)*4.;vec4 k=textureLod(kRooms,vec2((ce+clamp(a.x,.01,.99))/8.,clamp(a.y,.01,.99)*.5),1.);float em=.30+1.1/(1.+1.2*dot(L-m,L-m));c=mix(c,k.rgb*k.rgb*(irr*.30*exp(-zm*.5)+warm*lit*em),k.a);}}}
+ /* furniture cut-outs at mid depth */ {float zm=mix(.7,1.9,h2),tm=zm*inv.z;if(tm<t){vec3 m=p+d*tm;float sz=1.55;float x0=mix(.2,max(.25,W-sz-.2),h1);vec2 a=vec2((m.x-x0)/sz,m.y/sz);if(a.x>0.&&a.x<1.&&a.y>0.&&a.y<1.&&h5>.22){float ce=floor(fract(h5*7.7)*4.)+step(.5,vS.z)*4.;vec4 k=textureLod(kRooms,vec2((ce+clamp(a.x,.01,.99))/8.,clamp(a.y,.01,.99)*.5),1.);float em=.12+.8/(1.+1.2*dot(L-m,L-m));c=mix(c,k.rgb*k.rgb*(irr*.30*exp(-zm*.5)+warm*lit*em),k.a);}}}
  /* curtains and blinds just behind the pane */
  cover=0.;{float ww=vS.w;float tc=.13*inv.z;vec2 a=vU+vec2(d.x*tc/ww,d.y*tc/(ww*1.7));float sh=1.;vec3 cc=vec3(0);
   if(vS.z<.5){float op=h4<.22?0.:mix(.08,.42,fract(h4*9.3));float x=min(a.x,1.-a.x);if(fract(h4*31.)>.8)x=a.x<.5?a.x:9.;float f=mix(sin(x*ww*46.+3.*sin(a.y*1.3+sd))*.5+.5,.5,smoothstep(1.,3.,fwidth(x*ww*46.)));float edge=op+.02*sin(a.y*5.+sd*9.);cover=smoothstep(edge+.012,edge-.012,x);vec3 k=h3<.45?vec3(.80,.78,.73):h3<.6?vec3(.52,.36,.26):h3<.75?vec3(.36,.43,.47):h3<.88?vec3(.70,.63,.50):vec3(.44,.18,.15);cc=k*(.50+.50*f);if(h3<.45)cover*=.80+.15*f;
@@ -65,7 +65,7 @@ const POST_LIGHTS = /* glsl */`
 }`;
 function glassHook(m: THREE.MeshStandardMaterial, pane: boolean, coat: boolean, tint: string) {
   interiorTex ??= (() => { const t = makeTexture(2048, 1024, g => drawInteriorAtlas(g, new Rng(5)), { shared: true }); t.generateMipmaps = true; return t; })();
-  m.defines = { ...m.defines, GTINT: tint, WOB: pane ? '.028' : coat ? '.05' : '.10' }; if (pane) m.defines.K_PANE = ''; if (coat) m.defines.K_COAT = '';
+  m.defines = { ...m.defines, GTINT: tint, WOB: pane ? '.028' : coat ? '.035' : '.04' }; if (pane) m.defines.K_PANE = ''; if (coat) m.defines.K_COAT = '';
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, archUniforms, { kRooms: { value: interiorTex }, kMac: { value: macroTexture() } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aR;attribute vec4 aS;varying vec3 vWP;varying vec3 vWN;varying vec2 vU;varying vec4 vR;varying vec4 vS;').replace('#include <project_vertex>', `#include <project_vertex>
@@ -77,7 +77,7 @@ function glassHook(m: THREE.MeshStandardMaterial, pane: boolean, coat: boolean, 
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${GLASS_PARS}\n${pane ? 'float kA=0.;' : ROOM}`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n#ifdef USE_ENVMAP\n${POST_LIGHTS}\n#endif`);
     if (pane) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor=vec4(outgoingLight,kA);').replace('#include <premultiplied_alpha_fragment>', '');
   };
-  const key = `aw6${pane}${coat}${tint}`; m.customProgramCacheKey = () => key; return m;
+  const key = `aw8${pane}${coat}${tint}`; m.customProgramCacheKey = () => key; return m;
 }
 export const SIGN_SIZE = 2048;
 interface Page { g: CanvasRenderingContext2D; tex: THREE.CanvasTexture; x: number; y: number; row: number; mat: THREE.MeshStandardMaterial; cut: THREE.MeshStandardMaterial }

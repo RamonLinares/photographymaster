@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { FN, clamp, lerp, perlin, sstep } from './veg/noise';
-import { WIND_GLSL, dataTex, normalFromHeight, wind, windClock } from './veg/mats';
+import { fastShadow, WIND_GLSL, dataTex, normalFromHeight, wind, windClock } from './veg/mats';
 import { macroTexture } from './terrain';
 
 export interface WaterOpts {
@@ -79,7 +79,7 @@ export function createWater(o: WaterOpts): Water {
   const planar = (o.reflection ?? (o.renderer ? 'planar' : 'env')) === 'planar'; const waves = o.waves ?? 0.25, deep = new THREE.Color(o.color ?? 0x0d3b40); const uW = { value: new THREE.Vector4(waves, o.depth ?? 1.5, 2.3 / (o.clarity ?? 3), 0) }, uW2 = { value: new THREE.Vector4(planar ? 1 : 0, o.foam ?? 0.8, o.rain ?? 0, o.caustics ?? 0.5) }; const tRefl = { value: null as THREE.Texture | null };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0, transparent: false /* CustomBlending still blends; keeps the water out of the AO pass' transparency re-renders */, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }); m.defines = { ...m.defines, ...(hasFlow ? { FLOW: '' } : {}), ...(tG ? { GROUND: '' } : {}), ...(planar ? { PLANAR: '' } : {}) };
   const mesh = new THREE.Mesh(geo, m); mesh.name = 'water'; mesh.receiveShadow = true; mesh.renderOrder = 1; mesh.userData.water = true; const mir = planar ? new Mirror(o, mesh, mean, tRefl) : null; const uTM = { value: mir?.tm ?? new THREE.Matrix4() };
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, wind, { tWN: { value: waterNormals() }, tG: { value: tG }, tMacro: { value: macroTexture() }, tRefl, uTM, uGA: { value: ga }, uW, uW2, uDeep: { value: deep }, uRings });
+  m.onBeforeCompile = s => { s.fragmentShader = fastShadow(s.fragmentShader); Object.assign(s.uniforms, wind, { tWN: { value: waterNormals() }, tG: { value: tG }, tMacro: { value: macroTexture() }, tRefl, uTM, uGA: { value: ga }, uW, uW2, uDeep: { value: deep }, uRings });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aFlow; varying vec3 vWP; varying vec2 vFlow,vPr;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP=(modelMatrix*vec4(position,1.)).xyz; vFlow=aFlow; vPr=vec2(projectionMatrix[0][0],projectionMatrix[1][1]);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_PARS).replace('#include <map_fragment>', NORMAL_F + /* glsl */`
       vec3 turb=mix(uDeep*1.9+vec3(.01,.03,.025),uDeep,smoothstep(.2,1.,1.-wT)); diffuseColor.rgb=mix(turb,vec3(.82,.86,.88),wFoam);`)

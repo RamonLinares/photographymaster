@@ -28,7 +28,9 @@ export function tint(g: G, f: (x: number, y: number, z: number, nx: number, ny: 
 export function moved(g: G, x: number, y: number, z: number): G { for (let k = 0; k < g.p.length; k += 3) { g.p[k] += x; g.p[k + 1] += y; g.p[k + 2] += z; } return g; }
 // ---- primitives
 /** rounded box centred at the origin. seg = arc segments of the bevel. taper scales the top (x,z). */
-export function rbox(w: number, h: number, d: number, r = .008, seg = 1, taper?: V2): G {
+/** global tessellation scale, lowered while building background versions */
+export const Q = { k: 1 };
+export function rbox(w: number, h: number, d: number, r = .008, seg = 1, taper?: V2): G { if (Q.k < .95 && seg > 1) seg = Q.k < .7 ? 1 : seg - 1; else if (Q.k < .7 && r < .012) seg = 0;
   const H = [w / 2, h / 2, d / 2]; r = Math.min(r, H[0] * .999, H[1] * .999, H[2] * .999); if (seg < 1) r = 0; const g: G = { p: [], n: [], u: [], i: [] };
   // on each face the grid runs over [-H, -(H-r) .. (H-r), H] with arc-spaced border rows (45 deg each side)
   const axis = (h0: number) => { if (seg < 1) return [{ q: -h0, a: 0 }, { q: h0, a: 0 }]; const o: { q: number; a: number }[] = []; for (let k = 0; k <= seg; k++) o.push({ q: -(h0 - r), a: -PI / 4 * (1 - k / seg) }); for (let k = 0; k <= seg; k++) o.push({ q: h0 - r, a: PI / 4 * (k / seg) }); return o; };
@@ -41,7 +43,7 @@ export function rbox(w: number, h: number, d: number, r = .008, seg = 1, taper?:
   } return fix(g);
 }
 /** surface of revolution around Y. profile = [radius,y][]; corners sharper than `crease` degrees stay hard. */
-export function lathe(pr: V2[], seg = 24, o: { crease?: number; arc?: number; start?: number; /** surface seen from inside */ inner?: boolean } = {}): G {
+export function lathe(pr: V2[], seg = 24, o: { crease?: number; arc?: number; start?: number; /** surface seen from inside */ inner?: boolean } = {}): G { if (Q.k < 1) seg = Math.max(Math.min(seg, 6), Math.round(seg * Q.k));
   { let A = 0; const m = pr.length; const q: V2[] = [...pr, [0, pr[m - 1][1]], [0, pr[0][1]]]; q.forEach((p, k) => { const c = q[(k + 1) % q.length]; A += p[0] * c[1] - c[0] * p[1]; }); const flat = Math.abs(A) < 1e-9; if ((flat ? pr[m - 1][0] > pr[0][0] : A < 0) !== !!o.inner) pr = pr.slice().reverse(); }
   const cr = Math.cos((o.crease ?? 40) * PI / 180), arc = o.arc ?? PI * 2, st = o.start ?? 0; const g: G = { p: [], n: [], u: [], i: [] }; const sn: V2[] = []; const pts = pr.filter((p, k) => !k || Math.hypot(p[0] - pr[k - 1][0], p[1] - pr[k - 1][1]) > 1e-7);
   for (let k = 0; k < pts.length - 1; k++) { const dx = pts[k + 1][0] - pts[k][0], dy = pts[k + 1][1] - pts[k][1], l = Math.hypot(dx, dy) || 1; sn.push([dy / l, -dx / l]); }
@@ -61,7 +63,7 @@ const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; const
 export function spline(pts: V3[], n: number, closed = false): V3[] { const o: V3[] = [], m = pts.length, segs = closed ? m : m - 1; const P = (k: number) => closed ? pts[(k + m) % m] : pts[clamp(k, 0, m - 1)]; const cnt = closed ? n : n + 1; for (let s = 0; s < cnt; s++) { const t = s / n * segs, k = Math.min(segs - 1, Math.floor(t)), f = t - k; const a = P(k - 1), b = P(k), c = P(k + 1), d = P(k + 2); const q = [0, 0, 0] as V3; for (let e = 0; e < 3; e++) q[e] = .5 * (2 * b[e] + (c[e] - a[e]) * f + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * f * f + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * f * f * f); o.push(q); } return o; }
 /** round tube along points. smooth resamples with a spline; r may vary along t; section flattens (sx, sy). */
 export function tube(pts: V3[], r: number | ((t: number) => number), o: { seg?: number; rad?: number; closed?: boolean; smooth?: boolean; flat?: V2; caps?: boolean; up?: V3; twist?: number } = {}): G {
-  const closed = !!o.closed; const P = o.smooth === false ? pts : spline(pts, o.seg ?? Math.max(4, (pts.length - 1) * 5), closed); const n = P.length, rad = o.rad ?? 8; const g: G = { p: [], n: [], u: [], i: [] }; const R = typeof r === 'number' ? () => r : r; const fl = o.flat ?? [1, 1];
+  const closed = !!o.closed; const P = o.smooth === false ? pts : spline(pts, o.seg ?? Math.max(4, (pts.length - 1) * 5), closed); const n = P.length, rad = Math.max(4, Math.round((o.rad ?? 8) * Q.k)); const g: G = { p: [], n: [], u: [], i: [] }; const R = typeof r === 'number' ? () => r : r; const fl = o.flat ?? [1, 1];
   const T: V3[] = P.map((_, k) => nrm(sub(closed ? P[(k + 1) % n] : P[Math.min(n - 1, k + 1)], closed ? P[(k - 1 + n) % n] : P[Math.max(0, k - 1)]))); let N0 = o.up ?? (Math.abs(T[0][1]) < .9 ? [0, 1, 0] : [1, 0, 0]) as V3; let len = 0; const m = closed ? n + 1 : n;
   for (let k = 0; k < m; k++) { const kk = k % n, t = T[kk]; const d = dot(N0, t); N0 = nrm([N0[0] - t[0] * d, N0[1] - t[1] * d, N0[2] - t[2] * d]); const B = cross(t, N0); if (k) len += Math.hypot(...sub(P[kk], P[(k - 1) % n])); const rr = R(k / (m - 1)), tw = (o.twist ?? 0) * k / (m - 1);
     for (let j = 0; j <= rad; j++) { const a = j / rad * PI * 2 + tw, c = Math.cos(a) * fl[0], s = Math.sin(a) * fl[1]; g.p.push(P[kk][0] + (N0[0] * c + B[0] * s) * rr, P[kk][1] + (N0[1] * c + B[1] * s) * rr, P[kk][2] + (N0[2] * c + B[2] * s) * rr); const nc = Math.cos(a) / fl[0], ns = Math.sin(a) / fl[1], nl = Math.hypot(nc, ns); g.n.push((N0[0] * nc + B[0] * ns) / nl, (N0[1] * nc + B[1] * ns) / nl, (N0[2] * nc + B[2] * ns) / nl); g.u.push(len, j / rad * PI * 2 * (typeof r === 'number' ? r : R(.5))); if (k < m - 1 && j < rad) { const q = k * (rad + 1) + j; g.i.push(q, q + 1, q + rad + 1, q + 1, q + rad + 2, q + rad + 1); } } }

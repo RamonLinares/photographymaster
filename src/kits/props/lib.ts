@@ -5,7 +5,7 @@ import { L, TILE, detailArray, decalPage, type Label } from './detail';
 import type { G, V3 } from './geo';
 export * from './geo'; export * from './detail';
 export type Bucket = 'std' | 'gloss' | 'glass' | 'light';
-export interface M { c: number; r: number; m?: number; l?: number; /** uv scale: >1 = finer */ s?: number; /** clearcoat 0..1 */ cc?: number; /** translucency 0..1 */ t?: number; /** emission 0..1 (squared x 20) */ e?: number; /** normal strength, 0..2 */ n?: number; k?: Bucket; /** opacity for glass */ a?: number; lb?: Label; /** light bucket: hdr intensity */ i?: number; /** label: cut away transparent pixels instead of showing c */ cut?: boolean; /** wear: chipped edges / dirt 0..1 */ w?: number; group?: string }
+export interface M { c: number; r: number; m?: number; l?: number; /** uv scale: >1 = finer */ s?: number; /** clearcoat 0..1 */ cc?: number; /** translucency 0..1 */ t?: number; /** emission 0..1 (squared x 20) */ e?: number; /** normal strength, 0..2 */ n?: number; k?: Bucket; /** opacity for glass */ a?: number; lb?: Label; /** light bucket: hdr intensity */ i?: number; /** label: cut away transparent pixels instead of showing c */ cut?: boolean; /** label: pure magenta pixels become holes */ hole?: boolean | 'only'; /** wear: chipped edges / dirt 0..1 */ w?: number; group?: string }
 const mk = (r: number, m: number, l: number, extra: Partial<M> = {}) => (c: number, o: Partial<M> = {}): M => ({ c, r, m, l, ...extra, ...o });
 /** material presets: PM.steel(), PM.paint(0xff0000, {w:.3}) */
 export const PM = {
@@ -27,7 +27,7 @@ precision highp sampler2DArray; uniform sampler2DArray uDetail; uniform sampler2
 `;
 const F_COLOR = /* glsl */`#include <color_fragment>
 { float dl=floor(vMat.z*255.+.5); uLabel=step(254.,dl); vec2 du=vDUv; uDt=texture(uDetail,vec3(du,min(dl,31.)*(1.-uLabel))); vec4 lb=texture2D(uDecal,du); 
- if(uLabel>.5){ if(vMat2.y>.9&&lb.a<.45) discard; diffuseColor.rgb=mix(diffuseColor.rgb,min(lb.rgb/max(lb.a,.02),vec3(1.)),lb.a); uDt=vec4(.5); }
+ if(uLabel>.5){ if(vMat2.y>.9&&lb.a<.45) discard; if(vMat2.w>.5&&lb.a>.5){ float mg=min(lb.r,lb.b)-lb.g; if(mg>.22) discard; if(mg>.02) lb.rgb=vec3(.004)*lb.a; if(vMat2.w<.85) lb=vec4(0.); } diffuseColor.rgb=mix(diffuseColor.rgb,min(lb.rgb/max(lb.a,.02),vec3(1.)),lb.a); uDt=vec4(.5); }
  else { float big=texture(uDetail,vec3(du*.137+.31,5.)).b; diffuseColor.rgb*=uDt.b*2.; float w=vMat2.w; float dirt=smoothstep(.5,.66,big); diffuseColor.rgb*=1.-w*.45*dirt; uDt.a+=w*.16*dirt; } }
 `;
 const F_ROUGH = /* glsl */`float roughnessFactor=clamp(vMat.x*(1.+(uDt.a-.5)*1.6),.03,1.);`;
@@ -39,18 +39,21 @@ const F_EMIS = /* glsl */`
 { float e=vMat.w; totalEmissiveRadiance+=diffuseColor.rgb*e*e*20.; }
 `;
 const SSS_KEY = 'vec3 irradiance = dotNL * directLight.color;';
-function patch(m: THREE.Material, kind: 'std' | 'gloss' | 'glass' | 'light', page: number) {
+function patch(m: THREE.Material, kind: 'std' | 'gloss' | 'glass' | 'lamp', page: number, uL?: { value: number[] }) {
   m.onBeforeCompile = s => {
     s.uniforms.uDetail = { value: detailArray() }; s.uniforms.uDecal = { value: decalPage(page).tex };
     s.vertexShader = VP + s.vertexShader.replace('#include <begin_vertex>', VM);
     let f = FP + s.fragmentShader; f = f.replace('#include <color_fragment>', F_COLOR).replace('#include <roughnessmap_fragment>', F_ROUGH).replace('#include <metalnessmap_fragment>', F_METAL).replace('#include <normal_fragment_maps>', F_NORMAL).replace('#include <emissivemap_fragment>', F_EMIS);
     if (kind !== 'glass') { const i = THREE.ShaderChunk.lights_physical_pars_fragment, at = i.indexOf('void RE_Direct_Physical('); f = f.replace('#include <lights_physical_pars_fragment>', () => i.slice(0, at) + i.slice(at).replace(SSS_KEY, `${SSS_KEY}
   { float sT=vMat2.y*(1.-uLabel); if(sT>.003){ float wr=saturate((dot(geometryNormal,directLight.direction)+.6)/1.6)-dotNL*.8; vec3 dc=material.diffuseContribution; reflectedLight.directDiffuse+=sT*directLight.color*dc*RECIPROCAL_PI*(max(wr,0.)*(.35+dc)*.9+pow(saturate(dot(-directLight.direction,geometryViewDir)),3.)*.7*dc); } }`)); }
+    if (kind === 'lamp') { s.uniforms.uL = uL!; f = 'uniform float uL[8];\n' + f.replace('float w=vMat2.w;', 'float w=0.;').replace('float e=vMat.w; totalEmissiveRadiance+=diffuseColor.rgb*e*e*20.;', 'totalEmissiveRadiance+=diffuseColor.rgb*uL[int(vMat2.w*25.+.5)];'); }
     if (kind === 'gloss') f = f.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat=vMat2.x; material.clearcoatRoughness=max(.045+geometryRoughness,clearcoatRoughness);');
     if (kind === 'glass') f = f.replace('#include <opaque_fragment>', `float gF=pow(1.-saturate(abs(dot(normal,normalize(vViewPosition)))),4.); float gA=mix(diffuseColor.a,1.,gF*.55); gl_FragColor=vec4(totalDiffuse*diffuseColor.a*.7+totalSpecular*1.4+totalEmissiveRadiance,gA);`).replace('#include <premultiplied_alpha_fragment>', '');
     s.fragmentShader = f;
   }; m.customProgramCacheKey = () => 'propuber-' + kind; return shared(m);
 }
+/** per-instance lamp material: vertices carry a group id in M.w = id/25, intensity comes from u.value[id] */
+export function lampMaterial(u: { value: number[] }): THREE.MeshStandardMaterial { const m = new THREE.MeshStandardMaterial({ vertexColors: true }); patch(m, 'lamp', 0, u); m.userData.shared = false; m.name = 'vehicle-lamps'; return m; }
 const mats = new Map<string, THREE.Material>();
 export function uber(kind: 'std' | 'gloss' | 'glass', page = 0): THREE.Material {
   const k = kind + page; let m = mats.get(k); if (m) return m;
@@ -75,7 +78,7 @@ export class Builder {
     const k = m.k ?? ((m.cc ?? 0) > 0 ? 'gloss' : 'std'), page = m.lb?.page ?? 0; const key = (k === 'light' ? `light:${m.c}:${m.i}:${m.group ?? ''}` : m.lb ? `${k}#${page}` : k) + ''; 
     let b = this.bufs.get(key); if (!b) { b = { p: [], n: [], u: [], c: [], a: [], b: [], i: [], m, page }; this.bufs.set(key, b); }
     const M4 = t ? this.cur.clone().multiply(t) : this.cur, e = M4.elements, N = new THREE.Matrix3().getNormalMatrix(M4).elements, det = M4.determinant(); const base = b.p.length / 3, cnt = g.p.length / 3; _c.setHex(m.c); const cr = _c.r * this.tintMul[0], cg = _c.g * this.tintMul[1], cb = _c.b * this.tintMul[2]; const l = m.lb ? 255 : m.l ?? 0; const s = m.lb ? 1 : (m.s ?? 1) / TILE[l]; const oU = m.lb ? 0 : (base * .37) % 1; const lb = m.lb;
-    const A0 = Math.round(m.r * 255), A1 = Math.round((m.m ?? 0) * 255), A3 = Math.round(Math.min(1, m.e ?? 0) * 255), B0 = Math.round((m.cc ?? 0) * 255), B1 = m.lb ? (m.cut ? 255 : 0) : Math.min(225, Math.round((m.t ?? 0) * 255)), B2 = Math.round(Math.min(1, (m.n ?? 1) / 2) * 255), B3 = Math.round((m.w ?? .12) * 255), al = m.a ?? 1;
+    const A0 = Math.round(m.r * 255), A1 = Math.round((m.m ?? 0) * 255), A3 = Math.round(Math.min(1, m.e ?? 0) * 255), B0 = Math.round((m.cc ?? 0) * 255), B1 = m.lb ? (m.cut ? 255 : 0) : Math.min(225, Math.round((m.t ?? 0) * 255)), B2 = Math.round(Math.min(1, (m.n ?? 1) / 2) * 255), B3 = Math.round((m.lb ? (m.hole === 'only' ? .7 : m.hole ? 1 : 0) : m.w ?? .12) * 255), al = m.a ?? 1;
     for (let q = 0; q < cnt; q++) { const x = g.p[q * 3], y = g.p[q * 3 + 1], z = g.p[q * 3 + 2], nx = g.n[q * 3], ny = g.n[q * 3 + 1], nz = g.n[q * 3 + 2]; b.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]); const X = N[0] * nx + N[3] * ny + N[6] * nz, Y = N[1] * nx + N[4] * ny + N[7] * nz, Z = N[2] * nx + N[5] * ny + N[8] * nz, D = Math.hypot(X, Y, Z) || 1; b.n.push(X / D, Y / D, Z / D);
       if (lb) b.u.push(lb.u0 + (lb.u1 - lb.u0) * g.u[q * 2], lb.v0 + (lb.v1 - lb.v0) * g.u[q * 2 + 1]); else b.u.push(g.u[q * 2] * s + oU, g.u[q * 2 + 1] * s + oU * 1.7);
       if (g.c) b.c.push(cr * g.c[q * 3], cg * g.c[q * 3 + 1], cb * g.c[q * 3 + 2], al); else b.c.push(cr, cg, cb, al); b.a.push(A0, A1, l, A3); b.b.push(B0, B1, B2, B3); }

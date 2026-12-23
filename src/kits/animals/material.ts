@@ -29,11 +29,12 @@ const F_PARS = /* glsl */`
 varying vec4 vCol; varying vec4 vPat; varying vec3 vMisc; varying vec3 vFlow; varying vec3 vBind; varying vec2 vCUv;
 uniform highp sampler3D tN; uniform sampler2D tHair; uniform vec4 uHair; /* scale, len, bump, contrast */ uniform vec3 uDark, uLight, uIris, uIrisEdge; uniform vec4 uP; /* cell, pupil type, pupil size, seed */ uniform vec4 uQ; /* rim, sheen, bump, fuzz */ uniform vec3 uTint; float gH; float gHair;
 #ifdef INKS
-uniform vec4 uInkA[INKS]; uniform vec4 uInkB[INKS]; uniform vec4 uInkC[INKS]; uniform float uInkS[INKS];
+uniform vec4 uInkA[INKS]; uniform vec4 uInkB[INKS]; uniform vec4 uInkC[INKS]; uniform float uInkS[INKS]; uniform float uInkZ;
 #endif
 vec3 h33(vec3 p){ uvec3 q=uvec3(ivec3(p)+32768)*uvec3(1597334673U,3812015801U,2798796415U); q=(q.x^q.y^q.z)*uvec3(1597334673U,3812015801U,2798796415U); return vec3(q)*(1./4294967295.); }
 /* F1, F2, id, */ vec4 voro(vec3 p){ vec3 i=floor(p), f=p-i; float a=9.,b=9.; vec3 id=vec3(0.); for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){ vec3 o=vec3(x,y,z), r=o+h33(i+o)-f; float d=dot(r,r); if(d<a){b=a;a=d;id=i+o;} else if(d<b)b=d; } return vec4(sqrt(a),sqrt(b),h33(id+7.).xy); }
-float lic(vec3 p, vec3 d, float s){ float a=0.; for(int i=-3;i<4;i++) a+=texture(tN,(p+d*float(i)*uHair.y)*s).g; return a/7.; }
+const mat3 RN=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6);
+float lic(vec3 p, vec3 d, float s){ p=RN*p; d=RN*d; float a=0.; d*=1.25/32.; p*=s; for(int i=-4;i<5;i++) a+=texture(tN,p+d*float(i)).g; return a/9.; }
 `;
 const F_COLOR = /* glsl */`
 gH=0.; gHair=vMisc.y; diffuseColor.rgb=vCol.rgb*uTint; float aoV=vCol.a; vec3 P=vBind; vec3 fl=normalize(vFlow+1e-4); float px=length(fwidth(P)); vec4 nA=texture(tN,P*.55+uP.w), nB=texture(tN,P*2.3+uP.w*1.7);
@@ -55,7 +56,7 @@ else {
   float ph=vPat.x+(nA.r-.5)*.55+(nB.r-.5)*.16+(rag-.5)*.10; float duty=vPat.y; float fr=abs(fract(ph)-.5)*2.; float aa=max(fwidth(ph)*1.4,.05); float bl=smoothstep(duty-aa,duty+aa,fr); vec3 dk=uDark*(.8+.5*nB.b); diffuseColor.rgb=mix(base,mix(base,dk,bl),str); float sh=smoothstep(.0,.16,fr)-smoothstep(.0,.0,fr); diffuseColor.rgb=mix(diffuseColor.rgb*mix(vec3(1.),vec3(.80,.72,.62),(1.-smoothstep(.02,.2,fr))*vPat.z),diffuseColor.rgb,bl);
  #endif
  #ifdef PAT_GIRAFFE
-  vec3 q=vPat.xyz*uP.x+(vec3(nB.r,nB.b,nA.b)-.5)*.42; vec4 v=voro(q); float e=v.y-v.x+(rag-.5)*.05; float wd=mix(.09,.17,nA.b); float aa=max(fwidth(e),.02); float patch_=smoothstep(wd-aa,wd+aa,e); vec3 pc=mix(uDark,uDark*vec3(1.55,1.4,1.25),v.z); pc*=mix(1.18,.82,smoothstep(.1,.55,e)); diffuseColor.rgb=mix(base,pc,patch_*str);
+  vec3 q=vPat.xyz*uP.x+(vec3(nB.r,nB.b,nA.b)-.5)*.42; vec4 v=voro(q); float e=v.y-v.x+(rag-.5)*.05; float wd=mix(.07,.13,nA.b); float aa=max(fwidth(e),.02); float patch_=smoothstep(wd-aa,wd+aa,e); vec3 pc=mix(uDark,uDark*vec3(1.55,1.4,1.25),v.z); pc*=mix(1.18,.82,smoothstep(.1,.55,e)); diffuseColor.rgb=mix(base,pc,patch_*str);
  #endif
  #ifdef PAT_CHEETAH
   vec3 q=vPat.xyz*uP.x; vec4 v=voro(q); float r=mix(.24,.36,v.z)+(nB.r-.5)*.1+(rag-.5)*.14; float aa=max(fwidth(v.x),.03); float sp=1.-smoothstep(r-aa,r+aa,v.x); diffuseColor.rgb=mix(base,uDark,sp*str);
@@ -80,7 +81,7 @@ else { // small contour feathers on bird bodies: overlapping scallop rows along 
 }
 #endif
 #ifdef INKS
-if(vMisc.z<.5){ vec3 q=vec3(abs(P.x),P.yz); for(int i=0;i<INKS;i++){ vec3 a=uInkA[i].xyz,b=uInkB[i].xyz-a; float t=clamp(dot(q-a,b)/max(dot(b,b),1e-8),0.,1.); float d=length(q-a-b*t), r=uInkA[i].w*(1.-.45*t); float s_=max(uInkS[i],px*.8); float m=(1.-smoothstep(r-s_,r+s_,d))*uInkC[i].w; diffuseColor.rgb=mix(diffuseColor.rgb,uInkC[i].rgb,m); gH-=m*uInkB[i].w; gHair*=1.-m*.6; } }
+if(vMisc.z<.5&&P.z<uInkZ){ vec3 q=vec3(abs(P.x),P.yz); for(int i=0;i<INKS;i++){ vec3 a=uInkA[i].xyz,b=uInkB[i].xyz-a; float t=clamp(dot(q-a,b)/max(dot(b,b),1e-8),0.,1.); float d=length(q-a-b*t), r=uInkA[i].w*(1.-.45*t); float s_=max(uInkS[i],px*.8); float m=(1.-smoothstep(r-s_,r+s_,d))*uInkC[i].w; diffuseColor.rgb=mix(diffuseColor.rgb,uInkC[i].rgb,m); gH-=m*uInkB[i].w; gHair*=1.-m*.6; } }
 #endif
 #endif
 diffuseColor.rgb*=mix(.42,1.,aoV);
@@ -113,7 +114,7 @@ const col = (h: number) => new THREE.Color(h);
 export function animalMaterial(o: CoatOpts, cards: boolean, inst?: { tex: THREE.DataTexture; width: number }): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: cards ? THREE.DoubleSide : THREE.FrontSide }); if (cards) { m.alphaTest = 0.35; m.alphaToCoverage = true; }
   const u = { tN: { value: noise3D() }, tHair: { value: strands() }, uHair: { value: new THREE.Vector4(o.hairScale ?? 9, o.hairLen ?? 0.006, o.hairBump ?? 1, 0.55) }, uDark: { value: col(o.dark ?? 0x1c1613) }, uLight: { value: col(o.light ?? 0xe8dcc4) }, uIris: { value: col(o.iris ?? 0x3a2212) }, uIrisEdge: { value: col(o.irisEdge ?? 0x120a06) }, uP: { value: new THREE.Vector4(o.cell ?? 4, o.pupil === 'bar' ? 1 : o.pupil === 'slit' ? 2 : 0, o.pupilSize ?? (o.pupil === 'dark' ? 0.6 : 0.34), 0) }, uQ: { value: new THREE.Vector4(o.rim ?? 1, o.sheen ?? 0.5, o.bump ?? 1, 0) }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
-  const nk = cards ? 0 : o.inks?.length ?? 0; if (nk) Object.assign(u, { uInkA: { value: o.inks!.map(k => new THREE.Vector4(k[0][2] ?? 0, k[0][1], -k[0][0], k[2])) }, uInkB: { value: o.inks!.map(k => new THREE.Vector4(k[1][2] ?? 0, k[1][1], -k[1][0], k[5] ?? 0)) }, uInkC: { value: o.inks!.map(k => { const c = col(k[3]); return new THREE.Vector4(c.r, c.g, c.b, k[4] ?? 1); }) }, uInkS: { value: o.inks!.map(k => k[6] ?? k[2] * 0.5) } });
+  const nk = cards ? 0 : o.inks?.length ?? 0; if (nk) Object.assign(u, { uInkA: { value: o.inks!.map(k => new THREE.Vector4(k[0][2] ?? 0, k[0][1], -k[0][0], k[2])) }, uInkB: { value: o.inks!.map(k => new THREE.Vector4(k[1][2] ?? 0, k[1][1], -k[1][0], k[5] ?? 0)) }, uInkC: { value: o.inks!.map(k => { const c = col(k[3]); return new THREE.Vector4(c.r, c.g, c.b, k[4] ?? 1); }) }, uInkS: { value: o.inks!.map(k => k[6] ?? k[2] * 0.5) }, uInkZ: { value: Math.max(...o.inks!.map(k => -Math.min(k[0][0], k[1][0]) + k[2] * 3)) } });
   m.userData.uniforms = u; const def = 'PAT_' + o.pattern.toUpperCase();
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); if (inst) injectInstancing(s, inst); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + V_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol=aCol; vPat=aPat; vMisc=aMisc; vFlow=aFlow; vBind=position; vCUv=uv;');

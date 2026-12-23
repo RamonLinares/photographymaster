@@ -25,7 +25,13 @@ void RE_Direct_Leaf(const in IncidentLight L,const in vec3 gp,const in vec3 gn,c
 `;
 export interface LeafMatOpts extends THREE.MeshStandardMaterialParameters {
   trans?: THREE.ColorRepresentation; transAmount?: number; /** keep smooth outward normals on both faces */ bent?: boolean;
-  /** glsl: declarations + body acting on `vec3 transformed` (object space) and `vec3 wp` (instance world origin) */ vertPars?: string; vert?: string; /** acts on objectNormal */ vertNormal?: string; fragPars?: string; frag?: string; uniforms?: Record<string, THREE.IUniform>; key: string;
+  /** glsl: declarations + body acting on `vec3 transformed` (object space) and `vec3 wp` (instance world origin) */ vertPars?: string; vert?: string; /** acts on objectNormal */ vertNormal?: string; fragPars?: string; frag?: string; uniforms?: Record<string, THREE.IUniform>; key: string; /** sun shadow taps (default 3 for leaves, 5 for solid parts) */ taps?: number;
+}
+/** Sun shadow for nature materials: skips the far cascade where the near one covers fully (same result) and takes `taps` filtered taps instead of 8 (overdrawn foliage hides the difference) */
+export function fastShadow(fs: string, taps = 8) {
+  const c = THREE.ShaderChunk.shadowmap_pars_fragment.replace('vec4 cs = sunShadowCascade[ o + i ];', 'if ( i > 0 && viewDepth >= sunShadowCascade[ o ].x && viewDepth < sunShadowCascade[ o ].z ) continue; vec4 cs = sunShadowCascade[ o + i ];')
+    .replace('k < 8;', `k < ${taps};`).replace('vogelDiskSample( k, 8, ang )', `vogelDiskSample( k, ${taps}, ang )`).replace('lit *= 0.125;', `lit *= ${(1 / taps).toFixed(5)};`);
+  return fs.replace('#include <shadowmap_pars_fragment>', c);
 }
 export function patchLeaf(m: THREE.MeshStandardMaterial, o: LeafMatOpts, leaf = true) {
   const tr = { value: new THREE.Color(o.trans ?? 0xffffff).multiplyScalar(o.transAmount ?? 1) }; m.userData.trans = tr;
@@ -37,11 +43,12 @@ export function patchLeaf(m: THREE.MeshStandardMaterial, o: LeafMatOpts, leaf = 
     if (leaf) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor*=.5; material.specularColorBlended*=.5; material.specularF90*=.5;');
     if (o.fragPars) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${o.fragPars}`);
     if (o.frag) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${o.frag}`); else if (leaf) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n gTrans=diffuseColor.rgb;');
+    s.fragmentShader = fastShadow(s.fragmentShader, o.taps ?? (leaf ? 3 : 5));
     if (o.bent) s.fragmentShader = s.fragmentShader.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;').replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
   };
   m.customProgramCacheKey = () => 'leaf:' + o.key + (leaf ? 1 : 0) + (o.bent ? 1 : 0); return m;
 }
-export function leafMaterial(o: LeafMatOpts) { const { trans, transAmount, bent, vertPars, vert, vertNormal, fragPars, frag, uniforms, key, ...std } = o; return patchLeaf(new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0, side: THREE.DoubleSide, ...std }), o); }
+export function leafMaterial(o: LeafMatOpts) { const { trans, transAmount, bent, vertPars, vert, vertNormal, fragPars, frag, uniforms, key, taps, ...std } = o; return patchLeaf(new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0, side: THREE.DoubleSide, ...std }), o); }
 /** depth material with the same vertex motion + alpha test, for shadows */
 export function leafDepth(map: THREE.Texture | null, o: { vertPars?: string; vert?: string; uniforms?: Record<string, THREE.IUniform>; key: string; alphaTest?: number }) {
   const d = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); if (map) { d.map = map; d.alphaTest = o.alphaTest ?? 0.4; }

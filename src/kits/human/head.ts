@@ -15,26 +15,26 @@ const ell = (px: number, py: number, pz: number, c: V3, r: V3) => { const x = (p
 /** cranium shared by every identity: hair fits all heads */
 export const cranium = (x: number, y: number, f: number) => smin(ell(x, y, f, [0, 0.034, -0.014], [0.0765, 0.084, 0.097]), ell(x, y, f, [0, 0.042, 0.026], [0.063, 0.054, 0.0585]), 0.03);
 export function headField(id: FaceId, eyes = true) {
-  const m = id.sex === 'm' ? 1 : 0, ch = id.child ? 1 : 0; const w = 1 + id.faceW * 0.05 + id.fat * 0.05, jw = (m ? 0.0535 : 0.0475) * (1 + id.jawW * 0.09) * (1 + id.fat * 0.08) - ch * 0.003; const chY = -0.1035 - id.chinL * 0.004 + (1 - m) * 0.003 + ch * 0.010, chF = 0.0755 + id.chinP * 0.003 - ch * 0.004;
-  const nl = -0.0425 - id.noseL * 0.0035 + ch * 0.006, np = 0.1065 + id.noseP * 0.0035 + m * 0.0015 - ch * 0.007, nw = (0.0118 + id.noseW * 0.0024 + m * 0.0012) * (1 - ch * 0.12); const brow = m * 0.0026 + id.brow * 0.0018 - ch * 0.003; const E = eyeC(id), R = EYE_R * (1 + id.eye * 0.04);
+  const m = id.sex === 'm' ? 1 : 0, ch = id.child ? 1 : 0; const w = 1 + id.faceW * 0.05 + id.fat * 0.05, jw = (m ? 0.0490 : 0.0385) * (1 + id.jawW * 0.09) * (1 + id.fat * 0.08) - ch * 0.003; const chY = -0.1035 - id.chinL * 0.004 + (1 - m) * 0.003 + ch * 0.010, chF = 0.0755 + id.chinP * 0.003 - ch * 0.004;
+  const nl = -0.0425 - id.noseL * 0.0035 + ch * 0.006, np = 0.1065 + id.noseP * 0.0035 + m * 0.0015 - ch * 0.007, nw = (0.0132 + id.noseW * 0.0024 + m * 0.0012) * (1 - ch * 0.12); const brow = m * 0.0026 + id.brow * 0.0018 - ch * 0.003; const E = eyeC(id), R = EYE_R * (1 + id.eye * 0.04);
   return (x: number, y: number, f: number) => {
-    const ax = Math.abs(x); let d = cranium(x, y, f); if (y > 0.075) return d;
-    d = smin(d, ell(ax, y, f, [0, -0.044, 0.040], [0.049 * w, 0.054, 0.046]), 0.03);                          // maxilla
-    d = smin(d, ell(ax, y, f, [0.0425 * w, -0.0275 + id.cheek * 0.002, 0.0475 + id.cheek * 0.0015], [0.0225, 0.0175 + id.fat * 0.006, 0.0235]), 0.022); // cheekbone
-    d = smin(d, cap(ax, y, f, [jw, -0.064, 0.004], [0.012, chY, chF - 0.004], 0.0135 + id.fat * 0.004, 0.0135), 0.026);     // mandible
-    d = smin(d, cap(ax, y, f, [jw + 0.004, -0.012, -0.004], [jw, -0.064, 0.004], 0.014, 0.0135), 0.03);         // ramus
-    d = smin(d, ell(ax, y, f, [0, -0.074, 0.036], [0.0455 * w, 0.037, 0.045]), 0.022);                        // lower face mass
-    d = smin(d, ell(ax, y, f, [0, chY, chF], [0.0165 + m * 0.003, 0.0135, 0.0125]), 0.016);                     // chin
+    const ax = Math.sqrt(x * x + 2e-6) - 0.00141; let d = cranium(x, y, f); if (y > 0.075) return d; if (y < 0.03) d = smin(d, cap(ax / (m ? 1.02 : 1), y, f, [0, -0.03, -0.043], [0, -0.21, -0.030], m ? 0.0535 : 0.0445 - ch * 0.004, m ? 0.057 : 0.0465 - ch * 0.004), 0.03);
+    d = smin(d, ell(ax, y, f, [0, -0.044, 0.038], [(0.0545 + m * 0.002) * w, 0.057, 0.045]), 0.03);                          // maxilla
+    d = smin(d, ell(ax, y, f, [0.0405 * w, -0.0285 + id.cheek * 0.002, 0.0470 + id.cheek * 0.0015], [0.0215, 0.0195 + id.fat * 0.006, 0.0235]), 0.028); // cheekbone
+    d = smin(d, cap(ax, y, f, [jw, -0.058 - m * 0.006, 0.004], [0.0065 + m * 0.005, chY + 0.001, chF - 0.005], 0.0130 + id.fat * 0.004, 0.0135), 0.026);     // mandible
+    d = smin(d, cap(ax, y, f, [jw + 0.004, -0.012, -0.004], [jw, -0.058 - m * 0.006, 0.004], 0.0125, 0.012), 0.03);         // ramus
+    d = smin(d, ell(ax, y, f, [0, -0.069 - m * 0.002, 0.036], [(0.0405 + m * 0.009) * w, 0.034, 0.0455]), 0.03);                        // lower face mass
+    d = smin(d, ell(ax, y, f, [0, chY, chF], [0.0150 + m * 0.0035, 0.0145, 0.0130]), 0.016);                     // chin
     d = smin(d, cap(ax, y, f, [0.008, 0.0185, 0.0775 + brow * 0.6], [0.043, 0.0175, 0.0605 + brow], 0.0085, 0.0085), 0.014); // brow ridge
     if (y < 0.03 && y > -0.085 && ax < 0.06) {
       d = smax(d, -ell(ax, y, f, [E[0] + 0.0005, 0.0005, 0.0955], [0.0195, 0.0125, 0.0185]), 0.014);               // socket
       if (eyes) d = smin(d, Math.hypot(ax - E[0], y, f - E[2]) - R - 0.0013, 0.0042);                            // lids over the eyeball
-      const br = 0.0835 + id.bridge * 0.003 + m * 0.0015 - ch * 0.004; let n = cap(x, y, f, [0, 0.0085, br - 0.004], [0, nl + 0.004, np - 0.0085], 0.0062, 0.0074); if (id.hump > 0) n = smin(n, cap(x, y, f, [0, -0.012, br + 0.004 + id.hump * 0.003], [0, -0.02, br + 0.007 + id.hump * 0.003], 0.0055, 0.0055), 0.008);
+      const br = 0.0835 + id.bridge * 0.003 + m * 0.0015 - ch * 0.004; let n = cap(x, y, f, [0, 0.0085, br - 0.005], [0, nl + 0.004, np - 0.0095], 0.0058, 0.0072); if (id.hump > 0) n = smin(n, cap(x, y, f, [0, -0.012, br + 0.004 + id.hump * 0.003], [0, -0.02, br + 0.007 + id.hump * 0.003], 0.0055, 0.0055), 0.008);
       n = smin(n, ell(x, y, f, [0, nl, np - 0.0095], [0.0092 + id.noseW * 0.0008, 0.0084, 0.0096]), 0.008); // tip
-      n = smin(n, ell(ax, y, f, [nw, nl - 0.0035, np - 0.0205], [0.0056, 0.0066, 0.0088]), 0.0055);          // wings
+      n = smin(n, ell(ax, y, f, [nw, nl - 0.0035, np - 0.0205], [0.0060, 0.0070, 0.0094]), 0.004);          // wings
       n = smin(n, cap(x, y, f, [0, nl - 0.0065, np - 0.0105], [0, nl - 0.0105, 0.0865], 0.0034, 0.004), 0.004); // columella
       n = smax(n, -ell(ax, y, f, [0.0062, nl - 0.0125, np - 0.0155], [0.0036, 0.0056, 0.0062]), 0.003);        // nostrils
-      d = smin(d, n, 0.0095);
+      d = smin(d, n, lerp(0.0105, 0.0055, ss(-0.024, nl + 0.004, y)));
     }
     d = smin(d, ell(ax, y, f, [0, -0.077, 0.0665], [0.0275, 0.0215, 0.0255 - ch * 0.001]), 0.016);                  // muzzle
     return d;
@@ -42,7 +42,7 @@ export function headField(id: FaceId, eyes = true) {
 }
 const TH0 = [0, 2, 4, 6.2, 8.4, 10.6, 12.8, 14.8, 17.2, 19.8, 22.6, 25.4, 28.2, 30.9, 33.4, 35.8, 38.6, 42.5, 47, 53, 60, 68, 77, 87, 98, 110, 124, 140, 158, 180];
 const TH1 = [0, 4, 8.4, 12.8, 17.2, 22.6, 28.2, 35.8, 47, 60, 77, 98, 124, 150, 180], TH2 = [0, 10, 24, 40, 65, 95, 135, 180];
-const EIN = 12.2, EOUT = 36.6; const YM = -0.0765;
+const EIN = 11.8, EOUT = 37.2; const YM = -0.0765;
 type Row = { k: 'cap'; e: number } | { k: 'face'; y: number } | { k: 'eye'; up: boolean; y: number; in: number } | { k: 'lip'; up: boolean; t: number; in: number } | { k: 'under'; s: number } | { k: 'neck'; y: number } | { k: 'sho'; e: number };
 export interface HeadGeo { pos: Float32Array; nor: Float32Array; uv: Float32Array; data: Float32Array; si: Uint16Array; sw: Float32Array; idx: number[]; morphPos: Float32Array[]; morphNor: Float32Array[] }
 export function buildHead(id: FaceId, rig: Rig, body: Shape, lod: 0 | 1 | 2): HeadGeo {
@@ -53,18 +53,19 @@ export function buildHead(id: FaceId, rig: Rig, body: Shape, lod: 0 | 1 | 2): He
   EY.forEach(y => rows.push({ k: 'eye', up: true, y, in: 0 })); if (lod < 2) { if (!lod) rows.push({ k: 'eye', up: true, y: 0, in: 1 }); rows.push({ k: 'eye', up: true, y: 0, in: 2 }, { k: 'eye', up: false, y: 0, in: 2 }); if (!lod) rows.push({ k: 'eye', up: false, y: 0, in: 1 }); } EL.forEach(y => rows.push({ k: 'eye', up: false, y, in: 0 }));
   f([[-0.0245, -0.0292, -0.0335, -0.0373, -0.0408, -0.044, -0.0468, -0.0494, -0.0518, -0.0541, -0.0565, -0.0592, -0.0622, -0.0652], [-0.0245, -0.034, -0.043, -0.05, -0.0545, -0.061], [-0.03, -0.045, -0.058]][lod]);
   const LT = [[1.25, 1, 0.8, 0.55, 0.3, 0.1, 0], [1, 0.5, 0], [0.5]][lod]; LT.forEach(t => rows.push({ k: 'lip', up: true, t, in: 0 })); if (lod < 2) { if (!lod) rows.push({ k: 'lip', up: true, t: 0, in: 1 }); rows.push({ k: 'lip', up: true, t: 0, in: 2 }, { k: 'lip', up: false, t: 0, in: 2 }); if (!lod) rows.push({ k: 'lip', up: false, t: 0, in: 1 }); [...LT].reverse().forEach(t => rows.push({ k: 'lip', up: false, t, in: 0 })); }
-  f([[-0.0915, -0.095, -0.099, -0.1035], [-0.094, -0.102], [-0.1]][lod]); [[0.06, 0.13, 0.2, 0.28, 0.37, 0.48, 0.62, 0.8, 1], [0.12, 0.28, 0.5, 0.75, 1], [0.25, 0.6, 1]][lod].forEach(s => rows.push({ k: 'under', s })); [[-0.168, -0.182], [-0.18], []][lod].forEach(y => rows.push({ k: 'neck', y })); [[62, 52, 42, 32, 22, 10], [58, 42, 22], [50, 25]][lod].forEach(e => rows.push({ k: 'sho', e: e * D }));
+  f([[-0.0915, -0.095, -0.099, -0.1035], [-0.094, -0.102], [-0.1]][lod]); [[0.06, 0.13, 0.2, 0.28, 0.37, 0.48, 0.62, 0.8, 1], [0.12, 0.28, 0.5, 0.75, 1], [0.25, 0.6, 1]][lod].forEach(s => rows.push({ k: 'under', s })); [[0, 0.12, 0.27, 0.45, 0.68, 1], [0, 0.35, 1], [0.1, 1]][lod].forEach(e => rows.push({ k: 'sho', e }));
   const cap0 = body.armCap; body.armCap = 0.03;
   const NC = th.length, NR = rows.length, n = NC * NR; const ch = id.child ? 1 : 0;
   const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), data = new Float32Array(n * 3); const Rr = new Float32Array(n), aux = new Float32Array(n * 3) /* theta, canonical y, mouth/eye side flag */;
-  const both = (x: number, y: number, z: number) => { let d = 9; const ly = y - EYE_Y; if (ly > -0.22) d = F(x, ly, HEAD_Z - z); if (y < 1.55) d = smin(d, body.f(x, y, z), 0.022); return d; };
-  const E = eyeC(id), ER = EYE_R * (1 + id.eye * 0.04); const eyeS = (t: number) => (Math.abs(t) - (EIN + EOUT) / 2 - id.gap * 0.7) / ((EOUT - EIN) / 2 * (1 + id.eye * 0.05)); const Hu = (0.0066 + id.eye * 0.0007 + ch * 0.001 - id.age * 0.0009) * (1 + id.lidH * 0.12), Hl = 0.0043 + id.eye * 0.0004 + ch * 0.0006;
+  const both = (x: number, y: number, z: number) => { let d = 9; const ly = y - EYE_Y; if (ly > -0.22) d = F(x, ly, HEAD_Z - z); if (y < 1.60) { const q = ss(-0.095, -0.150, ly); d = smin(d, body.f(x, y, z) + 0.022 * (1 - q), lerp(0.004, 0.034, q)); } return d; };
+  const E = eyeC(id), ER = EYE_R * (1 + id.eye * 0.04); const eyeS = (t: number) => (Math.abs(t) - (EIN + EOUT) / 2 - id.gap * 0.7) / ((EOUT - EIN) / 2 * (1 + id.eye * 0.05)); const Hu = (0.0052 + (1 - m) * 0.0009 + id.eye * 0.0006 + ch * 0.0011 - id.age * 0.0008) * (1 + id.lidH * 0.12), Hl = 0.0047 + id.eye * 0.0003 + ch * 0.0006;
   const lidU = (s: number) => { const q = 1 - s * s; return q <= 0 ? 0 : Hu * Math.pow(q, 0.62) * (1 - s * 0.13); }, lidL = (s: number) => { const q = 1 - s * s; return q <= 0 ? 0 : Hl * Math.pow(q, 0.72) * (1 + s * 0.16); }; const base = (s: number) => (0.0009 + id.tilt * 0.0011) * clamp(s, -1.2, 1.2) * gauss(Math.max(0, Math.abs(s) - 1), 0.7) - 0.0007 * gauss(s + 1, 0.22);
   const MW = (16.6 + id.mouthW * 1.6 - ch * 1.6 - (1 - m) * 0.8); const lipU = (s: number) => { const q = clamp(1 - s * s); return (0.0070 + id.lip * 0.0016 + (1 - m) * 0.0007) * Math.pow(q, 0.8) * (1 - 0.18 * gauss(s, 0.13) + 0.06 * gauss(Math.abs(s) - 0.3, 0.16)); }, lipL = (s: number) => (0.0088 + id.lip * 0.0018 + (1 - m) * 0.0006) * Math.pow(clamp(1 - s * s), 0.7);
   const ml = (s: number) => YM + 0.0009 * gauss(s, 0.2) * -1 + 0.0006 * Math.cos(s * 6) * clamp(1 - s * s) - 0.0004;
   const D3: V3 = [0, 0, 0];
   /** first exit of the field along a ray; o & d in body space */
-  const march = (ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, t0: number, far: boolean, tMax: number) => { const G = far ? both : (x: number, y: number, z: number) => F(x, y - EYE_Y, HEAD_Z - z); let t = t0, v = G(ox + dx * t, oy + dy * t, oz + dz * t), k = 0; while (v > 0 && t > 0.01 && k++ < 12) { t = Math.max(0.005, t - Math.max(0.002, v)); v = G(ox + dx * t, oy + dy * t, oz + dz * t); } for (let i = 0; i < 22; i++) { const s = Math.max(0.0012, -v * 0.85); const nt = t + s; if (nt >= tMax) return tMax; const nv = G(ox + dx * nt, oy + dy * nt, oz + dz * nt); if (nv >= 0) return t + s * (-v / (nv - v + 1e-9)); t = nt; v = nv; } return t; };
+  const march = (ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, t0: number, far: boolean, tMax: number) => { if (!far) { let q = 0.15; for (let i = 0; i < 48; i++) { const v = F(ox + dx * q, oy + dy * q - EYE_Y, HEAD_Z - oz - dz * q); if (v < 4e-5) break; q -= v * 0.8; if (q < 0.02) break; } return q; } const G = far ? both : (x: number, y: number, z: number) => F(x, y - EYE_Y, HEAD_Z - z); let t = t0, v = G(ox + dx * t, oy + dy * t, oz + dz * t), k = 0; while (v > 0 && t > 0.01 && k++ < 12) { t = Math.max(0.005, t - Math.max(0.002, v)); v = G(ox + dx * t, oy + dy * t, oz + dz * t); } for (let i = 0; i < 22; i++) { const s = Math.max(0.0012, -v * 0.85); const nt = t + s; if (v > 0) return t; if (nt >= tMax) return tMax; const nv = G(ox + dx * nt, oy + dy * nt, oz + dz * nt); if (nv >= 0) return t + s * (-v / (nv - v + 1e-9)); t = nt; v = nv; } return t; };
+  const closed = new Uint8Array(NC);
   for (let j = 0; j < NR; j++) { const r = rows[j]; for (let i = 0; i < NC; i++) {
     const k = j * NC + i; if (i === NC - 1) { for (let c = 0; c < 3; c++) { pos[k * 3 + c] = pos[j * NC * 3 + c]; aux[k * 3 + c] = aux[j * NC * 3 + c]; } aux[k * 3] = 180; Rr[k] = Rr[j * NC]; uv[k * 2] = 1.4; uv[k * 2 + 1] = uv[j * NC * 2 + 1]; continue; }
     const t = th[i], a = t * D, sa = Math.sin(a), ca = Math.cos(a), at = Math.abs(t); let oy = 0, of = 0, e = 0, yc = 0, disp = 0, side = 0, inner = 0, far = false, guess = 0.075, tMax = 0.2, ox0 = 0;
@@ -74,22 +75,22 @@ export function buildHead(id: FaceId, rig: Rig, body: Shape, lod: 0 | 1 | 2): He
     else if (r.k === 'lip') { const s = t / MW, as = Math.abs(s), q = clamp(1 - s * s); const tp = Math.pow(q, 0.55), c0 = ml(s); if (r.up) { const h = Math.max(lipU(s), 0.0045 * ss(0.8, 1.2, as)); oy = c0 + h * Math.min(r.t, 1) + Math.max(0, r.t - 1) * 0.009; yc = YM + 0.0075 * r.t; side = 2; disp = tp * ((0.0030 + id.lip * 0.0009) * Math.sin(clamp(r.t * 0.86 + 0.12) * PI) ** 0.8 - 0.0024 * gauss(r.t, 0.16) + 0.0007 * gauss(r.t - 1, 0.14) + 0.0010 * gauss(s, 0.16) * gauss(r.t - 0.35, 0.3)); } else { const h = Math.max(lipL(s), 0.005 * ss(0.8, 1.2, as)); oy = c0 - h * Math.min(r.t, 1) - Math.max(0, r.t - 1) * 0.009; yc = YM - 0.0095 * r.t; side = -2; disp = tp * ((0.0040 + id.lip * 0.0012) * Math.sin(clamp(r.t * 0.8 + 0.14) * PI) ** 0.8 - 0.0022 * gauss(r.t, 0.14) - 0.0014 * gauss(r.t - 1.2, 0.3)); } disp -= 0.0022 * gauss(as - 1.04, 0.16) * gauss(oy - YM, 0.006); inner = as < 1 ? r.in : 0; if (as >= 1 && r.t === 0) side = 0; }
     else if (r.k === 'under') { const s = r.s; const fr = ss(118, 35, at); oy = lerp(-0.092, -0.152, s); of = lerp(0, -0.034, ss(0, 0.8, s)); e = -fr * 58 * D * Math.pow(Math.sin(PI * Math.pow(s, 0.62)), 0.8); yc = -0.105 - 0.05 * s; far = true; guess = 0.04; }
     else if (r.k === 'neck') { oy = r.y; of = -0.034; yc = r.y; far = true; guess = 0.04; }
-    else { oy = 1.355 - EYE_Y; of = HEAD_Z - 0.022; e = r.e; yc = -0.19 - (62 * D - r.e) * 0.03; far = true; guess = 0.05; tMax = 0.3; }
+    else { oy = 1.355 - EYE_Y; of = HEAD_Z - 0.022; e = lerp(lerp(55, 63, ss(15, 80, at)), 10, r.e) * D; yc = -0.16 - r.e * 0.03; far = true; guess = 0.05; tMax = 0.3; }
     const ce = Math.cos(e); D3[0] = sa * ce; D3[1] = Math.sin(e); D3[2] = -ca * ce; const Oy = EYE_Y + oy, Oz = HEAD_Z - of; let R0 = march(ox0, Oy, Oz, D3[0], D3[1], D3[2], guess, far, tMax);
     // skin relief in canonical space
     if (r.k === 'face') { const x = R0 * sa, y = r.y, ax = Math.abs(x); const nl = clamp((-0.043 - y) / 0.045), fx = lerp(0.0185, 0.034, nl); if (y < -0.036) disp -= (0.0006 + id.age * 0.0016 + m * 0.0002 - ch * 0.0005) * gauss(ax - fx, 0.0035) * ss(-0.036, -0.046, y); if (y < -0.052 && y > -0.07) disp += -0.0011 * gauss(ax, 0.0028) + 0.0006 * gauss(ax - 0.0052, 0.0025); if (y < -0.088) disp -= 0.0016 * g2(ax, y + 0.0925, 0.016, 0.0045); if (y > 0.02) disp += 0.0006 * id.age * Math.sin((y) * 900) * gauss(at, 38); if (y > 0.012 && y < 0.035) disp -= id.age * 0.0008 * gauss(ax - 0.006, 0.0016); }
     if (r.k === 'lip' && r.t > 1) disp += -0.0009 * gauss(R0 * sa, 0.0028) * (r.up ? 1 : 0);
-    let R = R0 + disp;
+    let pyO = 0; let R = R0 + disp; if (r.k === 'sho') R -= 0.018 * ss(0.04, 0.5, r.e) * ss(30, 60, at) + 0.004 * ss(0.6, 0.9, r.e);
     if (inner && r.k === 'eye') { // lid margin then tuck behind the eyeball
-      const dx = Math.abs(D3[0]), b = dx * E[0] + D3[1] * (-oy) + -D3[2] * E[2], c = E[0] * E[0] + oy * oy + E[2] * E[2] - ER * ER, q = b * b - c; const hit = q > 0 ? b + Math.sqrt(q) : R - 0.002; R = Math.min(R - 0.0002, hit + 0.0001); if (inner === 2) R -= 0.0045; }
+      const dx = Math.abs(D3[0]), b = dx * E[0] + D3[1] * (-oy) + -D3[2] * E[2], c = E[0] * E[0] + oy * oy + E[2] * E[2] - ER * ER, q = b * b - c; const hit = q > 0 ? b + Math.sqrt(q) : R - 0.0022; if (q <= 0 || Math.sqrt(q) < 0.0045) closed[i] = 1; R = Math.min(R - 0.0002, hit + 0.0001); if (inner === 2) { if (closed[i]) { const mid = EYE_Y + base(eyeS(t)) + (lidU(eyeS(t)) - lidL(eyeS(t))) / 2; R = R0 - 0.0026; pyO = mid; } else R -= 0.0045; } }
     if (inner && r.k === 'lip') { R -= inner === 1 ? 0.0055 : 0.02; }
-    const px = D3[0] * R, py = Oy + D3[1] * R, pz = Oz + D3[2] * R; pos[k * 3] = px; pos[k * 3 + 1] = py; pos[k * 3 + 2] = pz; Rr[k] = R; aux[k * 3] = t; aux[k * 3 + 1] = yc; aux[k * 3 + 2] = side;
+    const px = D3[0] * R, py = pyO || Oy + D3[1] * R, pz = Oz + D3[2] * R; pos[k * 3] = px; pos[k * 3 + 1] = py; pos[k * 3 + 2] = pz; Rr[k] = R; aux[k * 3] = t; aux[k * 3 + 1] = yc; aux[k * 3 + 2] = side;
     uv[k * 2] = 0.5 + t / 200; uv[k * 2 + 1] = (yc + 0.17) / 0.29; data[k * 3] = 0; data[k * 3 + 1] = r.k === 'under' ? 0.82 + 0.18 * Math.abs(r.s - 0.35) : r.k === 'lip' && inner ? (inner === 2 ? 0.04 : 0.35) : r.k === 'eye' && inner === 2 ? 0.4 : 1; data[k * 3 + 2] = r.k === 'eye' && inner ? 1 : 0;
   } }
   body.armCap = cap0;
   // faces
   const idx: number[] = []; const eq = (a: number, b: number) => Math.abs(pos[a * 3] - pos[b * 3]) + Math.abs(pos[a * 3 + 1] - pos[b * 3 + 1]) + Math.abs(pos[a * 3 + 2] - pos[b * 3 + 2]) < 1e-7; const T = (a: number, b: number, c: number) => { if (!eq(a, b) && !eq(b, c) && !eq(a, c)) idx.push(a, b, c); };
-  for (let j = 0; j < NR - 1; j++) { const r = rows[j], q = rows[j + 1]; const slitE = r.k === 'eye' && q.k === 'eye' && r.up && !q.up, slitM = r.k === 'lip' && q.k === 'lip' && r.up && !q.up && lod < 2; for (let i = 0; i < NC - 1; i++) { if (slitE && lod < 2 && Math.abs(eyeS((th[i] + th[i + 1]) / 2)) < 1.02) continue; if (slitM && false) continue; const a = j * NC + i, b = a + 1, c = a + NC, d = c + 1; T(a, b, d); T(a, d, c); } }
+  for (let j = 0; j < NR - 1; j++) { const r = rows[j], q = rows[j + 1]; const slitE = r.k === 'eye' && q.k === 'eye' && r.up && !q.up, slitM = r.k === 'lip' && q.k === 'lip' && r.up && !q.up && lod < 2; for (let i = 0; i < NC - 1; i++) { if (slitE && lod < 2 && Math.abs(eyeS((th[i] + th[i + 1]) / 2)) < 1.02 && !(closed[i] || closed[i + 1])) continue; if (slitM && false) continue; const a = j * NC + i, b = a + 1, c = a + NC, d = c + 1; T(a, b, d); T(a, d, c); } }
   const gridTris = idx.length;
   // ---- extra parts appended as loose vertices: ears, lashes, teeth
   const P: number[] = [], U: number[] = [], DA: number[] = [], AU: number[] = []; const addG = (nu: number, nv: number, fn: (u: number, v: number, i: number, j: number) => { p: V3; kind: number; ao: number; th: number; yc: number; side: number; uv?: [number, number] }, flip: boolean) => { const b = n + P.length / 3; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const s = fn(i / (nu - 1), j / (nv - 1), i, j); P.push(...s.p); U.push(...(s.uv ?? [1.3, 0.55])); DA.push(s.kind, s.ao, 0); AU.push(s.th, s.yc, s.side); } for (let j = 0; j < nv - 1; j++) for (let i = 0; i < nu - 1; i++) { const a = b + j * nu + i, c = a + nu; if (flip) idx.push(a, a + 1, c + 1, a, c + 1, c); else idx.push(a, c + 1, a + 1, a, c, c + 1); } };

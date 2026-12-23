@@ -1,4 +1,4 @@
-/** Skeleton definition in the reference body (1.75 m tall, facing -Z, right hand on +X, arms 45 deg down). */
+/** Skeleton definition in the reference body (1.75 m tall, facing -Z, right hand on +X, arms 56 deg down). */
 import { clamp, ss, type V3 } from './math';
 export const REF_H = 1.75;
 export const HIPS = 0, SP1 = 1, SP2 = 2, CHEST = 3, NECK = 4, HEAD = 5, EYEL = 6, EYER = 7, HAIR = 8;
@@ -8,16 +8,16 @@ export const NB = 49;
 export const CLAV = 0, UP = 1, UP2 = 2, FORE = 3, FORE2 = 4, HAND = 5, FIN = 6;
 export const arm = (side: number, b: number) => ARM0 + side * ARMN + b; // side 0 = left (-X), 1 = right (+X)
 export const leg = (side: number, b: number) => LEG0 + side * 4 + b;
-const S = Math.SQRT1_2;
+const AC = Math.cos(56 * Math.PI / 180), AS = Math.sin(56 * Math.PI / 180);
 /** bind direction of the right arm, its up/outer perpendicular */
-export const ARM_D: V3 = [S, -S, 0], ARM_E: V3 = [S, S, 0];
+export const ARM_D: V3 = [AC, -AS, 0], ARM_E: V3 = [AS, AC, 0];
 export const L_UP = 0.285, L_FORE = 0.25, L_THIGH = 0.425, L_SHIN = 0.415, ANKLE = 0.088;
 export const EYE_Y = 1.632, HEAD_Z = -0.004;
 export interface Rig { sex: 'm' | 'f'; child: boolean; shX: number; hipX: number; bind: V3[] }
 const cache: Record<string, Rig> = {};
 export function getRig(sex: 'm' | 'f', child = false): Rig {
   const key = sex + child; if (cache[key]) return cache[key];
-  const shX = child ? 0.152 : sex === 'm' ? 0.186 : 0.163, hipX = child ? 0.078 : sex === 'm' ? 0.09 : 0.092; const b: V3[] = new Array(NB); const shY = sex === 'm' ? 1.425 : 1.42, shZ = 0.012;
+  const shX = child ? 0.135 : sex === 'm' ? 0.168 : 0.146, hipX = child ? 0.078 : sex === 'm' ? 0.09 : 0.092; const b: V3[] = new Array(NB); const shY = sex === 'm' ? 1.402 : 1.400, shZ = 0.012;
   b[HIPS] = [0, 0.95, 0.005]; b[SP1] = [0, 1.05, 0.012]; b[SP2] = [0, 1.17, 0.018]; b[CHEST] = [0, 1.29, 0.022]; b[NECK] = [0, 1.475, 0.03]; b[HEAD] = [0, 1.57, 0.014];
   for (const s of [0, 1]) {
     const m = s ? 1 : -1; const sh: V3 = [shX, shY, shZ]; const P = (d: number, e = 0, z = 0): V3 => [m * (sh[0] + ARM_D[0] * d + ARM_E[0] * e), sh[1] + ARM_D[1] * d + ARM_E[1] * e, sh[2] + z];

@@ -26,7 +26,7 @@ export class VertexInfo {
 }
 
 export class MeshBuilder {
-  pos: number[] = []; nor: number[] = []; si: number[] = []; sw: number[] = []; col: number[] = []; pat: number[] = []; misc: number[] = []; flow: number[] = []; uv: number[] = []; idx: number[] = []; n = 0; /** saturation of painted coats */ sat = 0.74; info = new VertexInfo();
+  pos: number[] = []; nor: number[] = []; si: number[] = []; sw: number[] = []; col: number[] = []; pat: number[] = []; misc: number[] = []; flow: number[] = []; uv: number[] = []; idx: number[] = []; n = 0; /** saturation of painted coats */ sat = 0.6; info = new VertexInfo();
   vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, oi: ArrayLike<number>, ow: ArrayLike<number>, v: VertexInfo, u = 0, w = 0) {
     this.pos.push(x, y, z); this.nor.push(nx, ny, nz); this.si.push(oi[0], oi[1] ?? 0, oi[2] ?? 0, oi[3] ?? 0); this.sw.push(ow[0], ow[1] ?? 0, ow[2] ?? 0, ow[3] ?? 0);
     const L = 0.3 * v.r + 0.59 * v.g + 0.11 * v.b, q = this.sat; this.col.push(L + (v.r - L) * q, L + (v.g - L) * q, L + (v.b - L) * q, v.ao); this.pat.push(v.pat[0], v.pat[1], v.pat[2], v.str); this.misc.push(v.rough, v.hair, v.eye); this.flow.push(v.flow[0], v.flow[1], v.flow[2]); this.uv.push(u, w); return this.n++;

@@ -5,7 +5,8 @@ import { cast, grad, Mesh, Shape, type Field, type Vtx } from './shape';
 export const SL = { TOP: 0, TOP2: 1, BOTTOM: 2, SHOE: 3, SOLE: 4, ACC: 5, ACC2: 6, LEATHER: 7, METAL: 8, HAT: 9, SOCK: 10, LAYER: 11, GLASS: 12, BAG: 13 } as const;
 export const WRIST = L_UP + L_FORE;
 export interface Ctx { rig: Rig; m: Mesh; q: number }
-interface S0 { p: V3; n: V3; uv: [number, number]; ao?: number; part?: number; slot?: number; w?: Infl }
+const pitAO = (sh: Shape, x: number, y: number) => 1 - 0.42 * g2(Math.abs(x) - sh.shX + 0.025, y - sh.shY + 0.13, 0.05, 0.075);
+interface S0 { p: V3; n: V3; nw?: number; uv: [number, number]; ao?: number; part?: number; slot?: number; w?: Infl }
 const n_ = (q: number, n: number, min = 4) => Math.max(min, Math.round(n * q));
 /** surface with thickness: borders roll inwards so edges read as cloth, not paper */
 export function shell(c: Ctx, nu: number, nv: number, wrap: boolean, fn: (u: number, v: number) => S0, o: { th?: number; slot: number; flip?: boolean; bottom?: boolean; top?: boolean; sides?: boolean; region?: Region; skip?: (u: number, v: number) => boolean }) {
@@ -13,30 +14,30 @@ export function shell(c: Ctx, nu: number, nv: number, wrap: boolean, fn: (u: num
   c.m.grid(NU, NV, wrap, (_u, _v, i, j) => {
     const ii = i - es, jj = j - eb; const iu = clamp(ii, 0, wrap ? nu : nu - 1), jv = clamp(jj, 0, nv - 1); const du = Math.abs(ii - iu), dv = Math.abs(jj - jv), d = Math.max(du, dv); let u = iu / (wrap ? nu : nu - 1), v = jv / (nv - 1);
     if (dv === 2) v += (jj < 0 ? 1 : -1) * Math.min(0.5, 0.6 / (nv - 1)); if (du === 2) u += (ii < 0 ? 1 : -1) * Math.min(0.5, 0.6 / (nu - 1)); const s = fn(u, v); let p = s.p; if (d) p = [p[0] - s.n[0] * th * (d === 2 ? 1.5 : 1), p[1] - s.n[1] * th * (d === 2 ? 1.5 : 1), p[2] - s.n[2] * th * (d === 2 ? 1.5 : 1)];
-    return { p, w: s.w ?? weights(c.rig, s.p, o.region), uv: s.uv, slot: s.slot ?? o.slot, ao: (s.ao ?? 1) * (d === 2 ? 0.35 : d ? 0.8 : 1), part: s.part ?? 0 };
+    return { p, w: s.w ?? weights(c.rig, s.p, o.region), uv: s.uv, slot: s.slot ?? o.slot, ao: (s.ao ?? 1) * (d === 2 ? 0.35 : d ? 0.8 : 1), part: s.part ?? 0, n: d ? undefined : s.nw ? s.n : undefined, nw: s.nw };
   }, { flip: o.flip, skip: o.skip ? (i, j) => o.skip!((i - es) / (nu - 1), (j - eb) / (nv - 1)) : undefined });
 }
 export interface TorsoOpts { hem: (a: number) => number; elev: (a: number) => number; slot: number; nu?: number; nv?: number; /** half opening angle at the front by height */ gap?: (y01: number) => number; range?: number; part?: number; th?: number; region?: Region; armhole?: number; edgeTop?: boolean; y0?: number }
-export const NECK_CREW = (a: number) => lerp(0.98, 1.1, ss(0, 2.2, Math.abs(a)));
+export const NECK_CREW = (a: number) => lerp(0.98, 1.04, ss(0, 2.2, Math.abs(a)));
 export const NECK_TIGHT = (a: number) => lerp(1.08, 1.13, ss(0, 2, Math.abs(a)));
 export const neckV = (depth: number, width = 0.75) => (a: number) => { const b = Math.abs(a); const k = clamp(1 - b / width); return lerp(1.0, 1.1, ss(0.4, 2, b)) - k * depth; };
 const OY = 1.355;
 /** point on a torso garment; a = angle from the front, v: 0 hem .. 1 neckline */
 export function torsoPoint(sh: Shape, o: TorsoOpts, a: number, v: number): S0 {
   const hem = o.hem(a), oy = o.y0 ?? OY, L1 = oy - hem, L2 = 0.2, vs = L1 / (L1 + L2); let y = oy, e = 0; if (v < vs) y = hem + v / vs * L1; else e = (v - vs) / (1 - vs) * o.elev(a);
-  const cz = sh.torso.get(y, 3), org: V3 = [0, y, cz], ce = Math.cos(e); const d: V3 = [Math.sin(a) * ce, Math.sin(e), -Math.cos(a) * ce]; const tMax = 0.45, cap0 = sh.armCap; sh.armCap = o.armhole ?? 0.012; const t = cast(sh.f, org, d, tMax); const p: V3 = [org[0] + d[0] * t, org[1] + d[1] * t, org[2] + d[2] * t]; const n = grad(sh.f, p); sh.armCap = cap0; const pit = 1 - 0.45 * g2(Math.abs(p[0]) - sh.shX + 0.03, p[1] - sh.shY + 0.12, 0.05, 0.08);
-  return { p, n, uv: [a * 0.16, p[1]], ao: pit, part: o.part ?? 1 };
+  const cz = sh.torso.get(y, 3), org: V3 = [0, y, cz], ce = Math.cos(e); const d: V3 = [Math.sin(a) * ce, Math.sin(e), -Math.cos(a) * ce]; const tMax = 0.45, cap0 = sh.armCap; sh.armCap = o.armhole ?? 0.012; const t = cast(sh.f, org, d, tMax); const p: V3 = [org[0] + d[0] * t, org[1] + d[1] * t, org[2] + d[2] * t]; sh.armCap = null; const n = grad(sh.f, p); sh.armCap = cap0; let nw = 0; { const ac = (Math.abs(p[0]) - sh.shX) * ARM_D[0] + (p[1] - sh.shY) * ARM_D[1]; if (sh.armOn && p[1] > 1.2) { const k = 0.004 * ss(-0.05, -0.025, ac); nw = ss(-0.10, -0.05, ac); p[0] -= n[0] * k; p[1] -= n[1] * k; p[2] -= n[2] * k; } } const pit = pitAO(sh, p[0], p[1]);
+  return { p, n, nw, uv: [a * 0.16, p[1]], ao: pit, part: o.part ?? 1 };
 }
 export function torso(c: Ctx, sh: Shape, o: TorsoOpts) {
   const nu = n_(c.q, o.nu ?? 40, 12), nv = n_(c.q, o.nv ?? 26, 8); const open = !!o.gap || !!o.range;
-  shell(c, nu, nv, !open, (u, v) => { let a: number; if (o.range) a = (u * 2 - 1) * o.range; else if (o.gap) { const g = o.gap(v); a = lerp(g, TAU - g, u); } else a = u * TAU; if (a > PI) a -= TAU; const r = torsoPoint(sh, o, a, v); if (!open) r.uv[0] = (u > 0.5 ? u - 1 : u) * TAU * 0.16; if (open && !o.range && u === 1) r.uv[0] = -o.gap!(v) * 0.16; return r; }, { slot: o.slot, th: o.th, bottom: true, top: o.edgeTop ?? true, sides: open, region: o.region });
+  shell(c, nu, nv, !open, (u, v) => { let a: number; if (o.range) a = (u * 2 - 1) * o.range; else if (o.gap) { const g = o.gap(v); a = lerp(g, TAU - g, u); } else a = (u - 0.5) * TAU; if (a > PI) a -= TAU; const r = torsoPoint(sh, o, a, v); if (!open) r.uv[0] = (u - 0.5) * TAU * 0.16; if (open && !o.range && u === 1) r.uv[0] = -o.gap!(v) * 0.16; return r; }, { slot: o.slot, th: o.th, bottom: true, top: o.edgeTop ?? true, sides: open, region: o.region });
 }
 /** arm tube between two distances from the shoulder */
 export function sleeve(c: Ctx, sh: Shape, side: number, t0: number, t1: number, o: { slot: number; nu?: number; nv?: number; part?: number; end?: boolean; th?: number; extra?: (t: number, phi: number) => number; w?: Infl }) {
   const m = side ? 1 : -1, nu = n_(c.q, o.nu ?? 18, 7), nv = n_(c.q, o.nv ?? Math.max(5, Math.round((t1 - t0) / 0.026)), 4); const f = sh.f;
   shell(c, nu, nv, true, (u, v) => {
-    const t = lerp(t1, t0, v), phi = u * TAU, A = sh.arm; const oe = A.get(t, 2), oz = A.get(t, 3); const cx: V3 = [sh.shX + ARM_D[0] * t + ARM_E[0] * oe, sh.shY + ARM_D[1] * t + ARM_E[1] * oe, sh.shZ + oz]; const ce = Math.cos(phi), sz = Math.sin(phi); const d: V3 = [ARM_E[0] * ce, ARM_E[1] * ce, sz]; const r0 = Math.max(A.get(t, 0), A.get(t, 1)); const r = cast(f, cx, d, r0 + 0.03, r0 * 0.6) + (o.extra?.(t, phi) ?? 0); const q: V3 = [cx[0] + d[0] * r, cx[1] + d[1] * r, cx[2] + d[2] * r]; const n = grad(f, q); const pit = 1 - 0.5 * ss(0.1, -0.02, t) * ss(0.2, -0.8, ce);
-    return { p: [q[0] * m, q[1], q[2]], n: [n[0] * m, n[1], n[2]], uv: [(u - 0.5) * r0 * 6, t], ao: pit, part: o.part ?? 2, w: o.w };
+    const t = lerp(t1, t0, v), phi = u * TAU, A = sh.arm; const oe = A.get(t, 2), oz = A.get(t, 3); const cx: V3 = [sh.shX + ARM_D[0] * t + ARM_E[0] * oe, sh.shY + ARM_D[1] * t + ARM_E[1] * oe, sh.shZ + oz]; const ce = Math.cos(phi), sz = Math.sin(phi); const d: V3 = [ARM_E[0] * ce, ARM_E[1] * ce, sz]; const r0 = Math.max(A.get(t, 0), A.get(t, 1)); const r = cast(f, cx, d, r0 + 0.03, r0 * 0.6) + (o.extra?.(t, phi) ?? 0); const q: V3 = [cx[0] + d[0] * r, cx[1] + d[1] * r, cx[2] + d[2] * r]; const n = grad(f, q); const pit = pitAO(sh, q[0], q[1]);
+    return { p: [q[0] * m, q[1], q[2]], n: [n[0] * m, n[1], n[2]], nw: ss(0.13, 0.05, t), uv: [(u - 0.5) * r0 * 6, t], ao: pit, part: o.part ?? 2, w: o.w };
   }, { slot: o.slot, flip: m < 0, bottom: o.end ?? true, th: o.th, region: 'arm' });
 }
 /** one trouser half: leg tube continuing as half a pelvis up to the waist, joined on the centre seam */
@@ -46,7 +47,7 @@ export function legHalf(c: Ctx, sh: Shape, side: number, y0: number, y1: number,
     const y = lerp(y0, y1, v), a = u * TAU, L = sh.leg; const up = ss(0.78, 0.9, y); const cx = lerp(hx + L.get(y, 3), 0.07, up), cz = lerp(L.get(y, 4), 0.008, up); const d: V3 = [Math.sin(a), 0, -Math.cos(a)]; const r0 = Math.min(L.get(y, 0), L.get(y, 1)); let tM = 0.3; if (d[0] < 0) tM = Math.min(tM, cx / -d[0]);
     let r = cast(f, [cx, y, cz], d, tM, y < 0.75 ? r0 * 0.6 : 0.03); if (o.extra) r = Math.min(tM, r + o.extra(y, a)); const p: V3 = [Math.max(0, cx + d[0] * r), y, cz + d[2] * r]; const n = grad(f, p); const ao = 1 - 0.55 * g2(p[0], y - 0.8, 0.05, 0.07);
     return { p: [p[0] * m, p[1], p[2]], n: [n[0] * m, n[1], n[2]], uv: [(u - 0.5) * 0.44, y], ao, part: o.part ?? 3 };
-  }, { slot: o.slot, flip: m < 0, bottom: o.end ?? true, top: false, th: o.th, skip: (u, v) => { const y = lerp(y0, y1, v); return y > 0.84 && u > 0.56 && u < 0.94; } });
+  }, { slot: o.slot, flip: m < 0, bottom: o.end ?? true, top: false, th: o.th});
 }
 export function ring(c: Ctx, sh: Shape, y0: number, y1: number, off: number, slot: number, o: { nu?: number; nv?: number; part?: number; region?: Region } = {}) {
   shell(c, n_(c.q, o.nu ?? 32, 12), o.nv ?? 3, true, (u, v) => { const a = u * TAU, y = lerp(y0, y1, v), cz = sh.torso.get(y, 3), d: V3 = [Math.sin(a), 0, -Math.cos(a)]; const arm = sh.armOn; sh.armOn = false; const t = cast(sh.f, [0, y, cz], d, 0.4) + off; sh.armOn = arm; return { p: [d[0] * t, y, cz + d[2] * t], n: d, uv: [(u - 0.5) * 0.95, y], part: o.part ?? 0 }; }, { slot, th: Math.max(0.003, off), bottom: true, top: true, region: o.region });

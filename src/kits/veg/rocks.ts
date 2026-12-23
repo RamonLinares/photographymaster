@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng } from '../../core/rng';
 import { clamp, fbm3, lerp, FN } from './noise';
-import { dataTex, share } from './mats';
+import { fastShadow, dataTex, share } from './mats';
 import { layerPixels, macroTexture } from '../terrain';
 import { LodScatter, Placement } from './trees';
 
@@ -13,7 +13,7 @@ function rockTex() { if (!tx) { const l = layerPixels('rock'); tx = { a: dataTex
 const MATS = new Map<string, THREE.MeshStandardMaterial>();
 export function rockMaterial(o: RockOpts = {}) {
   const key = [o.moss ?? 0.35, o.lichen ?? 0.4, o.color ?? 0xffffff, o.wet ?? 0].join(); let m = MATS.get(key); if (m) return m; m = new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, roughness: 0.9 }); const t = rockTex(); const uR = { value: new THREE.Vector4(o.moss ?? 0.35, o.lichen ?? 0.4, o.wet ?? 0, 0) };
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, { tRA: { value: t.a }, tRN: { value: t.n }, tMacro: { value: macroTexture() }, uR });
+  m.onBeforeCompile = s => { s.fragmentShader = fastShadow(s.fragmentShader); Object.assign(s.uniforms, { tRA: { value: t.a }, tRN: { value: t.n }, tMacro: { value: macroTexture() }, uR });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP,vON,vWN2,vWP2;').replace('#include <begin_vertex>', `#include <begin_vertex>\n mat4 iM=modelMatrix;\n#ifdef USE_INSTANCING\n iM=modelMatrix*instanceMatrix;\n#endif\n float is=length(iM[0].xyz); vOP=position*is; vON=normal; vWN2=normalize(mat3(iM)*normal); vWP2=(iM*vec4(position,1.)).xyz;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP,vON,vWN2,vWP2; uniform sampler2D tRA,tRN,tMacro; uniform vec4 uR; vec3 rN; float rRo,rAo;')
       .replace('#include <map_fragment>', /* glsl */`{ vec3 b=pow(abs(normalize(vON)),vec3(5.)); b/=b.x+b.y+b.z; vec3 p=vOP*.62; vec4 a=texture2D(tRA,p.zy)*b.x+texture2D(tRA,p.xz+.3)*b.y+texture2D(tRA,p.xy+.7)*b.z; vec4 nx=texture2D(tRN,p.zy),ny=texture2D(tRN,p.xz+.3),nz=texture2D(tRN,p.xy+.7); vec4 a2=texture2D(tRA,p.zy*4.3)*b.x+texture2D(tRA,p.xz*4.3)*b.y+texture2D(tRA,p.xy*4.3)*b.z; vec4 n2=texture2D(tRN,p.xz*4.3)*b.y+texture2D(tRN,p.xy*4.3)*(b.z+b.x);

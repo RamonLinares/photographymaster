@@ -73,11 +73,15 @@ export interface Block { /** cell size */ h: number; /** region [fMin,fMax,yMin,
 
 export class Sculpt {
   names: string[] = []; parent: number[] = []; bpos: number[][] = []; index = new Map<string, number>(); mir = new Int16Array(128); prims: Prim[] = [];
-  /** flat ground cut at y=0 */ floor = true; /** >1 = coarser mesh + fewer cards (instanced herds/flocks) */ lod = 1; /** index count of the sculpted surface (cards are scattered only there) */ skinIdx = 0;
+  /** flat ground cut at y=0 */ floor = true; /** >1 = coarser mesh + fewer cards (instanced herds/flocks) */ lod = 1; /** per-species mesh cell multiplier */ grid = 1; /** index count of the sculpted surface (cards are scattered only there) */ skinIdx = 0;
   /** default blend radius, weight softness; scale of the animal */ constructor(public k = 0.05, public s = 0.03, public size = 1) {}
+  /** body shortening: everything behind f1 slides forward, by up to d behind f2. Authoring + paint keep the unsquashed coordinate. */ rear: [number, number, number] | null = null;
+  sq(f: number) { const r = this.rear; return !r || f >= r[0] ? f : f <= r[1] ? f + r[2] : f + (r[2] * (r[0] - f)) / (r[0] - r[1]); }
+  unsq(f: number) { const r = this.rear; return !r || f >= r[0] ? f : f <= r[1] + r[2] ? f - r[2] : r[0] - (r[0] - f) / (1 - r[2] / (r[0] - r[1])); }
+  /** authoring point -> world (side = +1 right, -1 left) */ W(p: P3 | number[], side = 1): [number, number, number] { return [(p[2] ?? 0) * side, p[1] as number, -this.sq(p[0] as number)]; }
   // ---- skeleton
   bone(name: string, parent: string | null, p: P3) {
-    const add = (n: string, par: string | null, sx: number) => { const i = this.names.length; this.names.push(n); this.parent.push(par === null ? -1 : this.id(par)); this.bpos.push([(p[2] ?? 0) * sx, p[1], -p[0]]); this.index.set(n, i); this.mir[i] = i; return i; };
+    const add = (n: string, par: string | null, sx: number) => { const i = this.names.length; this.names.push(n); this.parent.push(par === null ? -1 : this.id(par)); this.bpos.push(this.W(p, sx)); this.index.set(n, i); this.mir[i] = i; return i; };
     if (name.endsWith('*')) { const b = name.slice(0, -1), pr = (s: string) => parent && parent.endsWith('*') ? parent.slice(0, -1) + s : parent; const r = add(b + 'R', pr('R'), 1), l = add(b + 'L', pr('L'), -1); this.mir[r] = l; this.mir[l] = r; } else add(name, parent, 1);
   }
   id(n: string) { const i = this.index.get(n.endsWith('*') ? n.slice(0, -1) + 'R' : n); if (i === undefined) throw new Error('animal bone ' + n); return i; }
@@ -86,7 +90,7 @@ export class Sculpt {
   private sidey(p: P3 | undefined, o: PrimOpts, names: string[]) { return { side: names.some(n => n.endsWith('*')) || !!(p && (p[2] ?? 0) !== 0), ...o }; }
   /** general tube: rows [f,y,x, rx, rUp, rDown, bone | [bone,w,bone,w]] */
   tube(rows: [number, number, number, number, number, number, (string | (string | number)[])][], o: PrimOpts & { sub?: number } = {}) {
-    const S = rows.map(r => { const b = Array.isArray(r[6]) ? r[6] : [r[6], 1]; const ids: number[] = [], ws: number[] = []; for (let i = 0; i < b.length; i += 2) { ids.push(this.id(b[i] as string)); ws.push(b[i + 1] as number); } return { p: [r[0], r[1], r[2]] as P3, rx: r[3], ru: r[4], rd: r[5], b: ids, bw: ws }; });
+    const S = rows.map(r => { const b = Array.isArray(r[6]) ? r[6] : [r[6], 1]; const ids: number[] = [], ws: number[] = []; for (let i = 0; i < b.length; i += 2) { ids.push(this.id(b[i] as string)); ws.push(b[i + 1] as number); } return { p: [this.sq(r[0]), r[1], r[2]] as P3, rx: r[3], ru: r[4], rd: r[5], b: ids, bw: ws }; });
     const nm = rows.flatMap(r => (Array.isArray(r[6]) ? r[6] : [r[6]]).filter(v => typeof v === 'string') as string[]);
     this.prims.push(new Tube(S, o.sub ?? 4, { ...o, side: o.side ?? (nm.some(n => n.endsWith('*')) || rows.some(r => r[2] !== 0)) }, this.k, this.s)); return this;
   }
@@ -101,11 +105,13 @@ export class Sculpt {
     }); return this.tube(out, { tag: 'leg', side: true, ...o });
   }
   /** ellipsoid: centre, radii [forward, up, side], pitch (nose up +), yaw, roll */
-  ell(c: P3, r: [number, number, number], bone: string, o: PrimOpts & { pitch?: number; yaw?: number; roll?: number } = {}) { this.prims.push(new Ell([c[2] ?? 0, c[1], -c[0]], [r[2], r[1], r[0]], o.pitch ?? 0, o.yaw ?? 0, o.roll ?? 0, this.id(bone), this.sidey(c, o, [bone]), this.k, this.s)); return this; }
-  cap(a: P3, b: P3, ra: number, rb: number, bone: string, o: PrimOpts & { bone2?: string } = {}) { this.prims.push(new Cap([a[2] ?? 0, a[1], -a[0]], [b[2] ?? 0, b[1], -b[0]], ra, rb, this.id(bone), this.id(o.bone2 ?? bone), { ...this.sidey(a, o, [bone]), ...(b[2] ? { side: true } : {}) }, this.k, this.s)); return this; }
+  ell(c: P3, r: [number, number, number], bone: string, o: PrimOpts & { pitch?: number; yaw?: number; roll?: number } = {}) { this.prims.push(new Ell(this.W(c), [r[2], r[1], r[0]], o.pitch ?? 0, o.yaw ?? 0, o.roll ?? 0, this.id(bone), this.sidey(c, o, [bone]), this.k, this.s)); return this; }
+  cap(a: P3, b: P3, ra: number, rb: number, bone: string, o: PrimOpts & { bone2?: string } = {}) { this.prims.push(new Cap(this.W(a), this.W(b), ra, rb, this.id(bone), this.id(o.bone2 ?? bone), { ...this.sidey(a, o, [bone]), ...(b[2] ? { side: true } : {}) }, this.k, this.s)); return this; }
   // ---- queries
   private acc = new Float32Array(128); bestPrim: Prim | null = null; bestT = 0; flow = [0, 0, 1];
   sdf(x: number, y: number, z: number) { x = Math.abs(x); let d = 1e3; for (const p of this.prims) { const one = (X: number) => { const e = p.dist(X, y, z); d = p.sub ? smax(d, -e, p.k) : smin(d, e, p.k); }; one(x); if (p.side) one(-x); } return d; }
+  /** pull an authoring point onto the skin surface */ snap(p: number[]): [number, number, number] { let [x, y, z] = this.W(p); const e = 0.002 * this.size; for (let i = 0; i < 7; i++) { const d = this.sdf(x, y, z); const gx = x === 0 ? 0 : this.sdf(x + e, y, z) - this.sdf(x - e, y, z), gy = this.sdf(x, y + e, z) - this.sdf(x, y - e, z), gz = this.sdf(x, y, z + e) - this.sdf(x, y, z - e), l = Math.hypot(gx, gy, gz) || 1; x -= (gx / l) * d * 0.9; y -= (gy / l) * d * 0.9; z -= (gz / l) * d * 0.9; } return [this.unsq(-z), y, Math.abs(x)]; }
+  /** marks added by parts (eye rims) */ marks: any[] = [];
   /** skin weights (top 4) at a bind-space point; also sets bestPrim/bestT/flow */
   weights(x: number, y: number, z: number, oi: number[], ow: number[]) {
     const acc = this.acc; acc.fill(0, 0, this.names.length); let best = 1e9; this.bestPrim = null; let fx = 0, fy = 0, fz = 0;
@@ -118,7 +124,7 @@ export class Sculpt {
   // ---- polygonise
   mesh(blocks: Block[], out: MeshBuilder, paint: (v: VertexInfo) => void, ao = 0.12 * this.size) {
     let bx = 0, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of this.prims) if (!p.sub) { bx = Math.max(bx, p.max[0]); y0 = Math.min(y0, p.min[1]); y1 = Math.max(y1, p.max[1]); z0 = Math.min(z0, p.min[2]); z1 = Math.max(z1, p.max[2]); }
-    const bs = blocks.map(b => ({ h: b.h * this.lod, x1: b.box?.[4] ?? bx, y0: b.box ? Math.max(b.box[2], y0) : y0, y1: b.box ? Math.min(b.box[3], y1) : y1, z0: b.box ? Math.max(-b.box[1], z0) : z0, z1: b.box ? Math.min(-b.box[0], z1) : z1, limited: !!b.box })).sort((a, b) => a.h - b.h);
+    const bs = blocks.map(b => ({ h: b.h * this.lod * this.grid, x1: b.box?.[4] ?? bx, y0: b.box ? Math.max(b.box[2], y0) : y0, y1: b.box ? Math.min(b.box[3], y1) : y1, z0: b.box ? Math.max(-this.sq(b.box[1]), z0) : z0, z1: b.box ? Math.min(-this.sq(b.box[0]), z1) : z1, limited: !!b.box })).sort((a, b) => a.h - b.h);
     bs.forEach((b, bi) => this.block(b, bs.slice(0, bi), out, paint, ao)); this.skinIdx = out.idx.length;
   }
   private block(b: any, finer: any[], out: MeshBuilder, paint: (v: VertexInfo) => void, ao: number) {
@@ -144,7 +150,7 @@ export class Sculpt {
     for (let v = 0; v < nv; v++) {
       const x = vx[v * 3]; let y = vx[v * 3 + 1], z = vx[v * 3 + 2]; let gx = x === 0 ? 0 : samp(x + g, y, z) - samp(x - g, y, z), gy = samp(x, y + g, z) - samp(x, y - g, z), gz = samp(x, y, z + g) - samp(x, y, z - g); const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
       const a1 = ao * 0.4, a2 = ao; const o1 = Math.max(0, a1 - Math.min(a1, samp(x + gx * a1, y + gy * a1, z + gz * a1))) / a1, o2 = Math.max(0, a2 - Math.min(a2, samp(x + gx * a2, y + gy * a2, z + gz * a2))) / a2; const occ = 1 - Math.min(0.85, o1 * 0.45 + o2 * 0.6);
-      this.weights(x, y, z, oi, ow); const info = out.info; info.reset(-z, y, x, gx, gy, gz, occ); info.tag = this.bestPrim?.tag ?? ''; info.t = this.bestT; info.flow = this.flow; info.names = this.names; info.oi = oi; info.ow = ow; paint(info);
+      this.weights(x, y, z, oi, ow); const info = out.info; info.reset(this.unsq(-z), y, x, gx, gy, gz, occ); info.tag = this.bestPrim?.tag ?? ''; info.t = this.bestT; info.flow = this.flow; info.names = this.names; info.oi = oi; info.ow = ow; paint(info);
       R[v] = out.vert(x, y, z, gx, gy, gz, oi, ow, info); if (x === 0) Lm[v] = R[v]; else { const mi = oi.map(i => this.mir[i]); this.flow[0] *= -1; Lm[v] = out.vert(-x, y, z, -gx, gy, gz, mi, ow, info); }
     }
     const quad = (a: number, b2: number, c: number, d: number, flip: boolean) => { if (a < 0 || b2 < 0 || c < 0 || d < 0) return; if (flip) { const t = b2; b2 = d; d = t; } const dd = (p: number, q: number) => (vx[p * 3] - vx[q * 3]) ** 2 + (vx[p * 3 + 1] - vx[q * 3 + 1]) ** 2 + (vx[p * 3 + 2] - vx[q * 3 + 2]) ** 2; if (dd(a, c) <= dd(b2, d)) { out.tri(R[a], R[b2], R[c]); out.tri(R[a], R[c], R[d]); out.tri(Lm[a], Lm[c], Lm[b2]); out.tri(Lm[a], Lm[d], Lm[c]); } else { out.tri(R[a], R[b2], R[d]); out.tri(R[b2], R[c], R[d]); out.tri(Lm[a], Lm[d], Lm[b2]); out.tri(Lm[b2], Lm[d], Lm[c]); } };

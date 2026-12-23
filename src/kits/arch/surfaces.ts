@@ -76,7 +76,7 @@ export const SURF: Record<string, Surface> = {
  r=mix(.95,.80-.14*st-.06*k.y+.1*mid,in_)-gum*.2;m=0.;`, { macro: .26 }),
   concrete: S([3, 3], 1024, .010, `
  float big=fb(P(2),6),mid=fb(P(12),5),g=N(P(420)),cl=fb(uv*vec2(5,3)+.6*vec2(N(P(4)),N(P(5))),ivec2(5,3),5);
- vec4 po=vorF(P(58),1.);float ps=.03+.11*po.w*po.w;float pore=smoothstep(ps,ps*.45,po.x)*step(.66,po.z);vec4 p2=vorF(P(170),1.);pore=max(pore,smoothstep(.22,.1,p2.x)*step(.86,p2.z)*.7);
+ vec4 po=vorF(P(58),1.);float ps=.03+.11*po.w*po.w;float pore=smoothstep(ps,ps*.45,po.x)*step(.80,po.z);vec4 p2=vorF(P(170),1.);pore=max(pore,smoothstep(.22,.1,p2.x)*step(.93,p2.z)*.6);
  c=vec3(.60,.592,.572)*(.78+.24*big+.20*cl);c+=.03*g+.05*(mid-.5);c=mix(c,vec3(.50,.475,.43),smoothstep(.55,.8,cl)*.35);c=mix(c,vec3(.68,.675,.66),smoothstep(.60,.78,fb(uv*4.+.3,ivec2(4),4))*.4);
  c*=1.-.32*pore;float ck=cracks(uv,2,.0035,.64);c*=1.-.45*ck;h=.005+big*.0012+mid*.0009+g*.00016-pore*.0032-ck*.002;r=.78+.14*mid-.12*smoothstep(.6,.8,big);m=0.;`, { notile: true, macro: .24 }),
   brick: S([1.8, 1.8], 1024, .012, BRICK(`
