@@ -1,0 +1,34 @@
+/** Two skies (golden hour, blue hour) that swap behind a short fade, plus a fixed pool of lamps that every chapter re-aims: the shader set never changes. */
+import * as THREE from 'three'; import type { StageContext } from '../../core/types';
+import { createSky, type LightRig } from '../../kits/sky'; import { FOG_A, FOG_B } from '../../core/shaders'; import type { Ch } from './plan';
+type A3 = [number, number, number];
+interface Lamp { p: A3; c: number; i: number; d?: number; to?: A3; angle?: number; pen?: number }
+interface Mood { sky: 'gold' | 'blue'; ev: number; env: number; gain: number; sun: number; sunC?: number; fog: number; fogC?: number; bulbs: number; candles: number; points: Lamp[]; spots: Lamp[] }
+const W = 0xffb367, O: Lamp = { p: [0, 5, -20], c: W, i: 0, d: 10 };
+export const MOODS: Record<Ch, Mood> = {
+  ceremony: { sky: 'gold', ev: 12.4, env: 1, gain: 1, sun: 1, fog: 0.0022, bulbs: 2.2, candles: 1.2, points: [{ p: [0, 6, -20], c: W, i: 3, d: 16 }, O, O, O], spots: [O, O] },
+  portraits: { sky: 'gold', ev: 12, env: 0.95, gain: 0.95, sun: 1, fog: 0.003, bulbs: 2.6, candles: 1.4, points: [{ p: [0, 6, -20], c: W, i: 4, d: 16 }, O, O, O], spots: [O, O] },
+  dinner: { sky: 'blue', ev: 6.6, env: 0.55, gain: 1, sun: 0.4, sunC: 0x8fb0ff, fog: 0.004, bulbs: 15, candles: 13,
+    points: [{ p: [0, 6.3, -19.5], c: W, i: 46, d: 26 }, { p: [-11, 4.1, -20], c: W, i: 26, d: 17 }, { p: [11, 4.1, -20], c: W, i: 26, d: 17 }, { p: [0, 3.7, -26.2], c: 0xffc283, i: 15, d: 14 }],
+    spots: [{ p: [3.9, 6.6, -12.6], c: 0xffd2a0, i: 150, d: 24, to: [0, 1, -20], angle: 0.42, pen: 0.8 }, { p: [-4.4, 6, -27], c: 0xff9d5c, i: 90, d: 24, to: [0.5, 1.1, -18], angle: 0.5, pen: 0.9 }] },
+  party: { sky: 'blue', ev: 7, env: 0.2, gain: 0.3, sun: 0.35, sunC: 0x7f9dff, fog: 0.007, fogC: 0x10142c, bulbs: 13, candles: 11,
+    points: [{ p: [43, 5.6, 8], c: 0xff3f9a, i: 60, d: 22 }, { p: [33, 6.5, 8], c: 0x4a5cff, i: 60, d: 26 }, { p: [0, 5, -19], c: W, i: 46, d: 30 }, { p: [0, 3, -3], c: 0xffc070, i: 10, d: 14 }],
+    spots: [{ p: [22, 7.2, 8], c: 0xfff0dc, i: 1500, d: 46, to: [42, 2.2, 8], angle: 0.075, pen: 0.35 }, { p: [48, 6.6, 5], c: 0x3f7bff, i: 260, d: 24, to: [41, 1.6, 8.6], angle: 0.5, pen: 0.8 }] },
+};
+export interface Lights { points: THREE.PointLight[]; spots: THREE.SpotLight[]; bulbs: THREE.MeshStandardMaterial; flames: THREE.MeshStandardMaterial; sunDir: THREE.Vector3; mood: Mood; /** 0 open .. 1 black */ veil: { value: number }; set(ch: Ch): void; update(dt: number): void; dispose(): void }
+export async function createLights(ctx: StageContext): Promise<Lights> {
+  const { scene, renderer, quality } = ctx; const sky = { scene, renderer, quality };
+  await ctx.progress(0.01, 'Waiting for the golden hour'); const gold = createSky(sky, { sunElevation: 6.6, sunAzimuth: 270, turbidity: 3, clouds: 0.42, cloudType: 'cirrus', seed: 4, shadowRange: 58, envIntensity: 1, groundColor: 0x55603c }); const sg = { a: [...FOG_A], b: [...FOG_B], fog: scene.fog as THREE.FogExp2 }; const sun = gold.sun, sun0 = sun.intensity, sunC0 = sun.color.clone(), sunP = sun.position.clone();
+  await ctx.progress(0.05, 'Mixing the blue hour'); const blue = createSky(sky, { sunElevation: -5.4, sunAzimuth: 270, turbidity: 2.6, clouds: 0.4, cloudType: 'cirrus', seed: 9, cityGlow: 0.25, stars: 0.5, shadows: false, groundColor: 0x55603c }); const sb = { a: [...FOG_A], b: [...FOG_B], fog: scene.fog as THREE.FogExp2 }; const moonP = blue.sun.position.clone(); scene.remove(blue.sun); scene.userData.sun = sun;
+  const rigs: Record<Mood['sky'], [LightRig, typeof sg]> = { gold: [gold, sg], blue: [blue, sb] }; const fogB = sb.fog.color.clone();
+  const points = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(W, 0, 10, 2); scene.add(l); return l; }), spots = [0, 1].map(() => { const l = new THREE.SpotLight(W, 0, 20, 0.5, 0.7, 2); scene.add(l, l.target); return l; }); const key = spots[0]; key.castShadow = quality.level !== 'low'; key.shadow.mapSize.setScalar(1024); key.shadow.camera.near = 1; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; key.shadow.autoUpdate = false;
+  const lamp = (c: number) => new THREE.MeshStandardMaterial({ color: 0x2a1c10, emissive: c, emissiveIntensity: 1, roughness: 0.3 }); const bulbs = lamp(0xffa04c), flames = lamp(0xff9a40);
+  // a lens-wide veil instead of a visible jump cut
+  const veil = { value: 0 }, vm = new THREE.ShaderMaterial({ uniforms: { k: veil }, transparent: true, depthTest: false, depthWrite: false, vertexShader: 'void main(){ gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: 'uniform float k; void main(){ gl_FragColor = vec4( 0.0, 0.0, 0.0, k ); }' }); const vq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), vm); vq.frustumCulled = false; vq.renderOrder = 1e5; vq.userData.noReflect = true; scene.add(vq);
+  let t = 0; const L: Lights = { points, spots, bulbs, flames, sunDir: gold.sunDir, mood: MOODS.ceremony, veil,
+    set(ch) { const m = (L.mood = MOODS[ch]); const [rig, s] = rigs[m.sky]; for (const k of ['gold', 'blue'] as const) rigs[k][0].sky.visible = k === m.sky; for (let i = 0; i < 4; i++) { FOG_A[i] = s.a[i]; FOG_B[i] = s.b[i]; } if (m.fogC) for (let i = 0; i < 3; i++) FOG_A[i] *= m.gain; scene.fog = s.fog; s.fog.density = m.fog; if (m.sky === 'blue') { if (m.fogC) s.fog.color.set(m.fogC); else s.fog.color.copy(fogB); }
+      scene.environment = rig.env; scene.environmentIntensity = m.env; ((rig.sky as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.gain.value = m.gain; sun.position.copy(m.sky === 'gold' ? sunP : moonP); sun.intensity = m.sky === 'gold' ? sun0 * m.sun : m.sun; sun.color.copy(m.sky === 'gold' ? sunC0 : new THREE.Color(m.sunC)); sun.updateMatrixWorld(true); bulbs.emissiveIntensity = m.bulbs; flames.emissiveIntensity = m.candles;
+      m.points.forEach((q, i) => { const l = points[i]; l.position.set(...q.p); l.color.set(q.c); l.intensity = q.i; l.distance = q.d ?? 12; }); m.spots.forEach((q, i) => { const l = spots[i]; l.position.set(...q.p); l.color.set(q.c); l.intensity = q.i; l.distance = q.d ?? 20; l.angle = q.angle ?? 0.5; l.penumbra = q.pen ?? 0.7; l.target.position.set(...(q.to ?? [0, 0, 0])); l.target.updateMatrixWorld(); }); key.shadow.camera.far = key.distance; key.shadow.needsUpdate = true; key.shadow.autoUpdate = m.sky === 'blue'; },
+    update(dt) { t += dt; const c = ctx.player.position; gold.update(dt, c); blue.update(dt, c); vq.visible = veil.value > 0.001; flames.emissiveIntensity = L.mood.candles * (0.88 + 0.12 * Math.sin(t * 9) * Math.sin(t * 5.3 + 1)); },
+    dispose() { gold.dispose(); blue.dispose(); } }; L.set('ceremony'); return L;
+}

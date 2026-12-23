@@ -8,6 +8,12 @@ export function patchPeaks(mesh: THREE.Object3D, d: Dawn['alpine']) {
     m.onBeforeCompile = (s, r) => { prev.call(m, s, r); s.uniforms.uLine = d.line; s.uniforms.uGain = d.gain; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLine; uniform vec3 uGain;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float al=smoothstep(uLine-14.,uLine+34.,vTW.y)*smoothstep(34.,70.,vTW.y); reflectedLight.directDiffuse*=mix(vec3(1.),uGain,al); }'); };
     const key = m.customProgramCacheKey(); m.customProgramCacheKey = () => key + 'peaks'; m.needsUpdate = true; });
 }
+/** the ground covers half of every view: blend fewer layers per pixel and project rock on one side only, where the eye cannot tell */
+export function trimGround(mesh: THREE.Object3D) {
+  const done = new Set<THREE.Material>(); mesh.traverse((o: any) => { const m = o.material as THREE.MeshStandardMaterial | undefined; if (!m || done.has(m)) return; done.add(m); const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (s, r) => { prev.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('if(W[i]<.03)', 'if(W[i]<.13)').replace('gN.y<.93', 'gN.y<.8').replace('vec3(6.)', 'vec3(14.)').replace('b.x>.04', 'b.x>.12').replace('b.y>.04', 'b.y>.12').replace('b.z>.04', 'b.z>.12'); };
+    const key = m.customProgramCacheKey(); m.customProgramCacheKey = () => key + 'trim'; m.needsUpdate = true; });
+}
 export function createDawn(ctx: StageContext): Dawn {
   const { scene, renderer } = ctx; const AZ = 118; const common = { sunAzimuth: AZ, clouds: 0.4, cloudType: 'cirrus' as const, seed: 7, fogDensity: 0.0026, fogHeight: 34, fogBase: 0, wind: 0.02 };
   const grab = (r: LightRig) => ({ r, a: FOG_A.slice(), fog: r.fogColor.clone(), col: r.sun.color.clone(), int: r.sun.intensity, env: r.env });
