@@ -102,7 +102,7 @@ const F_LIGHT = /* glsl */`
   reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*RECIPROCAL_PI*.55*bk*bk;
  #endif
 #endif
- reflectedLight.indirectDiffuse*=(1.+fz*uQ.y)*mix(.35,1.,aoV); reflectedLight.indirectSpecular*=mix(.2,1.,aoV)*(1.-.75*gHair); reflectedLight.directSpecular*=1.-.55*gHair; }
+ reflectedLight.indirectDiffuse*=(1.+fz*uQ.y)*mix(.35,1.,aoV); reflectedLight.indirectSpecular*=mix(.2,1.,aoV)*(1.-.75*gHair); reflectedLight.directSpecular*=(1.-.55*gHair)*(1.-.92*step(.985,vMisc.x)); /* roughness 1 = matt plumage: no grazing sun glare */ }
 `;
 /** baked-pose skinning for InstancedMesh: aFrame = (frame A, frame B, blend, tint seed) */
 export function injectInstancing(s: { vertexShader: string; uniforms: any }, inst: { tex: THREE.DataTexture; width: number }) {

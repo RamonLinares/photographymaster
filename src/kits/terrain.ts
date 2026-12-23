@@ -8,7 +8,7 @@ export interface TerrainLayer { mat: LayerMat; weight: (x: number, z: number, h:
 export interface TerrainOpts {
   size: number; /** quads per side */ segments: number; height: (x: number, z: number) => number; layers: TerrainLayer[];
   /** world centre */ cx?: number; cz?: number; /** ground just above this level is painted wet */ waterLevel?: number; castShadow?: boolean; /** quads per chunk side, default 32 */ chunk?: number; /** what the 'grass' and 'savanna' layers look like from afar (match createGrass colours) */ meadowColor?: number;
-  /** cheaper ground. 'near': the full look up to 24 m, single lookups beyond, cliffs projected from three sides only close by. 'far': for backdrops nobody walks on: one projection, large rock relief, snow that settles in the hollows, no shadow lookups. Default: the full shader everywhere */ fast?: 'near' | 'far';
+  /** cheaper ground. 'near': the full look up to 16 m, single lookups beyond, cliffs projected from three sides only close by. 'far': for backdrops nobody walks on: one projection, large rock relief, snow that settles in the hollows, no shadow lookups. Default: the full shader everywhere */ fast?: 'near' | 'far';
   /** extra darkening/wetness 0..1 (paths, puddles) */ wet?: (x: number, z: number) => number;
 }
 export interface Terrain { mesh: THREE.Group; heightAt(x: number, z: number): number; normalAt(x: number, z: number, out?: THREE.Vector3): THREE.Vector3; /** 0 flat .. 1 vertical */ slopeAt(x: number, z: number): number; dispose(): void }
@@ -66,7 +66,7 @@ function mesoTexture() { if (mesoT) return mesoT; const F = getFields(), d = new
 /** r,g,b: independent tileable noises; a: ridges */
 export function macroTexture() { if (macroT) return macroT; const F = getFields(), d = new Uint8Array(FN * FN * 4); for (let y = 0; y < FN; y++) for (let x = 0; x < FN; x++) { const i = y * FN + x; d[i * 4] = F.fbm[i] * 255; d[i * 4 + 1] = fs(F.fbm, x, y, 1, 217) * 255; d[i * 4 + 2] = F.fbm2[i] * 255; d[i * 4 + 3] = F.ridge[i] * 255; } const t = new THREE.DataTexture(d, FN, FN, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return (macroT = share(t)); }
 
-const lean = (g: string) => g.replace('Smp stoch(', 'bool gLean=false;\nSmp stoch(').replace('if(f<.34||f>.66)', 'if(gLean||f<.34||f>.66)').replace('float dist=length(vViewPosition);', 'float dist=length(vViewPosition); gLean=dist>24.;').replace('if(W[i]<.03)', 'if(W[i]<.09)').replace('if(uL[i].y>.5&&gN.y<.93)', 'if(!gLean&&uL[i].y>.5&&gN.y<.82)').replace('else if(gN.y<.45)', 'else if(gN.y<.62)');
+const lean = (g: string) => g.replace('Smp stoch(', 'bool gLean=false;\nSmp stoch(').replace('if(f<.34||f>.66)', 'if(gLean||f<.34||f>.66)').replace('float dist=length(vViewPosition);', 'float dist=length(vViewPosition); gLean=dist>16.;').replace('if(W[i]<.03)', 'if(W[i]<.09)').replace('if(uL[i].y>.5&&gN.y<.93)', 'if(!gLean&&uL[i].y>.5&&gN.y<.82)').replace('else if(gN.y<.45)', 'else if(gN.y<.62)');
 /** backdrop shader: `sn` = index of the snow layer or -1 */
 const MAP_FAR = (n: number, sn: number) => /* glsl */`{ vec3 gN=normalize(vTN); vec4 m0=texture2D(tMacro,vTW.xz*.0121),m1=texture2D(tMacro,vTW.zx*.0021+.3); vec2 wuv=(vTW.xz+(m0.gb-.5)*26.-uArea.xy)/uArea.zw; vec4 w0=texture2D(tW0,wuv);
  vec3 px=dFdx(vTW),py=dFdy(vTW),an=abs(gN); bool top=gN.y>.74,sx=an.x>an.z; vec2 uv=top?vTW.xz:sx?vTW.zy:vTW.xy,dx=top?px.xz:sx?px.zy:px.xy,dy=top?py.xz:sx?py.zy:py.xy;
@@ -125,7 +125,7 @@ export function createTerrain(o: TerrainOpts): Terrain {
   const wt = (d: Uint8Array) => { const t = new THREE.DataTexture(d, WN, WN, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; const tW0 = wt(W0), tW1 = W1 ? wt(W1) : null;
   const arr = layerArrays(L.map(l => l.mat)); const uL = Array.from({ length: 8 }, (_, i) => { const l = L[i]; if (!l) return new THREE.Vector4(1, 0, 0, 0); const d = DEF[l.mat]; return new THREE.Vector4(l.scale ?? d.scale, d.tri, d.hs, l.mat === 'grass' ? 1 : l.mat === 'savanna' ? 0.45 : 0); }), uTint = Array.from({ length: 8 }, (_, i) => new THREE.Color(L[i]?.color ?? 0xffffff));
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
-  m.onBeforeCompile = s => { s.fragmentShader = fastShadow(s.fragmentShader);
+  m.onBeforeCompile = s => { s.fragmentShader = fastShadow(s.fragmentShader, o.fast ? 4 : 8);
     Object.assign(s.uniforms, { tAlb: { value: arr.a }, tNrm: { value: arr.n }, tW0: { value: tW0 }, tW1: { value: tW1 }, tMacro: { value: macroTexture() }, tMeso: { value: mesoTexture() }, uL: { value: uL }, uTint: { value: uTint }, uArea: { value: new THREE.Vector4(x0, z0, size, size) }, uMeadow: { value: new THREE.Color(o.meadowColor ?? 0x6c7d38) }, uWater: { value: o.waterLevel ?? -1e4 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWet; varying float vTWet; varying vec3 vTW,vTN;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vTW=(modelMatrix*vec4(position,1.)).xyz; vTN=normal; vTWet=aWet;');
     const pars = o.fast === 'near' ? lean(PARS) : PARS, map = o.fast === 'far' ? MAP_FAR(Math.min(4, L.length), L.findIndex(l => l.mat === 'snow')) : o.fast ? lean(MAP(L.length)) : MAP(L.length);

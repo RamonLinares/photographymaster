@@ -14,7 +14,7 @@ const PLAYS = [
   { m: 'nat-meadow', at: [-0.4, 1.2], t: 330, crouch: 1, lens: wide, focal: 20, ap: 13, mf: 1.2, yaw: 0.1, pitch: -0.16 },
   { m: 'nat-frame', at: [-71.8, -26.4], t: 380, lens: std, focal: 24, ap: 9, yaw: -0.72, pitch: 0.02 },
   { m: 'nat-macro', at: [-9.2, 1.62], t: 380, crouch: 1, steady: 1, lens: mac, focal: 100, ap: 8, who: 'dew-poppy' },
-  { m: 'nat-silk', at: [-110.6, -98.6], t: 0, crouch: 1, steady: 1, lens: std, focal: 28, shutter: 0.25, who: 'waterfall' },
+  { m: 'nat-silk', at: [-110.6, -101.4], t: 0, crouch: 1, steady: 1, lens: std, focal: 28, shutter: 0.25, who: 'waterfall' },
   { m: 'nat-scale', at: [-62, -138], t: 380, lens: std, focal: 28, ap: 8, who: 'hiker', off: [-0.17, 0], ready: 'ACT("hiker").intensity>0.7', wait: 60 },
   { m: 'nat-rays', at: [-124.5, -42.5], t: 400, lens: std, focal: 24, ap: 8, ev: -0.7, yaw: -1.95, pitch: 0.05 },
   { m: 'nat-wild', at: [-61, -31], t: 380, crouch: 1, lens: 'aurelle-70-200', focal: 140, ap: 4, who: 'deer', off: [0.05, -0.12], ready: '/looking up|drinking/.test(ACT("deer").name)&&ACT("deer").intensity>0.8', wait: 150 },

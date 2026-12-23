@@ -4,7 +4,7 @@ import { height, outerHeight, INNER, OUTER, trailD, lakeD, streamEdge, cliffS, s
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export async function buildScenery(ctx: StageContext, dawn: Dawn) {
   const { scene, colliders: C } = ctx; setWind(0.2, 0.5);
-  await ctx.progress(0.14, 'Raising the valley floor'); const wood = (x: number, z: number) => sstep(-64, -84, x) * (1 - 0.8 * sstep(36, 20, Math.hypot(x + 100, z + 98))) * (cliffS(x, z) < 0 ? 1 : 0.55);
+  await ctx.progress(0.14, 'Raising the valley floor'); const wood = (x: number, z: number) => sstep(-64, -84, x) * (1 - 0.8 * Math.max(sstep(36, 20, Math.hypot(x + 100, z + 98)), sstep(22, 11, Math.hypot(x + 75, z + 42)))) * (cliffS(x, z) < 0 ? 1 : 0.55);
   const T = createTerrain({ size: INNER.size, segments: INNER.seg, cx: INNER.cx, cz: INNER.cz, chunk: 64, fast: 'near', height, waterLevel: 0, meadowColor: 0x5f7a34, wet: (x, z) => clamp(1 - streamEdge(x, z) * 1.6) * 0.85, layers: [
     { mat: 'grass', weight: (x, z, y, s) => sstep(0.12, 0.7, y) * (1 - sstep(0.16, 0.3, s)) * (1 - 0.8 * wood(x, z)) * (1 - sstep(60, 95, y)) }, { mat: 'forest', weight: (x, z, y, s) => sstep(0.2, 0.8, y) * wood(x, z) * (1 - sstep(0.22, 0.36, s)) * (0.75 + fbm(x * 0.08, z * 0.08, 3, 8)) },
     { mat: 'dirt', weight: (x, z, y) => y > 0.1 ? 4 * (1 - sstep(0.35, 1.05, trailD(x, z) + fbm(x * 0.5, z * 0.5, 2, 3) * 0.7)) : 0 }, { mat: 'gravel', weight: (x, z, y) => 1.4 * (1 - sstep(0.08, 0.6, y)) + 1.6 * (1 - sstep(0, 1.1, streamEdge(x, z))) + 0.12 * (1 - sstep(0.2, 0.8, trailD(x, z))) },

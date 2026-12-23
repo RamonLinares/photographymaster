@@ -55,6 +55,7 @@ Measured on the development Mac while other agents were also using it.
 - Shadows add another draw per mesh.
 - Crowd: 4 instanced draws, plus up to 4 more when people are close to the camera, plus shadow draws. Per person: 340 triangles far, 2.3-3k near, 7.6-9.6k close.
 - `nearMax` and `closeMax` cap how many people get the heavier bodies (nearest first). `nearPx` and `closePx` are the on-screen sizes in pixels where they start.
+- With the defaults, 2,400 people filling the view draw about 1.3M triangles before shadows. For a tight budget use `nearMax: 80, closeMax: 12` (about 0.9M).
 - `lod` is fixed at creation; `autoLod` below adds switching by distance. Suggested use (by eye, not measured): `hero` for people the player will photograph up close, `mid` beyond roughly 8 m, `far` beyond roughly 25 m, `createCrowd` for stands and audiences.
 
 ## Clips
