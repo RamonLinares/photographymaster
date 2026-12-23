@@ -30,11 +30,12 @@ export class Game extends Emitter {
     this.player.onStep = () => this.audio?.step(this.stage?.surface?.(this.player.position.x, this.player.position.z) ?? 'asphalt', this.player.crouch ? 0.3 : this.player.speed > 3 ? 1 : 0.6); addEventListener('resize', () => this.resize()); this.resize();
   }
   start() { const loop = (t: number) => { this.raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (t - this.last) / 1000 || 0.016); const raw = t - this.last; this.last = t; if (!(window as any).__manual) { this.tick(dt); this.autoResolution(raw); } }; this.raf = requestAnimationFrame(loop); }
-  /** keeps play smooth: lowers the live render resolution (never the photo) when frames run long for ~1.5 s */
-  private slowMs = 0; private slowN = 0; resScale = 1;
+  /** keeps play smooth: lowers the live render resolution (never the photo) when frames run long for ~1.5 s, and carefully raises it again after a calm spell */
+  private slowMs = 0; private slowN = 0; resScale = 1; /** calm windows before sharpening again; doubles whenever that proves too much */ private patience = 4; private calm = 0; private raised = false;
   private autoResolution(ms: number) {
     if (this.state !== 'playing' || this.capturing || ms > 250 || ms <= 0) return; this.slowMs += ms; if (++this.slowN < 80) return; const avg = this.slowMs / this.slowN; this.slowMs = this.slowN = 0;
-    if (avg > 21.5 && this.resScale > 0.56) { this.resScale = Math.max(0.55, this.resScale * (avg > 32 ? 0.78 : 0.88)); this.applyResScale(); }
+    if (avg > 21.5) { this.calm = 0; if (this.raised) { this.patience = Math.min(48, this.patience * 2); this.raised = false; } if (this.resScale > 0.56) { this.resScale = Math.max(0.55, this.resScale * (avg > 32 ? 0.78 : 0.88)); this.applyResScale(); } }
+    else if (avg < 17.6 && this.resScale < 1) { if (++this.calm >= this.patience) { this.calm = 0; this.raised = true; this.resScale = Math.min(1, this.resScale / 0.88); this.applyResScale(); } } else { this.calm = 0; if (avg < 17.6) this.raised = false; }
   }
   private applyResScale() { this.quality.pixelRatio = QUALITY[this.quality.level].pixelRatio * this.resScale; this.resize(); }
   resize() { this.pipeline.setSize(innerWidth, innerHeight); }
