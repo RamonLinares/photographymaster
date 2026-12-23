@@ -40,8 +40,8 @@ Measured on the development Mac while other agents were also using it.
 
 | | triangles | draw calls | 30 people created |
 |---|---|---|---|
-| hero | 21k bald, 26-30k typical (**over the 25k target**) | 4-5 | 2.0 s |
-| mid | about 11k | 4-5 | 1.25 s |
+| hero | 21k bald, 26-30k typical (**over the 25k target**) | 4-5 | 2.0-2.2 s (**target was under 2 s**) |
+| mid | about 11k | 4-5 | 1.25-1.35 s |
 | far | about 3.4k | 4 | 1.0 s |
 
 - About 0.75 s of every creation figure is one-off texture and rig setup for the first person. After that a hero costs about 45 ms.
