@@ -4,13 +4,17 @@ import type { Colliders } from './colliders'; import type { PlayerView, StageIns
 export class Player implements PlayerView {
   position = new THREE.Vector3(); forward = new THREE.Vector3(0, 0, -1); yaw = 0; pitch = 0; aiming = false; crouch = false; speed = 0; noise = 0;
   /** 0 = third person, 1 = in the viewfinder */ aimBlend = 0; firstPerson = false; eye = 1.66; bodyYaw = 0; vel = new THREE.Vector3(); weight = 1200; steady = 0; breath = 1;
-  panVel = new THREE.Vector2(); tilt = 0; private sway = 0; private boom = 3.1; private py = 0; private pp = 0; private stepDist = 0; onStep: (() => void) | null = null; /** sensitivity multiplier from settings */ sens = 1; invertY = false;
+  panVel = new THREE.Vector2(); tilt = 0; private combo = 0; /** angle the view still has to swing */ private turn = 0; private turnV = 0; private sway = 0; private boom = 3.1; private py = 0; private pp = 0; private stepDist = 0; onStep: (() => void) | null = null; /** sensitivity multiplier from settings */ sens = 1; invertY = false;
   update(dt: number, input: Input, stage: StageInstance, col: Colliders, cam: THREE.PerspectiveCamera, fovAim: number, fovWalk: number) {
     const zoomK = this.aimBlend > 0.5 ? Math.min(1, fovAim / 60) : 1; const lk = input.takeLook(); this.yaw -= lk.x * 0.0022 * zoomK * this.sens; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - lk.y * 0.0022 * zoomK * this.sens * (this.invertY ? -1 : 1)));
     if (input.pressed('KeyC')) this.crouch = !this.crouch;
     const mx = input.axis('KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight') + input.moveX, mz = input.axis('KeyW', 'KeyS', 'ArrowUp', 'ArrowDown') + input.moveZ; const len = Math.hypot(mx, mz);
     const run = (input.down('ShiftLeft') || input.down('ShiftRight')) && !this.aiming && !this.crouch; const load = Math.max(0.72, 1 - (this.weight - 1000) / 16000); const max = (this.aiming ? 1.3 : run ? 5.4 : this.crouch ? 1.1 : 2.3) * load;
-    const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let tx = 0, tz = 0; if (len > 0.01) { const k = Math.min(1, len) / len * max; tx = (mx * c + mz * s) * k; tz = (-mx * s + mz * c) * k; }
+    // walking (camera down): the view swings round to the walking direction. Keys pick a heading once per press, a stick steers.
+    const kx = input.axis('KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'), kz = input.axis('KeyW', 'KeyS', 'ArrowUp', 'ArrowDown'), follow = !this.aiming && !this.firstPerson, stick = Math.hypot(input.moveX, input.moveZ) > 0.01, combo = follow && !stick && (kx || kz) ? kx * 3 + kz : 0;
+    if (combo !== this.combo) { this.combo = combo; this.turn = combo ? Math.atan2(-kx, -kz) : 0; this.turnV = 0; }
+    if (this.turn) { this.turnV = Math.min(this.turnV + dt * 14, 3.4, 0.15 + Math.abs(this.turn) * 5); const d = Math.sign(this.turn) * Math.min(Math.abs(this.turn), this.turnV * dt); this.yaw += d; this.turn -= d; } else if (follow && stick) this.yaw -= Math.max(-1, Math.min(1, mx)) * 1.7 * dt;
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let tx = 0, tz = 0; if (len > 0.01) { const k = Math.min(1, len) / len * max; if (combo) { const h = this.yaw + this.turn; tx = -Math.sin(h) * max; tz = -Math.cos(h) * max; } else { tx = (mx * c + mz * s) * k; tz = (-mx * s + mz * c) * k; } }
     const a = 1 - Math.exp(-dt * (len > 0.01 ? 9 : 12)); this.vel.x += (tx - this.vel.x) * a; this.vel.z += (tz - this.vel.z) * a;
     const p = { x: this.position.x + this.vel.x * dt, z: this.position.z + this.vel.z * dt }; const b = stage.bounds; p.x = Math.max(b.minX, Math.min(b.maxX, p.x)); p.z = Math.max(b.minZ, Math.min(b.maxZ, p.z));
     col.resolve(p, 0.32, this.position.y, this.position.y + 1.7); const g0 = stage.groundHeight(p.x, p.z), rise = g0 - this.position.y, hd = Math.hypot(p.x - this.position.x, p.z - this.position.z); if (rise > 0.5 && rise > hd * 1.6) { p.x = this.position.x; p.z = this.position.z; }
@@ -32,5 +36,5 @@ export class Player implements PlayerView {
     cam.position.lerpVectors(third, head, e); cam.rotation.set(this.pitch + sp, this.yaw + sy, this.tilt * e, 'YXZ'); cam.fov = fovWalk + (fovAim - fovWalk) * (this.aiming ? e : 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   easeAim() { const t = this.aimBlend; return t * t * (3 - 2 * t); }
-  teleport(x: number, z: number, yaw: number, pitch = 0, stage?: StageInstance) { this.position.set(x, stage ? stage.groundHeight(x, z) : 0, z); this.yaw = this.bodyYaw = this.py = yaw; this.pitch = this.pp = pitch; this.vel.set(0, 0, 0); this.panVel.set(0, 0); }
+  teleport(x: number, z: number, yaw: number, pitch = 0, stage?: StageInstance) { this.position.set(x, stage ? stage.groundHeight(x, z) : 0, z); this.yaw = this.bodyYaw = this.py = yaw; this.pitch = this.pp = pitch; this.vel.set(0, 0, 0); this.panVel.set(0, 0); this.turn = 0; }
 }
