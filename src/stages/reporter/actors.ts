@@ -37,8 +37,8 @@ export class Cast {
     setLodCamera(cam.position, cam.fov); this.k++; cam.getWorldDirection(this.fwd); const c = cam.position, zoom = Math.tan(cam.fov * 0.00873) / 0.6, cone = Math.cos(Math.min(1.5, Math.atan(Math.tan(cam.fov * 0.00873) * 2.0) + 0.06));
     for (const e of this.list) {
       const r = e.h.root; e.acc += dt; if (!r.visible) continue; v.copy(r.position).sub(c); v.y = 0; const d = v.length(), q = d * Math.min(1, zoom), out = d > 3 && v.dot(this.fwd) / d < cone - 1.6 / d; // out of frame: may still throw a shadow into it
-      const lod = !sees(c, zoneOf(r.position.x, r.position.z), r.position.x, r.position.z, 1.2) || (out && d > 12) || d > e.range ? 4 : q < 9 ? 0 : q < 22 ? 1 : 2;
-      if (lod !== e.lod) { const back = e.lod === 4; e.lod = lod; if (lod === 4) { e.kids = r.children.filter(o => o.visible); for (const o of e.kids) o.visible = false; } else { if (back) { for (const o of e.kids) o.visible = true; e.h.update(Math.min(e.acc, 0.25)); e.acc = 0; } for (const p of e.props) { p.m.visible = !(p.small && lod >= 2); p.m.castShadow = !p.small && lod < 2; } } }
+      const lod = !sees(c, zoneOf(r.position.x, r.position.z), r.position.x, r.position.z, 1.2) || (out && d > 12) || d > e.range ? 4 : q < 12 ? 0 : q < 24 ? 1 : 2;
+      if (lod !== e.lod) { const back = e.lod === 4; e.lod = lod; if (lod === 4) { e.kids = r.children.filter(o => o.visible); for (const o of e.kids) o.visible = false; } else { if (back) { for (const o of e.kids) o.visible = true; e.h.update(Math.min(e.acc, 0.25)); e.acc = 0; } for (const p of e.props) { p.m.visible = !(p.small && lod >= 1); p.m.castShadow = !p.small && lod < 2; } } }
       const every = lod === 4 ? 10 : out ? 5 : q < 26 ? 1 : q < 48 ? 2 : 4; if ((this.k + e.n) % every) continue; e.h.update(Math.min(e.acc, 0.25)); e.acc = 0;
     }
   }

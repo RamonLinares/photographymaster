@@ -4,6 +4,7 @@ import type { StageDef, Subject } from '../core/types';
 import { createSky } from '../kits/sky'; import { prewarmMaterials } from '../kits/materials'; import { lods, stats } from './sports/proxy'; import { prop } from '../kits/props'; import { humanSubject } from '../kits/human';
 import { createBowl } from './sports/bowl'; import { createStands } from './sports/crowd'; import { createColours, TIFO } from './sports/tifo'; import { createPeople, FRONT } from './sports/people'; import { Match, type MatchEvent } from './sports/match'; import { MISSIONS } from './sports/missions';
 import { adAtlas, adU, createPitch, FloodShadows, Goal, LIGHTS, netMaterial } from './sports/pitch';
+import { Blades } from './sports/grass'; import { Breath, createFlares, createHaze, Spray } from './sports/fx'; import { kneeSlide, strike } from './sports/poses';
 import { BALL_R, bowlD, DECK, GANTRY, GANTRY_H, GANTRY_Z, GOAL_H, GOAL_W, groundAt, HL, HW, inTunnel, IX, IZ, LINE_X, LINE_Z, STAIR, TUNNEL } from './sports/layout';
 
 const def: StageDef = {
@@ -13,7 +14,7 @@ const def: StageDef = {
     lods.length = 0; stats.before = stats.after = 0;
     const { scene, colliders, addSubject } = ctx; await ctx.progress(0.03, 'Collecting your bib'); await prewarmMaterials(['grass', 'concrete', 'metal-painted', 'metal-brushed', 'wood-planks']);
     await ctx.progress(0.1, 'Switching on the floodlights');
-    const K = LIGHTS[0], rig = createSky(ctx, { sunElevation: Math.asin(K.y) * 57.29578, sunAzimuth: Math.atan2(K.x, -K.z) * 57.29578, night: true, moon: false, clouds: 0.12, cloudType: 'cirrus', stars: 0.09, cityGlow: 0.35, sunIntensity: 2.7, envIntensity: 1, fogDensity: 0.0011, fogColor: 0x24303c, shadowRange: 90, seed: 5 }); rig.sun.color.set(0xf3f7ff);
+    const K = LIGHTS[0], rig = createSky(ctx, { sunElevation: Math.asin(K.y) * 57.29578, sunAzimuth: Math.atan2(K.x, -K.z) * 57.29578, night: true, moon: false, clouds: 0.12, cloudType: 'cirrus', stars: 0.03, cityGlow: 0.4, sunIntensity: 2.7, envIntensity: 1, fogDensity: 0.0017, fogColor: 0x2c3947, shadowRange: 90, seed: 5 }); rig.sun.color.set(0xf3f7ff);
     for (const [i, k] of [1.8, 1.6, 1.6].entries()) { const l = new THREE.DirectionalLight([0xeef4ff, 0xf6f8ff, 0xeaf2ff][i], k); l.position.copy(LIGHTS[i + 1]).multiplyScalar(100); scene.add(l); } scene.add(new THREE.HemisphereLight(0xc4d4ec, 0x3c5230, 0.95));
     { const l = new THREE.PointLight(0xfff1dc, 130, 15, 1.6); l.position.set(-21.5, 5.2, 38.6); scene.add(l); } // the camera light the broadcaster keeps on the front row
     adU.tAds.value = adAtlas(); const pitch = createPitch(); scene.add(pitch);
@@ -23,6 +24,7 @@ const def: StageDef = {
     await ctx.progress(0.75, 'Filling the dugouts'); const people = createPeople(ctx, match);
     await ctx.progress(0.92, 'Hanging the nets'); const net = netMaterial(), post = new THREE.MeshStandardMaterial({ color: 0xf4f5f3, roughness: 0.35 }); const goals = [new Goal(1, net, post), new Goal(-1, net, post)]; for (const g of goals) scene.add(g.group);
     const ball = prop('football', ctx.rng); const ballRoot = new THREE.Group(); ball.position.y = -BALL_R; ballRoot.add(ball); ball.traverse(o => { o.castShadow = true; }); scene.add(ballRoot); const shadows = new FloodShadows(34); scene.add(shadows.mesh);
+    const blades = new Blades(), haze = createHaze(bowl.masts), flares = createFlares(ctx.rng.fork('flares')), breath = new Breath(ctx.rng.fork('breath')), spray = new Spray(ctx.rng.fork('spray')); scene.add(blades.mesh, haze.group, flares.group, breath.mesh, spray.mesh); const foot = new THREE.Vector3(), phases = new Map<object, number>();
     for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const f = prop('corner-flag', ctx.rng, { color: 0xd8202a }); f.position.set(x * HL, 0, z * HW); f.rotation.y = x > 0 ? 0.4 : 2.6; f.traverse(o => { o.castShadow = true; }); scene.add(f); const b = new THREE.Box3(new THREE.Vector3(x * HL - 0.3, 0, z * HW - 0.3), new THREE.Vector3(x * HL + 0.3, 1.52, z * HW + 0.3)); addSubject({ id: `flag${x}${z}`, label: 'Corner flag', kind: 'object', tags: ['corner-flag'], interest: 0.2, bounds: o => o.copy(b), focus: o => o.set(x * HL, 1.3, z * HW) }); }
     // the line nobody crosses without boots: a tall collider that sight lines ignore
     colliders.box(0, 0, LINE_X, LINE_Z);
@@ -40,14 +42,18 @@ const def: StageDef = {
     match.onEvent = (e: MatchEvent, tm, at) => {
       people.on(e, tm); const d = tm === 0 ? 1 : -1;
       if (e === 'kickoff') colours.raise(); if (e === 'kickoff' || e === 'whistle') ctx.sound('whistle', match.officials[0].h.headWorld(new THREE.Vector3()), { volume: 1 }); else if (e === 'pass') ctx.sound('ball-kick', at, { volume: 0.7 }); else if (e === 'kick') ctx.sound('ball-kick', at, { volume: 1 }); else if (e === 'shot') ctx.sound('ball-kick', at, { volume: 1.35 }); else if (e === 'header') ctx.sound('ball-kick', at, { volume: 0.6, rate: 0.8 });
-      else if (e === 'save') { ctx.sound('crowd-ooh', far(d * -55, 12, 0), { volume: 1.1 }); ooh = match.t; mood = Math.max(mood, 0.55); moodA = Math.max(moodA, 0.5); } else if (e === 'goal') { ctx.sound('net', at, { volume: 1.2 }); ctx.sound('crowd-roar', far(tm ? -60 : 60, 12, 0), { volume: tm ? 0.7 : 1.3 }); ctx.sound('cheer', far(tm ? -58 : 10, 4, tm ? -10 : 46), { volume: 1 }); if (tm) moodA = 1; else mood = 1; flash = { t: match.t, s: 'GOAL!' }; } else if (e === 'tackle') { ctx.sound('crowd-ooh', far(at.x, 6, Math.sign(at.z) * 50), { volume: 0.8 }); mood = Math.max(mood, 0.45); } else if (e === 'corner') { ctx.sound('clap', far(at.x, 4, at.z * 1.4), { volume: 1 }); mood = Math.max(mood, 0.4); }
+      else if (e === 'save') { ctx.sound('crowd-ooh', far(d * -55, 12, 0), { volume: 1.1 }); ooh = match.t; mood = Math.max(mood, 0.55); moodA = Math.max(moodA, 0.5); } else if (e === 'goal') { ctx.sound('net', at, { volume: 1.2 }); ctx.sound('crowd-roar', far(tm ? -60 : 60, 12, 0), { volume: tm ? 0.7 : 1.3 }); ctx.sound('cheer', far(tm ? -58 : 10, 4, tm ? -10 : 46), { volume: 1 }); if (tm) moodA = 1; else { mood = 1; flares.goal(); } flash = { t: match.t, s: 'GOAL!' }; } else if (e === 'tackle') { ctx.sound('crowd-ooh', far(at.x, 6, Math.sign(at.z) * 50), { volume: 0.8 }); mood = Math.max(mood, 0.45); } else if (e === 'corner') { ctx.sound('clap', far(at.x, 4, at.z * 1.4), { volume: 1 }); mood = Math.max(mood, 0.4); }
     }; void ooh;
-    const v = new THREE.Vector3(); let warn = -99, wetT = 0;
+    const breathers = [...match.all, ...people.list]; const v = new THREE.Vector3(); let warn = -99, wetT = 0;
     const update = (dt: number, t: number) => {
       match.viewer.copy(ctx.player.position); match.update(dt); ballRoot.position.copy(match.ball); ballRoot.quaternion.copy(match.ballQ); for (const g of goals) g.deform(match.netHit, match.ball, t); adU.adT.value += dt; if (flash && match.t - flash.t > 7) flash = null; adU.adGoal.value = flash ? 1 : 0;
       const danger = Math.max(0, (Math.abs(match.ball.x) - 20) / 32) * 0.3; const base = 0.16 + danger, dA = match.poss ? danger : 0; mood += (base - mood) * (1 - Math.exp(-dt * 0.22)); moodA += (0.2 + dA - moodA) * (1 - Math.exp(-dt * 0.22)); stands.setMood(mood, moodA); stands.update(dt); colours.update(dt, Math.max(mood, moodA)); people.update(dt, ctx.camera.position); for (const l of lods) l.select(ctx.camera); for (const c of bowl.cones) c.userData.update?.(dt);
       const s = Math.floor(match.t); bowl.screen.draw({ clock: `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, score: [...match.score], flash: flash?.s ?? null });
       shadows.begin(); for (const p of match.all) shadows.person(p.h); shadows.person(people.coaches[0].h); shadows.person(people.coaches[1].h); shadows.ball(match.ball); shadows.end(); rig.update(dt, v.copy(ctx.player.position)); void wetT;
+      // boots and knees tear the wet turf
+      for (const p of match.players) { const sn = Math.sin(p.yaw), cs = Math.cos(p.yaw); if (p.pose === strike && p.act) { const a = phases.get(p) ?? 0, b = p.h.clipPhase; phases.set(p, b); if (a < 0.41 && b >= 0.41) { p.h.footWorld('left', foot); spray.burst(foot.x, foot.z, -sn, -cs, 16, 2.1); } if (a < 0.52 && b >= 0.52) { p.h.footWorld('right', foot); spray.burst(foot.x, foot.z, -sn, -cs, 34, 4.4); } } else phases.delete(p);
+        if ((p.pose === kneeSlide || p.act?.clip === 'slide' && p.h.clipPhase > 0.2) && p.speed > 0.9) { const k = p.pose === kneeSlide; p.h.footWorld(k ? 'left' : 'right', foot); const f = k ? 0.42 : 0; spray.burst(foot.x - sn * f + cs * 0.1, foot.z - cs * f - sn * 0.1, -sn, -cs, 3, 1.4 + p.speed * 0.45); } }
+      spray.update(dt); blades.update(ctx.camera as THREE.PerspectiveCamera); haze.update(dt); flares.update(dt); breath.update(dt, match.t, ctx.camera as THREE.PerspectiveCamera, breathers);
       const p = ctx.player.position; if (Math.abs(p.x) < LINE_X + 0.36 && Math.abs(p.z) < LINE_Z + 0.36 && ctx.player.speed > 0.4 && t - warn > 45) { warn = t; ctx.toast('Steward: “Behind the dashed line, please. That is as close as the bib gets you.”'); }
     };
     await ctx.progress(1, 'Kick-off');

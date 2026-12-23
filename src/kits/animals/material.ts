@@ -96,10 +96,13 @@ const F_NORMAL = /* glsl */`
 `;
 const F_LIGHT = /* glsl */`
 { float nv=saturate(dot(normalize(vNormal)*(gl_FrontFacing?1.:-1.),geometryViewDir)); float fz=pow(1.-nv,2.6)*gHair;
-#if NUM_DIR_LIGHTS>0
+#if (NUM_SUN_LIGHTS+NUM_DIR_LIGHTS)>0 /* the sky's sun is a SunLight, lamps are DirectionalLights; three replaces both names with numbers */
  float bk=saturate(dot(-directLight.direction,geometryViewDir)*.6+.4); reflectedLight.directDiffuse+=directLight.color*(diffuseColor.rgb*.75+.06)*fz*uQ.x*(.05+.95*bk*bk)*RECIPROCAL_PI*2.2;
  #ifdef CARDS
   reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*RECIPROCAL_PI*.55*bk*bk;
+ #endif
+ #ifdef HIDE_RIM
+ { float rn=saturate(dot(normal,geometryViewDir)), rb=saturate(dot(-directLight.direction,geometryViewDir)), rl=smoothstep(-.3,.3,dot(normal,directLight.direction)); reflectedLight.directDiffuse+=directLight.color*vec3(1.,.88,.7)*(diffuseColor.rgb*.75+.05)*pow(1.-rn,2.1)*rl*rb*rb*uBack*(1.-.94*step(.985,vMisc.x)); }
  #endif
  directLight.color*=1.-.94*step(.985,vMisc.x); /* matt parts also opt out of rim light that a stage adds after this point */
 #endif
@@ -112,20 +115,23 @@ attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec4 aFrame; unif
 mat4 bk(float f,float b){ int x=int(b)*3, y=int(f); vec4 a=texelFetch(tBake,ivec2(x,y),0),c=texelFetch(tBake,ivec2(x+1,y),0),d=texelFetch(tBake,ivec2(x+2,y),0); return mat4(a.x,c.x,d.x,0.,a.y,c.y,d.y,0.,a.z,c.z,d.z,0.,a.w,c.w,d.w,1.); }
 mat4 bkF(float f){ return bk(f,skinIndex.x)*skinWeight.x+bk(f,skinIndex.y)*skinWeight.y+bk(f,skinIndex.z)*skinWeight.z+bk(f,skinIndex.w)*skinWeight.w; }`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nbakeM=bkF(aFrame.x)*(1.-aFrame.z)+bkF(aFrame.y)*aFrame.z; objectNormal=mat3(bakeM)*objectNormal;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef BAKE_DEPTH\nbakeM=bkF(aFrame.x)*(1.-aFrame.z)+bkF(aFrame.y)*aFrame.z;\n#endif\ntransformed=(bakeM*vec4(transformed,1.)).xyz;');
 }
+/** strength of the warm edge on hides and coats that stand against the sun; shared by every animal */
+export const BACKLIGHT = { value: 1.6 };
 const col = (h: number) => new THREE.Color(h);
 export function animalMaterial(o: CoatOpts, cards: boolean, inst?: { tex: THREE.DataTexture; width: number }): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: cards ? THREE.DoubleSide : THREE.FrontSide }); if (cards) { m.alphaTest = 0.35; m.alphaToCoverage = true; }
   const u = { tN: { value: noise3D() }, tHair: { value: strands() }, uHair: { value: new THREE.Vector4(o.hairScale ?? 9, o.hairLen ?? 0.006, o.hairBump ?? 1, 0.55) }, uDark: { value: col(o.dark ?? 0x1c1613) }, uLight: { value: col(o.light ?? 0xe8dcc4) }, uIris: { value: col(o.iris ?? 0x3a2212) }, uIrisEdge: { value: col(o.irisEdge ?? 0x120a06) }, uP: { value: new THREE.Vector4(o.cell ?? 4, o.pupil === 'bar' ? 1 : o.pupil === 'slit' ? 2 : 0, o.pupilSize ?? (o.pupil === 'dark' ? 0.6 : 0.34), 0) }, uQ: { value: new THREE.Vector4(o.rim ?? 1, o.sheen ?? 0.5, o.bump ?? 1, 0) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uWr: { value: new THREE.Vector4(...(o.snarl ?? [0, 0, 1]), 0) } };
   const nk = cards ? 0 : o.inks?.length ?? 0; if (nk) Object.assign(u, { uInkA: { value: o.inks!.map(k => new THREE.Vector4(k[0][2] ?? 0, k[0][1], -k[0][0], k[2])) }, uInkB: { value: o.inks!.map(k => new THREE.Vector4(k[1][2] ?? 0, k[1][1], -k[1][0], k[5] ?? 0)) }, uInkC: { value: o.inks!.map(k => { const c = col(k[3]); return new THREE.Vector4(c.r, c.g, c.b, k[4] ?? 1); }) }, uInkS: { value: o.inks!.map(k => k[6] ?? k[2] * 0.5) }, uInkZ: { value: Math.max(...o.inks!.map(k => -Math.min(k[0][0], k[1][0]) + k[2] * 3)) } });
   m.userData.uniforms = u; const def = 'PAT_' + o.pattern.toUpperCase();
-  m.onBeforeCompile = s => {
+  m.onBeforeCompile = function (this: any, s) { /* a stage that adds its own hide rim marks the material `rimmed`: then ours stays out */
+    const rim = !((this ?? m).userData.rimmed); (s.uniforms as any).uBack = BACKLIGHT;
     Object.assign(s.uniforms, u); if (inst) injectInstancing(s, inst); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + V_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol=aCol; vPat=aPat; vMisc=aMisc; vFlow=aFlow; vBind=position; vCUv=uv;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#define ${def}\n${nk ? `#define INKS ${nk}\n` : ''}${cards ? '#define CARDS\n' : ''}#include <common>\n` + F_PARS).replace('#include <color_fragment>', F_COLOR).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMisc.x,.04,1.);').replace('#include <normal_fragment_maps>', F_NORMAL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + F_LIGHT);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#define ${def}\n${rim ? '#define HIDE_RIM\nuniform float uBack;\n' : ''}${nk ? `#define INKS ${nk}\n` : ''}${cards ? '#define CARDS\n' : ''}#include <common>\n` + F_PARS).replace('#include <color_fragment>', F_COLOR).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMisc.x,.04,1.);').replace('#include <normal_fragment_maps>', F_NORMAL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + F_LIGHT);
   }; m.customProgramCacheKey = () => 'animal-' + (inst ? 'i-' : '') + def + nk + (cards ? '-c' : ''); return m;
 }
 /** per-individual clone: same program, own seed + tint */
 export function cloneMaterial(m: THREE.MeshStandardMaterial, seed: number, tint = 0.06): THREE.MeshStandardMaterial {
   const c = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: m.side, alphaTest: m.alphaTest }); c.alphaToCoverage = m.alphaToCoverage; const r = new Rng(seed * 7919 + 13); const s = m.userData.uniforms, u: any = {}; for (const k in s) u[k] = { value: s[k].value }; u.uP = { value: s.uP.value.clone() }; u.uWr = { value: s.uWr.value.clone() }; u.uP.value.w = r.next(); const k = 1 + r.range(-tint, tint); u.uTint = { value: new THREE.Vector3(k * (1 + r.range(-tint, tint) * 0.3), k, k * (1 + r.range(-tint, tint) * 0.4)) };
-  c.userData = { uniforms: u }; const base = m.onBeforeCompile; c.onBeforeCompile = (sh, rd) => { base.call(m, sh, rd); Object.assign(sh.uniforms, u); }; c.customProgramCacheKey = m.customProgramCacheKey; return c;
+  c.userData = { uniforms: u }; const base = m.onBeforeCompile; c.onBeforeCompile = (sh, rd) => { base.call(c, sh, rd); Object.assign(sh.uniforms, u); }; c.customProgramCacheKey = m.customProgramCacheKey; return c;
 }
 export { noise3 };

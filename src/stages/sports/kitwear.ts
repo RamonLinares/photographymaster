@@ -19,7 +19,7 @@ function sheet(s: Strip, num: number, name: string) {
 }
 const BUMP = /* glsl */`
 uniform sampler2D jD; uniform vec4 jP; // x seed, y printed, z sweat, w dirt
-float jr(vec2 p){ float a = 1. - abs(2. * vn(p) - 1.); return a * a; }
+float jr(vec2 p){ float q = 2. * vn(p) - 1.; q = 1. - q * q; return q * q * q; }
 /** cloth height in metres over the pattern space of a garment part */
 float jFold(vec2 u, float part, int sl){
   vec2 s = vec2(jP.x * 1.7, jP.x * .9), w = u + .03 * (vec2(vn(u * 11. + s), vn(u * 11. + s + 31.)) - .5); float h = 0.;
@@ -32,7 +32,7 @@ float jFold(vec2 u, float part, int sl){
   else if (sl == 2) { float top = smoothstep(.72, 1.02, w.y); h += (.004 + .005 * top) * jr(vec2(w.x * 26., w.y * 4.) + s) + .006 * jr(vec2((w.x + w.y * .6) * 5., (w.y - w.x * .7) * 17.) + s + 8.); }
   else if (sl == 10) h += .0022 * smoothstep(.2, .1, w.y) * jr(vec2(w.x * 5., w.y * 60.) + s);
   return h; }
-vec3 jBump(vec3 N, vec3 P, float h){ vec3 sx = dFdx(P), sy = dFdy(P), R1 = cross(sy, N), R2 = cross(N, sx); float d = dot(sx, R1); vec3 g = sign(d) * (dFdx(h) * R1 + dFdy(h) * R2); float q = length(g) / max(abs(d), 1e-9); return normalize(abs(d) * N - g * min(1., 1.3 / max(q, 1e-4))); }`;
+`;
 type MU = THREE.Material & { userData: { u?: Record<string, THREE.IUniform> } };
 /** dress one player; returns the texture to dispose */
 export function dress(h: Human, o: { strip?: Strip; num?: number; name?: string; seed: number; sweat: number; dirt: number }): THREE.Texture | null {
@@ -40,7 +40,7 @@ export function dress(h: Human, o: { strip?: Strip; num?: number; name?: string;
   h.root.traverse(q => { const M = (q as THREE.Mesh).material as MU; if (!M || Array.isArray(M) || done.has(M)) return; const u = M.userData.u; if (!u) return; done.add(M); const prev = M.onBeforeCompile;
     if (u.uC1) { u.uD.value = tex ? 0 : u.uD.value; const P = { value: new THREE.Vector4(o.seed * 0.713 % 17, tex ? 1 + (o.strip!.team) : 0, o.sweat, o.dirt) }, D = { value: tex ?? u.tD.value };
       M.onBeforeCompile = (s, r) => { prev.call(M, s, r); s.uniforms.jP = P; s.uniforms.jD = D; s.fragmentShader = s.fragmentShader.replace('void main() {', BUMP + '\nvoid main() {')
-        .replace('cc *= .80 + .4 * wv.a;', /* glsl */`float jh = jFold(vU, vD.z, sl), fwU = max(length(dFdx(vU)), length(dFdy(vU))), knit = 0.; bool body = sl == 0 && vD.z > .5 && vD.z < 1.5;
+        .replace('cc *= .80 + .4 * wv.a;', /* glsl */`float jh = jFold(vU, vD.z, sl); vec2 jg = vec2(jFold(vU + vec2(.003, 0.), vD.z, sl), jFold(vU + vec2(0., .003), vD.z, sl)) - jh; jg /= .003; jg *= min(1., .75 / max(length(jg), 1e-4)); float fwU = max(length(dFdx(vU)), length(dFdy(vU))), knit = 0.; bool body = sl == 0 && vD.z > .5 && vD.z < 1.5;
       if (jP.y > .5 && sl == 0) { float ax = abs(vU.x), aa = fwU * .7 + .0004; // tone-on-tone design, side panels, piping
         float ch = body ? fract((vU.y + ax * (jP.y < 1.5 ? .55 : 0.)) * 13.) : .9; if (jP.y < 1.5) cc *= 1. - .13 * smoothstep(.5 - aa * 13., .5 + aa * 13., ch) * float(body); else if (body) cc *= 1. - .16 * smoothstep(.36, .5, abs(fract(vU.x * 15.) - .5) + .12);
         if (body) { float px = .2515 + (1.2 - vU.y) * .03; float sp = smoothstep(px - .034 - aa, px - .034 + aa, ax) * (1. - smoothstep(px + .034 - aa, px + .034 + aa, ax)) * smoothstep(1.34, 1.33, vU.y); cc = mix(cc, cc * .42, sp); float pip = 1. - smoothstep(.0022, .0022 + aa, abs(abs(ax - px) - .034)); cc = mix(cc, uC2[0], pip * smoothstep(1.34, 1.33, vU.y) * .85); }
@@ -49,10 +49,10 @@ export function dress(h: Human, o: { strip?: Strip; num?: number; name?: string;
       cc *= .84 + .32 * wv.a;`)
         .replace('diffuseColor.rgb = cc;', /* glsl */`float hv = sl == 0 ? smoothstep(.0, .011, jh) : sl == 2 ? smoothstep(.0, .010, jh) : 1.; cc *= mix(.74, 1.05, hv);
       float wet = 0.; if (body) { float n = vn(vU * 17. + jP.x) * .6 + vn(vU * 48.) * .25; float reg = max(exp(-pow(vU.x * 9., 2.) - pow((vU.y - 1.31) * 8., 2.)), max(exp(-pow((abs(vU.x) - .22) * 13., 2.) - pow((vU.y - 1.3) * 7., 2.)), exp(-pow((abs(vU.x) - .5) * 9., 2.) - pow((vU.y - 1.2) * 5., 2.)))); wet = smoothstep(.52, .72, reg * .75 * jP.z + n * .55 * step(.02, jP.z)); }
-      cc *= 1. - .36 * wet; float dn = vn(vU * vec2(23., 14.) + jP.x * 3.) * .65 + vn(vU * 70.) * .35, dz = sl == 2 ? smoothstep(.8, .62, vU.y) * .5 + .25 : sl == 10 ? .55 : sl == 0 ? smoothstep(1.05, .92, vU.y) * .35 : 0.; float dirt = smoothstep(.62, .8, dn + dz * jP.w * .55) * jP.w * step(.01, dz); cc = mix(cc, vec3(.045, .062, .018) * (.6 + dn), dirt * .6); diffuseColor.rgb = cc;`)
+      cc *= 1. - .36 * wet; float dn = vn(vU * vec2(23., 14.) + jP.x * 3.) * .65 + vn(vU * 70.) * .35, dz = sl == 2 ? smoothstep(.85, .62, vU.y) * smoothstep(.30, .08, abs(vU.x - .02)) * .55 : sl == 10 ? smoothstep(.12, .34, vU.y) * .55 : body ? smoothstep(1.02, .92, vU.y) * .3 : 0.; float dirt = smoothstep(.66, 1.0, dn + dz * jP.w * .6) * jP.w * step(.01, dz) * (.45 + .55 * vn(vU * vec2(320., 60.))); cc = mix(cc, cc * vec3(.55, .60, .34) + vec3(.010, .014, .003), dirt * .75); diffuseColor.rgb = cc;`)
         .replace('float metalnessFactor = W0.x;', 'float metalnessFactor = W0.x; roughnessFactor = clamp(roughnessFactor - .24 * wet - (sl == 0 ? .08 : 0.), .3, 1.);')
-        .replace('normal = normalize(tb * vec3(nn, 1.)); }', 'normal = normalize(tb * vec3(nn, 1.)); normal = jBump(normal, -vViewPosition, jh * (gl_FrontFacing ? 1. : -1.)); }'); }; M.customProgramCacheKey = () => 'sports-jersey'; M.needsUpdate = true; }
-    else if (u.uLip) { const sw = { value: o.sweat }; M.onBeforeCompile = (s, r) => { prev.call(M, s, r); s.uniforms.uSw = sw; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uSw;\nvoid main() {').replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-      if (teeth < .5 && !lash && !brd) { vec2 sq = vD.x < .5 ? vU * vec2(.3, .29) : vU; float film = smoothstep(.3, .7, vn(sq * 38.) * .6 + vn(sq * 140.) * .4); float fwS = length(fwidth(sq)); vec2 bc = sq * 520., bi = floor(bc); float bead = smoothstep(.34, .12, length(fract(bc) - .5 - (h21(bi) - .5) * .3)) * step(.72, h21(bi + 3.)) * smoothstep(.0009, .0003, fwS); roughnessFactor = mix(roughnessFactor, mix(.40, .27, film), uSw * .8); roughnessFactor = mix(roughnessFactor, .12, bead * uSw); diffuseColor.rgb *= 1. - .07 * film * uSw; }`); }; M.customProgramCacheKey = () => 'sports-skin'; M.needsUpdate = true; } });
+        .replace('normal = normalize(tb * vec3(nn, 1.)); }', 'normal = normalize(tb * vec3(nn - (gl_FrontFacing ? 1. : -1.) * jg, 1.)); }'); }; M.customProgramCacheKey = () => 'sports-jersey'; M.needsUpdate = true; }
+    else if (u.uLip) { const sw = { value: o.sweat }; M.onBeforeCompile = (s, r) => { prev.call(M, s, r); s.uniforms.uSw = sw; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uSw; float limb(vec2 u){ return .011 * vn(u * vec2(19., 7.) + 3.) + .0045 * vn(u * vec2(46., 17.)) + .0012 * vn(u * vec2(150., 60.)); }\nvoid main() {').replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+      if (teeth < .5 && !lash && !brd) { vec2 sq = vD.x < .5 ? vU * vec2(.3, .29) : vU; float film = smoothstep(.3, .7, vn(sq * 38.) * .6 + vn(sq * 140.) * .4); float fwS = length(fwidth(sq)); vec2 bc = sq * 520., bi = floor(bc); float bead = smoothstep(.34, .12, length(fract(bc) - .5 - (h21(bi) - .5) * .3)) * step(.72, h21(bi + 3.)) * smoothstep(.0009, .0003, fwS); roughnessFactor = mix(roughnessFactor, mix(.46, .32, film), uSw * (vD.x > 7.5 ? .6 : .8)); roughnessFactor = mix(roughnessFactor, .12, bead * uSw); diffuseColor.rgb *= 1. - .07 * film * uSw; if (vD.x > 7.5) diffuseColor.rgb *= mix(vec3(1.06, .97, .94), vec3(.93, .97, .95), vn(sq * vec2(26., 11.))) * (.93 + .14 * vn(sq * vec2(900., 120.)) * smoothstep(.0025, .0008, fwS)); }`).replace('#include <lights_fragment_begin>', `if (vD.x > 7.5 && vD.x < 8.9) { vec2 e = vec2(.004, 0.); float h0 = limb(vU); mat3 tl = tbnUV(-vViewPosition, normal, vU); normal = normalize(tl * vec3(-(limb(vU + e) - h0) / e.x, -(limb(vU + e.yx) - h0) / e.x, 1.)); }\n#include <lights_fragment_begin>`); }; M.customProgramCacheKey = () => 'sports-skin'; M.needsUpdate = true; } });
   return tex;
 }

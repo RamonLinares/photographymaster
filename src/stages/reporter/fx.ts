@@ -50,5 +50,17 @@ export function createFire(scene: THREE.Scene, density: number) {
   const embers = new Spray({ count: n(90), life: 3.6, size: 0.012, color: new THREE.Color(9, 2.6, 0.5), spread: 1.3, gravity: 1.1, additive: true, emitters: 3, seed: 5, drag: 0.9, area: 0.6, opacity: 1 }); embers.p0[0].set(X + 7.1, 2.6, Z - 0.2); embers.v0[0].set(-0.5, 1.2, -0.7); embers.p0[1].set(X + 5.5, 7.2, Z - 0.3); embers.v0[1].set(-0.6, 1.9, -0.4); embers.p0[2].set(X + 8.6, 7.2, Z - 0.3); embers.v0[2].set(-0.6, 2.1, -0.4); scene.add(embers.object);
   const cam = new THREE.Vector3(); let t = 0; return { flicker: 1, update(dt: number, c: THREE.Vector3) { t += dt; cam.copy(c); this.flicker = 0.82 + 0.12 * Math.sin(t * 11.3) * Math.sin(t * 7.1 + 1) + 0.12 * Math.sin(t * 17.9 + 2) * Math.sin(t * 3.3) + 0.06 * Math.sin(t * 31); flames.update(dt); embers.update(dt); for (const s of smoke) s.update(dt, cam); } };
 }
-/** cloud gaps drifting over the sun: 0.22 (covered) .. 1 (open). Mostly soft, with a clear break about every 40 s */
-export function sunGap(t: number) { const n = 0.66 + 0.3 * Math.sin(t * 0.155 + 0.9) + 0.2 * Math.sin(t * 0.067 + 2.1) + 0.12 * Math.sin(t * 0.31); const s = Math.min(1, Math.max(0, (n - 0.28) / 0.5)); return 0.3 + 0.7 * s * s * (3 - 2 * s); }
+/** cloud gaps drifting over the sun: 0.45 (thin cloud) .. 1 (open). Mostly soft, with a clear break about every 40 s */
+export function sunGap(t: number) { const n = 0.66 + 0.3 * Math.sin(t * 0.155 + 0.9) + 0.2 * Math.sin(t * 0.067 + 2.1) + 0.12 * Math.sin(t * 0.31); const s = Math.min(1, Math.max(0, (n - 0.28) / 0.5)); return 0.45 + 0.55 * s * s * (3 - 2 * s); }
+
+/** Shapes the flat overcast deck of the sky kit into broken news-day cloud: dark ragged bellies, bright thin places, a torn opening on the sun's side. Multiplies what is behind it, HDR. */
+export function createCloudBreaks(sunDir: THREE.Vector3) {
+  const u = { time: { value: 0 }, sunD: { value: sunDir.clone().normalize() } };
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, transparent: true, uniforms: u, vertexShader: /* glsl */`varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4( mat3( viewMatrix ) * position, 1.0 ); gl_Position = p.xyww; gl_Position.z *= .99999; }`,
+    fragmentShader: /* glsl */`precision highp float; varying vec3 vD; uniform float time; uniform vec3 sunD; ${NOISE}
+float fb( vec3 p ){ float a = 0.0, w = .5; for( int i = 0; i < 5; i++ ){ a += w * n3( p ); p = p * 2.03 + 7.1; w *= .5; } return a / .97; }
+void main(){ vec3 d = normalize( vD ); float h = max( d.y, 0.0 ); vec2 q = d.xz / ( h + .16 ); vec3 p = vec3( q * .85 + time * vec2( .006, .003 ), 3.0 + time * .004 ); float w1 = fb( p * .8 + 11.0 ), w2 = fb( p * .8 + 31.0 ); float n = fb( p + vec3( w1, w2, 0.0 ) * 1.5 ), f = fb( p * 2.6 + vec3( w2, w1, 0.0 ) * 1.2 );
+ float body = smoothstep( .36, .62, n * .8 + f * .24 ); float s = max( 0.0, dot( normalize( vec3( d.x, d.y * .6, d.z ) ), normalize( vec3( sunD.x, sunD.y * .6, sunD.z ) ) ) ); float gap = ( 1.0 - body ) * ( .55 + .75 * pow( s, 3.0 ) ); float edge = smoothstep( .0, .5, body ) * smoothstep( 1.0, .5, body );
+ vec3 c = mix( vec3( 1.28, 1.24, 1.16 ), vec3( .37, .42, .51 ), body ); c *= .86 + .3 * f; c += vec3( .75, .68, .55 ) * gap * ( .5 + pow( s, 6.0 ) ) + vec3( .16, .14, .1 ) * edge; float k = smoothstep( -.01, .16, d.y ); gl_FragColor = vec4( mix( vec3( .93, .95, .98 ), c, k ), 1.0 ); }` });
+  const o = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), m); o.frustumCulled = false; o.renderOrder = -900; o.name = 'cloud-breaks'; return { object: o, update(dt: number) { u.time.value += dt; } };
+}

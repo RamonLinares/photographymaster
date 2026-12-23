@@ -6,12 +6,12 @@ interface Lamp { p: A3; c: number; i: number; d?: number; to?: A3; angle?: numbe
 interface Mood { sky: 'gold' | 'blue'; ev: number; env: number; gain: number; sun: number; sunC?: number; fog: number; fogC?: number; bulbs: number; candles: number; points: Lamp[]; spots: Lamp[] }
 const W = 0xffb367, O: Lamp = { p: [0, 5, -20], c: W, i: 0, d: 10 };
 export const MOODS: Record<Ch, Mood> = {
-  ceremony: { sky: 'gold', ev: 12.4, env: 1.5, gain: 0.9, sun: 1, fog: 0.0016, bulbs: 9, candles: 1.6, points: [{ p: [0, 5.5, -17], c: 0xffa850, i: 90, d: 22 }, { p: [-33.9, 1.5, 10], c: 0xffd9ac, i: 13, d: 9 }, O, O], spots: [O, O] },
-  portraits: { sky: 'gold', ev: 12, env: 1.25, gain: 0.5, sun: 0.62, fog: 0.0009, bulbs: 9, candles: 1.6, points: [{ p: [0, 5.5, -17], c: 0xffa850, i: 90, d: 22 }, { p: [-18.4, 1.5, -36.6], c: 0xffe0bc, i: 26, d: 10 }, O, O], spots: [O, { p: [-27.4, 3.4, -38.8], c: 0xffc27a, i: 330, d: 14, to: [-22.6, 1.3, -37], angle: 0.3, pen: 0.8 }] },
+  ceremony: { sky: 'gold', ev: 12.4, env: 1.5, gain: 0.9, sun: 1, fog: 0.0016, bulbs: 9, candles: 1.6, points: [{ p: [0, 5.5, -17], c: 0xffa850, i: 90, d: 22 }, { p: [-35.7, 1.9, 8.3], c: 0xffd9ac, i: 2, d: 9 }, O, O], spots: [O, O] },
+  portraits: { sky: 'gold', ev: 12, env: 1.25, gain: 0.5, sun: 0.5, fog: 0.0009, bulbs: 9, candles: 1.6, points: [{ p: [0, 5.5, -17], c: 0xffa850, i: 90, d: 22 }, { p: [-18.4, 1.5, -36.6], c: 0xffe0bc, i: 26, d: 10 }, O, O], spots: [O, { p: [-27.4, 3.4, -38.8], c: 0xffc27a, i: 330, d: 14, to: [-22.6, 1.3, -37], angle: 0.3, pen: 0.8 }] },
   dinner: { sky: 'blue', ev: 6.6, env: 0.55, gain: 1, sun: 0.4, sunC: 0x8fb0ff, fog: 0.004, bulbs: 15, candles: 13,
     points: [{ p: [0, 6.3, -19.5], c: W, i: 92, d: 26 }, { p: [-11, 4.1, -20], c: W, i: 48, d: 17 }, { p: [11, 4.1, -20], c: W, i: 48, d: 17 }, { p: [0, 3.7, -26.2], c: 0xffc283, i: 30, d: 14 }],
     spots: [{ p: [3.9, 6.6, -12.6], c: 0xffd2a0, i: 330, d: 24, to: [0, 1, -20], angle: 0.42, pen: 0.8 }, { p: [-4.4, 6, -27], c: 0xff9d5c, i: 200, d: 24, to: [0.5, 1.1, -18], angle: 0.5, pen: 0.9 }] },
-  party: { sky: 'blue', ev: 7, env: 0.3, gain: 0.36, sun: 0.35, sunC: 0x7f9dff, fog: 0.007, fogC: 0x141a38, bulbs: 13, candles: 11,
+  party: { sky: 'blue', ev: 7, env: 0.42, gain: 0.36, sun: 0.35, sunC: 0x7f9dff, fog: 0.007, fogC: 0x141a38, bulbs: 13, candles: 11,
     points: [{ p: [43, 5.6, 8], c: 0xff3f9a, i: 60, d: 22 }, { p: [38.6, 6.2, 8], c: 0x4a5cff, i: 60, d: 26 }, { p: [0, 5, -19], c: W, i: 46, d: 30 }, { p: [0, 3, -3], c: 0xffc070, i: 10, d: 14 }],
     spots: [{ p: [22, 7.2, 8], c: 0xfff0dc, i: 7000, d: 46, to: [42, 2.2, 8], angle: 0.075, pen: 0.35 }, { p: [46.6, 6.2, 5.6], c: 0x9fb8ff, i: 900, d: 24, to: [42.2, 2.3, 8], angle: 0.3, pen: 0.8 }] },
 };
