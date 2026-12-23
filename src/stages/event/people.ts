@@ -1,0 +1,3 @@
+import type { StageContext } from '../../core/types'; import type { World } from './world'; import type { Lights } from './light'; import * as THREE from 'three';
+export interface People { update(dt: number): void; at: Record<string, () => THREE.Vector3>; setChapter(n: number, at?: number): void; /** seconds into the running round */ loopTime(): number; loopLength(): number; /** jump within the round */ seek(t: number): void }
+export async function buildPeople(ctx: StageContext, W: World, L: Lights): Promise<People> { void ctx; void W; void L; return { update() {}, at: {}, setChapter() {}, loopTime: () => 0, loopLength: () => 50, seek() {} }; }

@@ -80,6 +80,7 @@ export function scorePhoto(m: PhotoMeta): PhotoScore {
   }
 
   // ---- composition
+  /** a speck is not a composition: nothing that small can carry thirds, symmetry or negative space */ const speck = !!h && h.coverage < Math.max(0.0045, g.cov[0] * 0.12);
   const deg = Math.abs(m.tilt) * 57.3; let lookX = 0, onThird = false, lead = false;
   if (!h) add('composition', 25, 'Lines and balance need something to lead to.', 'Find the subject first, then arrange the rest around it.');
   else {
@@ -98,8 +99,8 @@ export function scorePhoto(m: PhotoMeta): PhotoScore {
     if (deg > 1.5) { if (deg < 7) issues.push({ p: 7 + deg * 3, c: `The horizon leans by ${deg.toFixed(0)}°. Enough to look like a slip.`, t: 'Switch on the level in the viewfinder.' }); else if (!g.dutch) issues.push({ p: 14, c: `A ${deg.toFixed(0)}° tilt distracts in this kind of picture.`, t: 'Keep the camera level unless the tilt says something.' }); else if (deg > 16) issues.push({ p: 8, c: `A ${deg.toFixed(0)}° tilt is a lot of drama.`, t: 'If you tilt, let a strong diagonal earn it.' }); }
     const co = m.hits.filter(x => x.id !== h.id && x.occlusion < 0.45 && x.inFrame > 0.7 && x.cocPx < 7 && x.coverage > h.coverage * 0.18 && x.interest >= 0.35 && living(x)); if (co.length && living(h)) { const span = co.some(x => (anchor(x)[0] - 0.5) * (ax - 0.5) < 0); if (co.length > 5 && h.coverage < 0.05) issues.push({ p: 9, c: `${co.length + 1} figures of the same size compete for attention.`, t: 'Wait for one to separate, or blur the others with a wider aperture.' }); else if (span) { s += 6; praise.push(`The ${n} and the ${co[0].label.toLowerCase()} balance each other across the frame.`); } }
     if (!fill && h.coverage < 0.06 && !issues.length && g.small && dt < 0.12) { s += 4; praise.push(`The empty space around the ${n} makes the picture quiet and strong.`); }
-    issues.sort((a, b) => b.p - a.p); for (const i of issues) s -= i.p; const top = issues[0];
-    if (top) add('composition', s, top.c, top.t); else if (praise.length && s >= 74) add('composition', s, pick('c4', praise)); else add('composition', s, pick('c5', [`The ${n} floats between the centre and the third, so the balance feels undecided.`, 'The arrangement is fine, only a little accidental.']), 'Commit: either dead centre, or on a grid line.');
+    issues.sort((a, b) => b.p - a.p); for (const i of issues) s -= i.p; const top = issues[0]; if (speck) s = Math.min(s, 38);
+    if (speck) add('composition', s, pick('c6', [`The ${n} is a speck, so the frame has nothing to arrange itself around.`, `With the ${n} this small, the eye never finds a place to land.`]), 'Choose a subject first and let it take real space. Then place it on a grid line.'); else if (top) add('composition', s, top.c, top.t); else if (praise.length && s >= 74) add('composition', s, pick('c4', praise)); else add('composition', s, pick('c5', [`The ${n} floats between the centre and the third, so the balance feels undecided.`, 'The arrangement is fine, only a little accidental.']), 'Commit: either dead centre, or on a grid line.');
   }
 
   // ---- moment
@@ -129,14 +130,14 @@ export function scorePhoto(m: PhotoMeta): PhotoScore {
 
   // ---- total: weighted mean, spread out, then limited by fatal flaws (one ruined pillar ruins a photo)
   const P = Object.fromEntries(parts.map(p => [p.key, p.score])) as Record<Key, number>; const mean = parts.reduce((a, p) => a + p.score * p.weight, 0) / parts.reduce((a, p) => a + p.weight, 0);
-  let total = curve(mean, [[0, 0], [30, 10], [50, 26], [62, 38], [72, 52], [80, 64], [86, 75], [91, 84], [95, 91], [98, 97], [100, 100]]); const limit = (v: number, ref: number, floor: number, at = ref + 10) => { total = Math.min(total, curve(v, [[0, floor], [ref, at], [ref + 22, 100]])); }; if (!h) total = Math.min(total, 24); else { limit(P.focus, 75, 12, 76); limit(P.exposure, 55, 14); limit(P.subject, 65, 16); limit(P.composition, 50, 34); limit(P.technique, 60, 52, 82); if (g.w.moment > 0.15) limit(P.moment, 45, 40, 74); } total = Math.round(clamp(total));
+  let total = curve(mean, [[0, 0], [30, 10], [50, 26], [62, 38], [72, 52], [80, 64], [86, 75], [91, 84], [95, 91], [98, 97], [100, 100]]); const limit = (v: number, ref: number, floor: number, at = ref + 10) => { total = Math.min(total, curve(v, [[0, floor], [ref, at], [ref + 22, 100]])); }; if (!h) total = Math.min(total, 24); else { if (speck) total = Math.min(total, 40); limit(P.focus, 75, 12, 76); limit(P.exposure, 55, 14); limit(P.subject, 65, 16); limit(P.composition, 50, 34); limit(P.technique, 60, 52, 82); if (g.w.moment > 0.15) limit(P.moment, 45, 40, 74); } total = Math.round(clamp(total));
   const stars = total >= 88 ? 5 : total >= 75 ? 4 : total >= 58 ? 3 : total >= 42 ? 2 : total >= 22 ? 1 : 0;
 
   // ---- badges (earned, not handed out: the picture itself has to work)
   if (h && P.focus >= 70 && total >= 50) {
     if (h.actionIntensity >= 0.6 && DYNAMIC.test(h.action ?? '') && m.shutter <= 1 / 500 && h.motionPx < 4) badges.push('Frozen action'); if (pan) badges.push('Perfect pan'); if (bg > 38 && h.cocPx < 2.5 && h.coverage > 0.05) badges.push('Creamy bokeh'); if (silk && flowing.some(x => has(x, 'water', 'waterfall', 'river', 'stream', 'sea', 'fountain'))) badges.push('Silk water'); if (silk && flowing.some(x => has(x, 'traffic', 'light-trail', 'headlights', 'train', 'tram'))) badges.push('Light trails');
     if (h.actionIntensity >= 0.85) badges.push('Decisive moment'); if (lead) badges.push('Leading room'); if (living(h) && h.facing > 0.88 && h.h > 0.15 && !sil) badges.push('Eye contact'); if (onThird && P.composition >= 80) badges.push('Rule of thirds'); if (m.iso >= 3200 && noise < 0.5 && P.exposure >= 75) badges.push('Clean high ISO');
-    if (body?.af === 'none' && !body.fixedLens && m.aperture >= 5.6 && m.focalEq <= 52 && living(h) && dof.far - dof.near > 1.5) badges.push('Zone focus'); if (dof.far === Infinity && dof.near < 1.5 && m.stage === 'nature') badges.push('Front to back'); if (m.focusDistance < 0.45 && h.coverage > 0.12) badges.push('Small world'); if (h.coverage < 0.05 && P.composition >= 84) badges.push('Negative space');
+    if (body?.af === 'none' && !body.fixedLens && m.aperture >= 5.6 && m.focalEq <= 52 && living(h) && dof.far - dof.near > 1.5) badges.push('Zone focus'); if (dof.far === Infinity && dof.near < 1.5 && m.stage === 'nature') badges.push('Front to back'); if (m.focusDistance < 0.45 && h.coverage > 0.12) badges.push('Small world'); if (!speck && h.coverage < 0.05 && P.composition >= 84) badges.push('Negative space');
   } if (sil && P.exposure > 75) badges.push('Silhouette');
   if (m.mode === 'M' && total >= 75) badges.push('Full manual');
 
