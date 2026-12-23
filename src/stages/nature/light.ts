@@ -11,8 +11,8 @@ export function patchPeaks(mesh: THREE.Object3D, d: Dawn['alpine']) {
 export function createDawn(ctx: StageContext): Dawn {
   const { scene, renderer } = ctx; const AZ = 118; const common = { sunAzimuth: AZ, clouds: 0.4, cloudType: 'cirrus' as const, seed: 7, fogDensity: 0.0026, fogHeight: 34, fogBase: 0, wind: 0.02, shadowRange: 60 };
   const grab = (r: LightRig) => ({ r, a: FOG_A.slice(), fog: r.fogColor.clone(), col: r.sun.color.clone(), int: r.sun.intensity, env: r.env });
-  const A = grab(createSky(ctx, { ...common, sunElevation: -1, turbidity: 2.6, fogColor: 0x8f9fc0, fogSun: 0.55 })); scene.remove(A.r.sky, A.r.sun);
-  const B = grab(createSky(ctx, { ...common, sunElevation: 4.6, turbidity: 3.2, fogColor: 0xcdbfbb, fogSun: 0.8 })); const sun = B.r.sun; sun.castShadow = true;
+  const sctx = { scene, renderer, quality: { ...ctx.quality, shadowSize: ctx.quality.shadowSize * 0.75 } }; /* the shadowed area is small here */ const A = grab(createSky(sctx, { ...common, sunElevation: -1, turbidity: 2.6, fogColor: 0x8f9fc0, fogSun: 0.55 })); scene.remove(A.r.sky, A.r.sun);
+  const B = grab(createSky(sctx, { ...common, sunElevation: 4.6, turbidity: 3.2, fogColor: 0xcdbfbb, fogSun: 0.8 })); const sun = B.r.sun; sun.castShadow = true;
   // dome: cross-fade both solutions in the shader
   const dm = B.r.sky.material as THREE.ShaderMaterial, ua = (A.r.sky.material as THREE.ShaderMaterial).uniforms, u = dm.uniforms; const kMix = { value: 0 }; Object.assign(u, { tRay0: ua.tRay, tMie0: ua.tMie, tCloud0: ua.tCloud, kMix });
   dm.fragmentShader = dm.fragmentShader.replace('uniform sampler2D tRay, tMie, tCloud;', 'uniform sampler2D tRay, tMie, tCloud, tRay0, tMie0, tCloud0; uniform float kMix; vec4 mT( sampler2D a, sampler2D b, vec2 q ){ return mix( texture2D( a, q ), texture2D( b, q ), kMix ); }').replace(/texture2D\( t(Ray|Mie|Cloud), /g, 'mT( t$10, t$1, '); 
