@@ -77,6 +77,7 @@ export interface SubjectHit {
   cocPx: number;                               // blur at the subject, px on a 1000px-high frame
   motionPx: number;                            // motion blur, same units
   facing: number;                              // -1 looking away .. 1 looking into the lens
+  /** facing direction across the frame: -1 left .. 1 right */ lookX?: number;
   action: string | null; actionIntensity: number;
 }
 export interface ScorePart { key: 'subject' | 'focus' | 'exposure' | 'composition' | 'moment' | 'light' | 'technique'; label: string; score: number; weight: number; comment: string; tip?: string }
@@ -86,7 +87,7 @@ export interface PhotoMeta {
   bodyName: string; lensName: string; focal: number; focalEq: number; aperture: number; shutter: number; iso: number; ev: number;
   mode: ExposureMode; look: string; w: number; h: number; focusDistance: number;
   /** stops over(+)/under(-) versus a correct exposure */ exposureError: number;
-  clippedHigh: number; clippedLow: number; meanLuma: number; contrast: number; tilt: number; shakePx: number;
+  clippedHigh: number; clippedLow: number; meanLuma: number; contrast: number; tilt: number; shakePx: number; /** camera pan during the exposure, px on a 1000px-high frame */ panPx?: number;
   hits: SubjectHit[];
 }
 export interface Photo { meta: PhotoMeta; score: PhotoScore; blob: Blob; thumb: string /* data url */ }

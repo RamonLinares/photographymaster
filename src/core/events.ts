@@ -1,5 +1,6 @@
 import type { Mission, Photo, PhotoMeta, StageId } from './types';
 export interface GameEvents {
+  /** after every rendered world frame, same task (the WebGL canvas can still be copied) */ frame: void;
   state: { from: GameState; to: GameState };
   loading: { p: number; label: string };
   gear: void; settings: void; aim: boolean;

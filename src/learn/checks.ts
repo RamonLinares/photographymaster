@@ -1,0 +1,180 @@
+/**
+ * Mission check helpers. Every helper returns a CheckResult; combine them with all()/any():
+ *
+ *   check: m => all(
+ *     hasTag(m, 'striker', { minCoverage: 0.06, sharp: true }),   // finds the best matching hit
+ *     action(m, 'kick', 0.7),                                     // near the peak of the action
+ *     frozen(m, 1 / 800),
+ *   )
+ *   check: m => all(hasTag(m, 'cyclist', { sharp: true }), panning(m))
+ *   check: m => all(hasTag(m, 'waterfall'), longExposure(m, 0.5))
+ *   check: m => { const h = best(m, 'chef'); return all(hasTag(m, 'chef'), thirds(h), tele(m)); }
+ *   check: (m, s) => all(silhouette(m, 'giraffe'), scoreAtLeast(s, 60))
+ *
+ * all() returns the FIRST unmet condition as `why`, so list conditions in the order you want to teach them:
+ * subject first, then technique, then composition. On success `why` joins up to two praises.
+ * `kind`-only checks: pass `kind:person` style tags ('kind:animal') to match SubjectHit.kind.
+ */
+import type { PhotoMeta, PhotoScore, SubjectHit } from '../core/types';
+import { cameraById } from '../data/cameras';
+export interface CheckResult { ok: boolean; why: string }
+export type Tag = string | string[];
+/** optional extra fields core may provide; everything degrades gracefully without them */
+export type MetaX = PhotoMeta & { /** how far the static background moved during the exposure, px on a 1000px-high frame */ panPx?: number; flash?: boolean };
+export type HitX = SubjectHit & { /** where it faces in the frame: -1 left .. 1 right */ lookX?: number };
+export interface TagOpts {
+  /** share of the frame area, 0..1 */ minCoverage?: number; maxCoverage?: number;
+  /** default 0.6 */ maxOcclusion?: number;
+  /** true = clearly sharp, or a number = max blur in px on a 1000px-high frame */ sharp?: boolean | number;
+  /** minimum share of the subject inside the frame, default 0.5 */ inFrame?: number;
+  /** minimum facing (1 = looking into the lens) */ facing?: number; minDistance?: number; maxDistance?: number;
+  /** friendly name for messages, default the hit's label or the tag */ name?: string;
+}
+/** shutter speed in words: '1/250 s', '2 s' */ export const fmtShutter = (t: number) => t >= 0.3 ? `${+t.toFixed(1)} s` : `1/${Math.round(1 / t)} s`;
+const ok = (why: string): CheckResult => ({ ok: true, why }); const no = (why: string): CheckResult => ({ ok: false, why });
+const list = (t: Tag) => Array.isArray(t) ? t : [t];
+const nice = (t: Tag) => list(t)[0].replace(/^kind:/, '').replace(/[-_]/g, ' ');
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const pct = (v: number) => v < 0.1 ? `${(v * 100).toFixed(1)}%` : `${Math.round(v * 100)}%`;
+export const matches = (h: SubjectHit, t: Tag) => list(t).some(x => x.startsWith('kind:') ? h.kind === x.slice(5) : h.tags.includes(x) || h.id === x);
+/** all hits carrying ANY of the tags, best first */
+export const withTag = (m: PhotoMeta, t: Tag) => m.hits.filter(h => matches(h, t)).sort((a, b) => rank(b) - rank(a));
+const rank = (h: SubjectHit) => Math.sqrt(h.coverage) * (1 - h.occlusion) * h.inFrame / (1 + blurPx(h) / 12);
+export const best = (m: PhotoMeta, t: Tag): SubjectHit | undefined => withTag(m, t)[0];
+
+// ---------- optics ----------
+const EPS = 1e-6;
+/** out-of-focus + own motion blur of one subject (px on a 1000px-high frame); camera shake is meta.shakePx */
+export const blurPx = (h: SubjectHit) => Math.hypot(Math.max(0, h.cocPx - 0.6), h.motionPx);
+export function sensorHeight(m: PhotoMeta) { const b = cameraById(m.bodyId); return b ? (m.h > m.w ? b.sensorW : b.sensorH) : m.h > m.w ? 36 : 24; }
+/** blur of an infinitely distant background, px on a 1000px-high frame */
+export function backgroundBlurPx(m: PhotoMeta) { const F = m.focal; const s = Math.max(F * 1.05, m.focusDistance * 1000); return (F / m.aperture) * F / (s - F) / sensorHeight(m) * 1000; }
+/** depth of field in metres, for a 1.5 px circle of confusion */
+export function depthOfField(m: PhotoMeta): { near: number; far: number; hyperfocal: number } {
+  const F = m.focal, c = 0.0015 * sensorHeight(m), H = F * F / (m.aperture * c) + F, s = Math.max(F * 1.05, m.focusDistance * 1000);
+  return { near: s * (H - F) / (H + s - 2 * F) / 1000, far: s >= H ? Infinity : s * (H - F) / (H - s) / 1000, hyperfocal: H / 1000 };
+}
+/**
+ * Estimated background sweep while the subject stayed sharp. Uses meta.panPx when core provides it, otherwise infers it from
+ * other subjects streaking, or from a fast action that stayed sharp at a slow shutter.
+ */
+export function panSweep(m: PhotoMeta, h: SubjectHit | undefined): number {
+  if (!h || m.shutter < 1 / 400 || m.shutter > 1) return 0; if (blurPx({ ...h, cocPx: 0 }) > 9) return 0;
+  const p = (m as MetaX).panPx; if (p != null) return p;
+  const o = m.hits.filter(x => x.id !== h.id && x.motionPx > 0).map(x => x.motionPx).sort((a, b) => a - b); if (o.length && o[o.length >> 1] >= 8) return o[o.length >> 1];
+  if (h.action && FAST.test(h.action) && m.shutter >= 1 / 90 && Math.abs(h.facing) < 0.75) return Math.min(120, 14 * (m.shutter * 60) * (m.focalEq / 85)); return 0;
+}
+export const FAST = /run|sprint|gallop|trot|drive|driv|bike|cycl|ride|skat|fly|dribbl|chase|race|slide/i;
+export const FLOWING = ['water', 'waterfall', 'river', 'stream', 'sea', 'wave', 'waves', 'fountain', 'traffic', 'light-trail', 'headlights', 'clouds', 'crowd', 'steam', 'smoke', 'fire', 'fireworks', 'sparkler', 'rain', 'dance', 'dancer', 'carousel', 'train', 'tram'];
+export const isFlowing = (h: SubjectHit) => h.tags.some(t => FLOWING.includes(t));
+
+// ---------- subject ----------
+/** Is a subject with this tag in the picture, well enough? */
+export function hasTag(m: PhotoMeta, tag: Tag, o: TagOpts = {}): CheckResult & { hit?: SubjectHit } {
+  const hs = withTag(m, tag); if (!hs.length) return no(`I can't find the ${o.name ?? nice(tag)} in this frame. Point the camera that way and try again.`);
+  let first: (CheckResult & { hit?: SubjectHit }) | null = null;
+  for (const h of hs) { const r = { ...judge(m, h, o, o.name ?? h.label.toLowerCase()), hit: h }; if (r.ok) return r; first ??= r; } return first!;
+}
+function judge(m: PhotoMeta, h: SubjectHit, o: TagOpts, n: string): CheckResult {
+  if (h.occlusion > (o.maxOcclusion ?? 0.6)) return no(`Something is blocking the ${n}. Take a step to the side for a clear view.`);
+  if (h.inFrame < (o.inFrame ?? 0.5)) return no(`The ${n} is mostly cut off by the edge. Reframe so more of it fits.`);
+  if (o.minCoverage && h.coverage < o.minCoverage) return no(`The ${n} fills ${pct(h.coverage)} of the frame. Get closer or zoom in until it fills at least ${pct(o.minCoverage)}.`);
+  if (o.maxCoverage && h.coverage > o.maxCoverage) return no(`The ${n} fills ${pct(h.coverage)} of the frame. Step back or go wider and let the place breathe (under ${pct(o.maxCoverage)}).`);
+  if (o.minDistance && h.distance < o.minDistance) return no(`You are ${h.distance.toFixed(1)} m from the ${n}. Give it at least ${o.minDistance} m of space.`);
+  if (o.maxDistance && h.distance > o.maxDistance) return no(`You are ${h.distance.toFixed(1)} m from the ${n}. Walk in to ${o.maxDistance} m or less.`);
+  if (o.facing != null && h.facing < o.facing) return no(`The ${n} is looking away. Wait for the face to turn towards you, or move around.`);
+  if (o.sharp) { const r = sharp(m, h, typeof o.sharp === 'number' ? o.sharp : undefined, n); if (!r.ok) return r; }
+  return ok(o.sharp ? `The ${n} is clear and sharp.` : `The ${n} is right there in the frame.`);
+}
+/** Is this hit sharp? Default limit 5 px (on a 1000px-high frame). Explains which kind of blur is to blame. */
+export function sharp(m: PhotoMeta, h: SubjectHit | undefined, max = 5, name?: string): CheckResult {
+  if (!h) return no('There is no clear subject to focus on.'); const n = name ?? h.label.toLowerCase(), mo = h.motionPx, sh = m.shakePx, c = h.cocPx;
+  if (Math.hypot(Math.max(0, c - 0.6), mo, sh) <= max) return ok(`The ${n} is sharp.`);
+  if (c >= mo && c >= sh) return no(`The ${n} is out of focus: you focused at ${m.focusDistance.toFixed(1)} m and it stands at ${h.distance.toFixed(1)} m. Put the focus point on it.`);
+  if (mo >= sh) return no(`The ${n} moved ${Math.round(mo)} px during ${fmtShutter(m.shutter)}. Use a faster shutter, or pan along with it.`);
+  return no(`Your hands moved during ${fmtShutter(m.shutter)}. Hold your breath, crouch, or pick a faster shutter.`);
+}
+/** At least n subjects with the tag, reasonably visible. */
+export function count(m: PhotoMeta, tag: Tag, n: number, o: TagOpts = {}): CheckResult {
+  const c = withTag(m, tag).filter(h => judge(m, h, { inFrame: 0.6, minCoverage: 0.001, ...o }, '').ok).length;
+  return c >= n ? ok(`${c} in one frame, nicely gathered.`) : no(c ? `I count ${c} clear ${nice(tag)}${c > 1 ? ' subjects' : ''}; this one needs ${n}. Step back or wait for them to come together.` : `I can't see a clear ${nice(tag)} yet. You need ${n} in one frame.`);
+}
+/** A subject (optionally limited by tag) is doing `name` with intensity >= min. name may be a RegExp or a list. */
+export function action(m: PhotoMeta, name: string | string[] | RegExp, min = 0.6, tag?: Tag): CheckResult & { hit?: SubjectHit } {
+  const t = (a: string) => name instanceof RegExp ? name.test(a) : list(name).includes(a); const label = name instanceof RegExp ? 'the action' : `the ${nice(name)}`;
+  const hs = m.hits.filter(h => h.action && t(h.action) && h.occlusion < 0.7 && h.inFrame > 0.4 && (!tag || matches(h, tag))).sort((a, b) => b.actionIntensity - a.actionIntensity); const h = hs[0];
+  if (!h) return no(`${cap(label)} isn't happening in this frame. Watch the rhythm and wait for it.`); if (h.actionIntensity < min) return { ...no(`Close! You caught ${label} a beat away from its peak. Anticipate, and press slightly earlier next time.`), hit: h };
+  return { ...ok(`You caught ${label} at its peak.`), hit: h };
+}
+
+// ---------- technique ----------
+const mainOf = (m: PhotoMeta, tag?: Tag) => tag ? best(m, tag) : m.hits.find(h => h.occlusion < 0.7 && h.inFrame > 0.4) ?? m.hits[0];
+/** Subject sharp, background streaking. */
+export function panning(m: PhotoMeta, tag?: Tag, minSweep = 14): CheckResult {
+  const h = mainOf(m, tag); if (!h) return no('Panning needs a moving subject. Find one and follow it.'); if (m.shutter < 1 / 200) return no(`${fmtShutter(m.shutter)} freezes everything. For a pan, try 1/60 or 1/30 s and follow the subject.`); if (m.shutter > 0.6) return no(`${fmtShutter(m.shutter)} is too long to hold a pan. Try 1/30 s.`);
+  if (h.motionPx > 9) return no(`The ${h.label.toLowerCase()} smeared by ${Math.round(h.motionPx)} px. Match its speed with your turn and keep moving after the click.`);
+  return panSweep(m, h) >= minSweep ? ok('A proper pan: sharp subject, streaking background.') : no('The background is still. Swing the camera with the subject while the shutter is open.');
+}
+/** Fast enough shutter AND the subject shows no motion. */
+export function frozen(m: PhotoMeta, slowest = 1 / 500, tag?: Tag): CheckResult {
+  if (m.shutter > slowest * 1.06) return no(`${fmtShutter(m.shutter)} is a little slow to freeze this. Try ${fmtShutter(slowest)} or faster.`); const h = mainOf(m, tag); if (!h) return no('There is nobody to freeze in this frame yet.');
+  return h.motionPx <= 3.5 ? ok(`Frozen solid at ${fmtShutter(m.shutter)}.`) : no(`The ${h.label.toLowerCase()} still moved ${Math.round(h.motionPx)} px. Go faster than ${fmtShutter(m.shutter)}.`);
+}
+export function longExposure(m: PhotoMeta, min = 0.5, maxShake = 6): CheckResult {
+  if (m.shutter < min * 0.95) return no(`${fmtShutter(m.shutter)} is too short for the movement to flow. Try ${fmtShutter(min)} or longer.`);
+  return m.shakePx <= maxShake ? ok(`${fmtShutter(m.shutter)} of time in one picture, held steady.`) : no('Time flowed, but so did your hands. Crouch, hold your breath and lower the ISO only as far as you can hold still.');
+}
+/** Shutter between two limits, inclusive. */
+export const shutterBetween = (m: PhotoMeta, fast: number, slow: number): CheckResult => m.shutter < fast * 0.94 ? no(`${fmtShutter(m.shutter)} is too fast here. Try between ${fmtShutter(slow)} and ${fmtShutter(fast)}.`) : m.shutter > slow * 1.06 ? no(`${fmtShutter(m.shutter)} is too slow here. Try between ${fmtShutter(slow)} and ${fmtShutter(fast)}.`) : ok(`${fmtShutter(m.shutter)} was the right call.`);
+export const apertureAtMost = (m: PhotoMeta, n: number): CheckResult => m.aperture <= n * 1.04 ? ok(`f/${+m.aperture.toFixed(1)} did its job.`) : no(`f/${+m.aperture.toFixed(1)} is too closed for this. Open up to f/${n} or wider.`);
+export const apertureAtLeast = (m: PhotoMeta, n: number): CheckResult => m.aperture >= n * 0.96 ? ok(`f/${+m.aperture.toFixed(1)} did its job.`) : no(`f/${+m.aperture.toFixed(1)} is too open for this. Close down to f/${n} or beyond.`);
+/** Real background separation (works for any sensor): distant background blurred by >= px. */
+export function shallow(m: PhotoMeta, px = 16): CheckResult { const b = backgroundBlurPx(m); return b >= px ? ok('The background melts away beautifully.') : no(`The background is still busy at f/${+m.aperture.toFixed(1)}. Open the aperture, use a longer lens, or get closer to your subject.`); }
+/** Everything from `near` metres to the horizon acceptably sharp. */
+export function deep(m: PhotoMeta, near = 3): CheckResult {
+  const d = depthOfField(m); if (d.far !== Infinity) return no(`Sharpness ends about ${d.far < 10 ? d.far.toFixed(1) : Math.round(d.far)} m away. Stop down, go wider, or focus further out (hyperfocal here is ${d.hyperfocal.toFixed(1)} m).`);
+  return d.near <= near ? ok('Sharp from your feet to the horizon.') : no(`Sharpness only starts at ${d.near.toFixed(1)} m. Stop down or focus closer, near ${d.hyperfocal.toFixed(1)} m.`);
+}
+export const wide = (m: PhotoMeta, max = 35): CheckResult => m.focalEq <= max + 0.8 ? ok(`${Math.round(m.focalEq)}mm takes in the whole scene.`) : no(`You are at ${Math.round(m.focalEq)}mm equivalent. Go to ${max}mm or wider and step in.`);
+export const tele = (m: PhotoMeta, min = 85): CheckResult => m.focalEq >= min * 0.97 ? ok(`${Math.round(m.focalEq)}mm brought it close.`) : no(`You are at ${Math.round(m.focalEq)}mm equivalent. Use ${min}mm or longer.`);
+/** Close-up: focused near with the subject large, or a true magnification >= minMag. */
+export function macro(m: PhotoMeta, minMag = 0.15, tag?: Tag): CheckResult {
+  const mag = m.focal / Math.max(EPS, m.focusDistance * 1000 - m.focal) * (24 / Math.min(sensorHeight(m), 1e3)); const h = mainOf(m, tag); if (!h) return no('Find something small to fill the frame with.');
+  return mag >= minMag ? ok('Close enough to show what the eye skips.') : no(`You focused at ${m.focusDistance.toFixed(2)} m. Move in much closer, or use a macro lens.`);
+}
+export const lowIso = (m: PhotoMeta, max = 400): CheckResult => m.iso <= max * 1.05 ? ok(`ISO ${Math.round(m.iso)} keeps it clean.`) : no(`ISO ${Math.round(m.iso)} is higher than needed. Bring it to ${max} or less.`);
+export const lookIs = (m: PhotoMeta, ids: string[], name: string): CheckResult => ids.includes(m.look) ? ok(`${name} suits it.`) : no(`Switch the picture look to ${name} for this one.`);
+export const mono = (m: PhotoMeta) => lookIs(m, ['mono', 'press400'], 'black and white');
+
+// ---------- light & exposure ----------
+export function exposureOk(m: PhotoMeta, tol = 0.8): CheckResult { const e = m.exposureError; return e > tol ? no(`It is about ${e.toFixed(1)} stops too bright. Use a faster shutter, a smaller aperture or a lower ISO.`) : e < -tol ? no(`It is about ${(-e).toFixed(1)} stops too dark. Slow the shutter, open up, or raise ISO.`) : m.clippedHigh > 0.2 ? no(`${pct(m.clippedHigh)} of the frame is pure white. Dial in negative compensation.`) : ok('Exposure is on the money.'); }
+/** Dark subject against a brighter background. Tag optional. */
+export function silhouette(m: PhotoMeta, tag?: Tag): CheckResult {
+  const h = mainOf(m, tag); if (!h || tag && !matches(h, tag)) return no(`I can't find ${tag ? `the ${nice(tag)}` : 'a shape'} against the light.`);
+  const dark = m.meanLuma < 0.46 && (m.exposureError <= -0.6 || m.clippedLow > 0.12); if (!dark) return no('There is still detail in the shadows. Expose for the bright sky: two or three stops under the subject.'); if (m.contrast < 0.13) return no('It is dark, but there is no bright background to cut the shape out. Put the light behind your subject.');
+  return h.coverage < 0.004 ? no('The shape is tiny. Get closer or zoom in so the outline can be read.') : ok('A clean silhouette: all shape, no distraction.');
+}
+export const isSilhouette = (m: PhotoMeta) => m.exposureError <= -0.6 && silhouette(m).ok;
+/** any of the light tags ('golden','backlit','neon'...) on a visible hit */
+export const lit = (m: PhotoMeta, tag: Tag): CheckResult => m.hits.some(h => h.occlusion < 0.7 && matches(h, tag)) ? ok(`Lovely use of ${nice(tag)} light.`) : no(`Look for ${nice(tag)} light on your subject first.`);
+
+// ---------- composition ----------
+export const portrait = (m: PhotoMeta): CheckResult => m.h > m.w ? ok('Vertical suits it.') : no('Turn the camera to portrait orientation for this one.');
+export const landscape = (m: PhotoMeta): CheckResult => m.w > m.h ? ok('Horizontal suits it.') : no('Turn the camera to landscape orientation for this one.');
+export const level = (m: PhotoMeta, deg = 2.5): CheckResult => Math.abs(m.tilt) * 57.3 <= deg ? ok('Dead level.') : no(`The horizon leans ${Math.round(Math.abs(m.tilt) * 57.3)}°. Level the camera.`);
+/** the point the eye goes to: face/eye for living things, centre for the rest */
+export const anchor = (h: SubjectHit): [number, number] => h.kind === 'person' || h.kind === 'animal' ? [h.focusX, h.focusY] : [(Math.max(0, h.x) + Math.min(1, h.x + h.w)) / 2, (Math.max(0, h.y) + Math.min(1, h.y + h.h)) / 2];
+export const thirdsDistance = (h: SubjectHit) => { const [x] = anchor(h); return Math.min(Math.abs(x - 1 / 3), Math.abs(x - 2 / 3)); };
+export function thirds(h: SubjectHit | undefined, tol = 0.09): CheckResult { return !h ? no('There is no clear subject to place.') : thirdsDistance(h) <= tol ? ok('Placed right on a third.') : no(`Place the ${h.label.toLowerCase()} on one of the vertical grid lines, a third from the edge.`); }
+export function centred(h: SubjectHit | undefined, tol = 0.06): CheckResult { return !h ? no('There is no clear subject to centre.') : Math.abs(anchor(h)[0] - 0.5) <= tol ? ok('Centred with conviction.') : no(`This one wants symmetry. Put the ${h.label.toLowerCase()} right in the middle.`); }
+/** negative space: subject small but visible */
+export const negativeSpace = (h: SubjectHit | undefined, max = 0.06): CheckResult => !h ? no('There is no clear subject yet.') : h.coverage <= max ? ok('All that empty space makes the subject matter more.') : no(`Go wider or step back: leave far more empty space around the ${h.label.toLowerCase()}.`);
+/** both tags in the same frame, both readable */
+export const together = (m: PhotoMeta, a: Tag, b: Tag, o: TagOpts = {}): CheckResult => all(hasTag(m, a, o), hasTag(m, b, o));
+
+// ---------- combine ----------
+export const scoreAtLeast = (s: PhotoScore, n: number): CheckResult => s.total >= n ? ok(`${s.total} points, well above the bar.`) : no(`It has everything asked for, but the picture scores ${s.total}. Polish it to ${n} or more.`);
+/** plain condition with your own words */
+export const when = (cond: boolean, fail: string, praise = 'Nice touch.'): CheckResult => cond ? ok(praise) : no(fail);
+export function all(...r: CheckResult[]): CheckResult { const f = r.find(x => !x.ok); if (f) return no(f.why); const p = [...new Set(r.map(x => x.why))]; return ok(p.length > 2 ? `${p[0]} ${p[p.length - 1]}` : p.join(' ') || 'Well done.'); }
+export function any(...r: CheckResult[]): CheckResult { const g = r.find(x => x.ok); return g ? ok(g.why) : no(r[0]?.why ?? 'Not quite yet.'); }

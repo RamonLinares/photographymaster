@@ -1,3 +1,4 @@
+import { LOCKED_LOOK } from '../data/cameras';
 import type { CameraBody, CameraSettings, ExposureMode, GearState, Lens } from './types';
 const third = (a: number, b: number, inv = false) => { const o: number[] = []; for (let i = 0; ; i++) { const v = a * Math.pow(2, i / 3); if (v > b * 1.05) break; o.push(v); } return o; };
 export const APERTURES = [0.95, 1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.5, 2.8, 3.2, 3.5, 4, 4.5, 5, 5.6, 6.3, 7.1, 8, 9, 10, 11, 13, 14, 16, 18, 20, 22, 25, 29, 32];
@@ -11,7 +12,7 @@ export const snap = (list: number[], v: number) => list.reduce((a, b) => Math.ab
 export const stepIn = (list: number[], v: number, d: number, lo: number, hi: number) => { const s = snap(list, v), i = list.indexOf(s); const n = list[Math.max(0, Math.min(list.length - 1, i + d))]; return Math.max(lo, Math.min(hi, n)); };
 export function clampSettings(g: GearState) {
   const { body: b, lens: l, settings: s } = g; s.focal = Math.max(l.fMin, Math.min(l.fMax, s.focal)); s.aperture = Math.max(widest(l, s.focal), Math.min(l.apMin, s.aperture)); s.shutter = Math.max(b.shutterMax, Math.min(b.shutterMin, s.shutter)); s.iso = Math.max(b.isoMin, Math.min(b.isoMax, s.iso));
-  if (!b.modes.includes(s.mode)) s.mode = b.modes[0]; if (b.af === 'none') s.focusMode = 'MF'; s.focusDistance = Math.max(l.minFocus, s.focusDistance); if (b.film) s.look = b.film; s.aspect = b.sensorW / b.sensorH;
+  if (!b.modes.includes(s.mode)) s.mode = b.modes[0]; if (b.af === 'none') s.focusMode = 'MF'; s.focusDistance = Math.max(l.minFocus, s.focusDistance); if (b.film) s.look = b.film; if (LOCKED_LOOK[b.id]) s.look = LOCKED_LOOK[b.id]; s.aspect = b.sensorW / b.sensorH;
 }
 /** automatic exposure: fills in the parameters the current mode controls so that the exposure matches targetEV (scene EV - compensation). */
 export function autoExpose(g: GearState, sceneEV: number) {

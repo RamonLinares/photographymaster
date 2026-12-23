@@ -17,8 +17,8 @@ export function subjectHits(subjects: Subject[], cam: THREE.PerspectiveCamera, c
     // image-space velocity: subject angular velocity minus the camera pan
     let mx = 0, my = 0; if (s.velocity) { s.velocity(vel); if (o.camVel) vel.sub(o.camVel); const R = d.setFromMatrixColumn(cam.matrixWorld, 0); mx = vel.dot(R) / fd; my = vel.dot(d.setFromMatrixColumn(cam.matrixWorld, 1)) / fd; }
     const motion = Math.hypot(mx + o.panVel.x, my - o.panVel.y) * o.shutter * pxPerRad;
-    let facing = 0; if (s.facing) { s.facing(d); facing = d.dot(vel.copy(cam.position).sub(f).normalize()); } const act = s.action?.() ?? null;
-    out.push({ id: s.id, label: s.label, kind: s.kind, tags: s.tags, interest: s.interest, x: (x0 + 1) / 2, y: (1 - y1) / 2, w: (x1 - x0) / 2, h: (y1 - y0) / 2, focusX: (v.x + 1) / 2, focusY: (1 - v.y) / 2, distance: fd, coverage: vis / 4, inFrame: Math.min(1, vis / area), occlusion: occ, cocPx: coc, motionPx: motion, facing, action: act?.name ?? null, actionIntensity: act?.intensity ?? 0 });
+    let facing = 0, lookX: number | undefined; if (s.facing) { s.facing(d); lookX = d.dot(vel.setFromMatrixColumn(cam.matrixWorld, 0)); facing = d.dot(vel.copy(cam.position).sub(f).normalize()); } const act = s.action?.() ?? null;
+    out.push({ id: s.id, label: s.label, kind: s.kind, tags: s.tags, interest: s.interest, x: (x0 + 1) / 2, y: (1 - y1) / 2, w: (x1 - x0) / 2, h: (y1 - y0) / 2, focusX: (v.x + 1) / 2, focusY: (1 - v.y) / 2, distance: fd, coverage: vis / 4, inFrame: Math.min(1, vis / area), occlusion: occ, cocPx: coc, motionPx: motion, facing, lookX, action: act?.name ?? null, actionIntensity: act?.intensity ?? 0 });
   }
   return out.sort((a, b) => b.interest * Math.sqrt(b.coverage) * (1 - b.occlusion) - a.interest * Math.sqrt(a.coverage) * (1 - a.occlusion));
 }

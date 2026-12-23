@@ -1,0 +1,4 @@
+import * as THREE from 'three'; import type { Rng } from '../core/rng';
+export const FOOD_KINDS = ['ramen', 'sushi-set', 'burger', 'pizza', 'pasta', 'taco', 'dumplings', 'steak', 'salad', 'croissant', 'pancakes', 'cake-slice', 'ice-cream', 'macarons', 'fruit-platter', 'coffee-latte', 'cocktail', 'wine', 'oysters', 'paella', 'curry', 'skewers', 'cheese-board', 'noodle-wok', 'plate', 'bowl', 'cutlery', 'chopsticks', 'glass', 'napkin', 'teapot', 'bottle'] as const;
+export type FoodKind = typeof FOOD_KINDS[number];
+export function createFood(kind: FoodKind, _r?: Rng, _o: { color?: number } = {}): THREE.Group { const g = new THREE.Group(); g.name = kind; const m = new THREE.Mesh(new THREE.CylinderGeometry(.13, .1, .04, 32), new THREE.MeshStandardMaterial({ color: 0xddccaa })); m.position.y = .02; g.add(m); g.userData.steamPos = new THREE.Vector3(0, .06, 0); return g; }
