@@ -16,21 +16,24 @@ export const TRACKS: Pt[][] = [
   line([[-10, 40], [-30, 30], [-42, 10], [-46, -14], [-44, -34], [-36, -52], [-24, -76], [-16, -96]]), line([[52, 13], [48, -10], [54, -36], [50, -62], [48, -92]]),
 ];
 const segD = (x: number, z: number, p: Pt[]) => { let m = 1e9; for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], dx = p[i][0] - ax, dz = p[i][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)); m = Math.min(m, (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2); } return Math.sqrt(m); };
+const lawnK = (x: number, z: number) => Math.min(segD(x, z, LAWN[0]) / 11, segD(x, z, LAWN[1]) / 8, segD(x, z, LAWN[2]) / 8);
+const LAWN: Pt[][] = [line([[-92, 40], [-73, 18], [-57, -4], [-61, -21]]), line([[-51, 43], [-80, 28]]), line([[-51, 43], [-60, 2]])];
 export const trackDist = (x: number, z: number) => { let m = 1e9; for (const t of TRACKS) m = Math.min(m, segD(x, z, t)); return m + fbm(x * 0.09, z * 0.09, 2, 41) * 1.6; };
 /** edge of the walkable plain as a radius around the origin */
 export const edgeR = (a: number) => { const c = Math.cos(a), s = Math.sin(a), rz = s > 0 ? 128 : 114; return 1 / Math.hypot(c / 158, s / rz) * (1 + 0.045 * Math.sin(a * 5 + 1) + 0.03 * Math.sin(a * 9 + 2)); };
 export const edgeK = (x: number, z: number) => Math.hypot(x, z) / edgeR(Math.atan2(z, x));
 /** the dry riverbed wraps the northern half just inside the edge: 1 in the channel */
 export const riverAt = (x: number, z: number) => { const k = edgeK(x, z), n = sstep(-0.02, -0.3, z / Math.max(1, Math.hypot(x, z))); return n * (1 - sstep(0.02, 0.058, Math.abs(k - 0.905 + fbm(x * 0.03, z * 0.03, 2, 9) * 0.03))); };
-export const waterD = (x: number, z: number) => { const dx = (x - WATER.x) / WATER.rx, dz = (z - WATER.z) / WATER.rz; return Math.hypot(dx, dz) + fbm(x * 0.045, z * 0.045, 2, 5) * 0.2; };
+export const waterD = (x: number, z: number) => { const dx = (x - WATER.x) / WATER.rx, dz = (z - WATER.z) / WATER.rz; return Math.hypot(dx, dz) + fbm(x * 0.042, z * 0.042, 3, 5) * 0.42; };
 const pad = (x: number, z: number, c: { x: number; z: number }, r0: number, r1: number, sq = 1) => { const dx = x - c.x, dz = (z - c.z) * sq, a = Math.atan2(dz, dx); return 1 - sstep(r0, r1, Math.hypot(dx, dz) * (1 + 0.1 * Math.sin(a * 3 + c.x) + 0.06 * Math.sin(a * 7))); };
 export const kopje = (x: number, z: number) => Math.max(pad(x, z, P.look, 3.6, 13.5), pad(x, z, P.pride, 4.8, 12, 0.8));
 export function height(x: number, z: number): number {
   let h = 1.9 + fbm(x * 0.0085, z * 0.0085, 3, 3) * 4.2 + fbm(x * 0.045, z * 0.045, 3, 7) * 0.7; h += 3 * Math.exp(-(((x - 2) / 42) ** 2) - ((z - 98) / 30) ** 2);
   const d = waterD(x, z); if (d < 2.4) { const shelf = lerp(1, 0.2, sstep(8, 19, x)); const basin = d < 1 ? -1.9 * (1 - d * d) * shelf - 0.02 : (d - 1) * 1.15 + sstep(1.02, 1.3, d) * 0.12; h = lerp(basin, Math.max(h, 0.9), sstep(1.05, 2.3, d)); }
+  /* the hunt runs over flat ground, a little below the cover mound */ if (x < -30) h = lerp(h, 1.9 + fbm(x * 0.05, z * 0.05, 2, 71) * 0.25, 0.92 * (1 - sstep(1, 2.4, lawnK(x, z)))); h += 0.8 * (1 - sstep(5, 13, Math.hypot(x - P.cover.x, z - P.cover.z + 2)));
   h += pad(x, z, P.look, 3.6, 13.5) * 4.4 + pad(x, z, P.pride, 4.8, 12, 0.8) * 4.5; h += 0.5 * pad(x, z, P.meerkats, 1.5, 6) + 0.5 * pad(x, z, P.mound, 1, 7);
   const fl = 1 - sstep(4, 8, Math.hypot(x - P.hide.x, z - P.hide.z)); h = lerp(h, 1.05, fl); h = lerp(h, 0.55, 0.8 * (1 - sstep(2, 5, Math.hypot(x - P.wallow.x, z - P.wallow.z))));
-  const r = riverAt(x, z); h -= r * 2.3; const k = edgeK(x, z); h += sstep(0.965, 0.995, k) * 1.5 + sstep(1, 1.5, k) * 1.5 * fbm(x * 0.01, z * 0.01, 2, 14);
+  const kk = edgeK(x, z), nn = sstep(-0.02, -0.3, z / Math.max(1, Math.hypot(x, z))); h += nn * sstep(0.66, 0.84, kk) * 1.1; const r = riverAt(x, z); h = lerp(h, Math.max(0.62, h - 2.7) + fbm(x * 0.07, z * 0.07, 2, 61) * 0.35, r); const k = edgeK(x, z); h += sstep(0.965, 0.995, k) * 1.5 + sstep(1, 1.5, k) * 1.5 * fbm(x * 0.01, z * 0.01, 2, 14);
   const t = 1 - sstep(0.7, 1.9, trackDist(x, z)); return h - t * 0.1;
 }
 /** hills and the blue mountain beyond the plain; matches height() at the inner edge */
@@ -42,6 +45,7 @@ export function farHeight(x: number, z: number): number {
 /** 0..1 grass length: grazed short at the water, gone on tracks, sand and rock */
 export function grassMask(x: number, z: number): number {
   const d = waterD(x, z); let m = sstep(1.12, 1.75, d); m *= sstep(0.5, 1.7, trackDist(x, z)); m *= 1 - sstep(0.15, 0.5, riverAt(x, z)); m *= 1 - sstep(0.12, 0.35, kopje(x, z)); m *= 1 - 0.95 * Math.exp(-(((x - P.dustbath.x) ** 2 + (z - P.dustbath.z) ** 2) / 45)) ; m *= sstep(2.8, 5, Math.hypot(x - P.hide.x, z - P.hide.z)) * sstep(1.5, 5, Math.hypot(x - P.meerkats.x, z - P.meerkats.z)) * sstep(2.5, 5, Math.hypot(x - P.wallow.x, z - P.wallow.z)) * sstep(1.6, 4, Math.hypot(x - P.mound.x, z - P.mound.z));
+  /* the grazed lawn the hunt crosses, open towards the cover mound */ const lawn = lawnK(x, z); m *= lerp(0.24, 1, sstep(0.75, 1.35, lawn + fbm(x * 0.06, z * 0.06, 2, 51) * 0.5));
   return m * lerp(0.35, 1, sstep(-0.22, 0.16, fbm(x * 0.035, z * 0.035, 3, 21)));
 }
 export const bare = (x: number, z: number) => 1 - sstep(0.12, 0.45, grassMask(x, z));

@@ -6,7 +6,7 @@ export const PROP_NAMES = [
   // café & interior
   'cafe-table', 'cafe-chair', 'umbrella', 'planter', 'planter-box', 'aframe-sign', 'espresso-machine', 'grinder', 'coffee-roaster', 'coffee-sack', 'coffee-bag', 'pour-over', 'cup-stack', 'pastry-case', 'counter', 'bar-stool', 'menu-board', 'bookshelf', 'record-player', 'vinyl-crate', 'vinyl-record', 'laptop', 'book-stack', 'sofa', 'armchair', 'stool', 'coffee-table', 'dining-table', 'wood-chair', 'rug', 'pendant-lamp', 'edison-bulb', 'floor-lamp', 'neon-sign', 'picture-frame', 'potted-plant', 'typewriter', 'film-rolls', 'plant-hanging', 'radio', 'fridge', 'candle', 'vase-flowers',
   // market & festival
-  'market-stall', 'food-stall', 'crate', 'crate-fruit', 'barrel', 'barrel-table', 'cooler', 'string-lights', 'paper-lantern', 'tent', 'picnic-table', 'banner', 'flag', 'bunting', 'wok-station', 'grill', 'gas-bottle', 'steamer-basket', 'plastic-stool', 'folding-table', 'ice-display', 'balloons', 'hay-bale', 'portable-toilet', 'generator',
+  'market-stall', 'food-stall', 'food-truck', 'crate', 'crate-fruit', 'barrel', 'barrel-table', 'cooler', 'string-lights', 'paper-lantern', 'tent', 'picnic-table', 'banner', 'flag', 'bunting', 'wok-station', 'grill', 'gas-bottle', 'steamer-basket', 'plastic-stool', 'folding-table', 'ice-display', 'balloons', 'hay-bale', 'portable-toilet', 'generator',
   // stage & music
   'speaker', 'line-array', 'stage-monitor', 'stage-truss', 'stage-light', 'moving-head', 'led-wall', 'mic-stand', 'guitar', 'bass-guitar', 'drum-kit', 'keyboard', 'guitar-amp', 'mixing-desk', 'flight-case', 'cable-coil', 'crowd-barrier',
   // press & protest & emergency

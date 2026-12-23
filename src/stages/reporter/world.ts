@@ -6,6 +6,7 @@ import { mat, makeTexture, signTexture } from '../../kits/materials';
 import { instancedProp, prop, type PropName, type PropOpts } from '../../kits/props';
 import { createVehicle, type Vehicle } from '../../kits/vehicles';
 import { scatter } from '../../kits/vegetation';
+import { Cull, type Zone } from './zones';
 import { createHuman } from '../../kits/human'; import { createAnimal } from '../../kits/animals';
 
 export const Y0 = 0.14, TERRACE = 1.34, FOUNTAIN = { x: 12, z: 6, r: 4.4 }, FIRE = { x: 71, z: 13 };
@@ -29,14 +30,14 @@ export function ground(x: number, z: number): number {
 export interface World { vehicles: { engine: Vehicle; ambulance: Vehicle; van: Vehicle; police: Vehicle }; update(dt: number, cam: THREE.Vector3): void; hall: THREE.Box3; statue: THREE.Object3D; statueBox: THREE.Box3; fireBox: THREE.Box3; fireLight: THREE.PointLight; doorLight: THREE.PointLight }
 
 export async function buildWorld(ctx: StageContext): Promise<World> {
-  const { scene, colliders: col, quality } = ctx, rng = new Rng('assembly-square'); const S = new THREE.Group(); S.name = 'static';
+  const { scene, colliders: col, quality } = ctx, rng = new Rng('assembly-square'); const S = new THREE.Group(); S.name = 'static'; const cull = new Cull(), ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   const put = (o: THREE.Object3D, x: number, y: number, z: number, yaw = 0) => { o.position.set(x, y, z); o.rotation.y = yaw; S.add(o); return o; };
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, yaw = 0, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; put(o, x, y, z, yaw); return o; };
   const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, yaw = 0, cast = true) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y + h / 2, z, yaw, cast);
 
   // ---------- ground ----------
   await ctx.progress(0.04, 'Closing the roads');
-  const pave = mat('paving', { color: 0x8f8a80, scale: 2.4, worldUV: true, wet: 0.16 }), slab = mat('paving', { color: 0xa39c8e, scale: 1.6, worldUV: true, wet: 0.1 }), cobble = mat('cobble', { color: 0x5f5a53, scale: 2.2, worldUV: true, wet: 0.22 }), kerb = mat('concrete', { color: 0x9b968c, scale: 1.5 }), stone = mat('ashlar', { color: 0xb8ae9a, scale: 2.4 }), smooth = mat('concrete', { color: 0xbdb4a2, scale: 2 });
+  const pave = mat('paving', { color: 0x77726a, scale: 2.4, worldUV: true, wet: 0.16 }), slab = mat('paving', { color: 0x968e80, scale: 1.6, worldUV: true, wet: 0.1 }), cobble = mat('cobble', { color: 0x5f5a53, scale: 2.2, worldUV: true, wet: 0.22 }), kerb = mat('concrete', { color: 0x9b968c, scale: 1.5 }), stone = mat('ashlar', { color: 0xb8ae9a, scale: 2.4 }), smooth = mat('concrete', { color: 0xbdb4a2, scale: 2 });
   const plane = (x0: number, x1: number, z0: number, z1: number, y: number, m: THREE.Material) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); return mesh(g, m, (x0 + x1) / 2, y, (z0 + z1) / 2, 0, false); };
   plane(-30, 30, -70, 30, Y0, pave);
   // paving pattern: a pale processional way, bands and a ring round the fountain (each a few mm proud)
@@ -45,8 +46,8 @@ export async function buildWorld(ctx: StageContext): Promise<World> {
   for (const s of [-1, 1]) box(0.3, Y0 + 0.012, 100, kerb, s * 29.86, 0, -20, 0, false); box(60, Y0 + 0.012, 0.3, kerb, 0, 0, 29.86, 0, false);
   // roads
   const road = (len: number, w: number, x: number, z: number, yaw: number, o: object) => put(createRoad({ length: len, width: w, rng: rng.fork(x + z), ...o }), x, 0, z, yaw);
-  road(108, 8, -34, -16, 0, { center: 'dashed', wet: 0.3, crosswalks: [40], drains: true }); road(108, 8, 34, -16, 0, { center: 'dashed', wet: 0.3, crosswalks: [-7], drains: true }); road(60, 8, 0, 34, Math.PI / 2, { center: 'dashed', wet: 0.3, crosswalks: [-14, 18] });
-  road(46, 8, -14, 61, 0, { center: 'dashed', wet: 0.32, manholes: 3 }); road(72, 8, 74, 6, Math.PI / 2, { center: 'none', wet: 0.55, manholes: 4, patches: 6, surface: 'asphalt' }); road(40, 8, -58, -13, Math.PI / 2, { center: 'dashed', wet: 0.3 }); road(110, 10, -10, 79, Math.PI / 2, { center: 'dashed', wet: 0.3 });
+  road(108, 8, -34, -16, 0, { center: 'dashed', patches: 0, wet: 0.3, crosswalks: [40], drains: true }); road(108, 8, 34, -16, 0, { center: 'dashed', patches: 0, wet: 0.3, crosswalks: [-7], drains: true }); road(60, 8, 0, 34, Math.PI / 2, { center: 'dashed', patches: 0, wet: 0.3, crosswalks: [-14, 18] });
+  road(46, 8, -14, 61, 0, { center: 'dashed', patches: 0, wet: 0.32, manholes: 3 }); road(72, 8, 74, 6, Math.PI / 2, { center: 'none', wet: 0.55, manholes: 4, patches: 2, surface: 'asphalt' }); road(40, 8, -58, -13, Math.PI / 2, { center: 'dashed', patches: 0, wet: 0.3 }); road(110, 10, -10, 79, Math.PI / 2, { center: 'dashed', patches: 0, wet: 0.3 });
   plane(-80, 110, 38, 100, -0.03, mat('asphalt', { color: 0x4a4a4b, scale: 4, worldUV: true, wet: 0.3 })); plane(-90, -38, -72, 38, -0.03, mat('asphalt', { color: 0x4a4a4b, scale: 4, worldUV: true, wet: 0.3 })); plane(38, 125, -72, 38, -0.03, mat('asphalt', { color: 0x4a4a4b, scale: 4, worldUV: true, wet: 0.3 }));
   const walk = (len: number, w: number, x: number, z: number, yaw: number, side: 1 | -1) => put(createSidewalk({ length: len, width: w, side, surface: 'paving', wet: 0.18, rng: rng.fork(x * 3 + z) }), x, 0, z, yaw);
   walk(47, 3, -38, 14.5, 0, -1); walk(53, 3, -38, -43.5, 0, -1); walk(28, 3, 38, 24, 0, 1); walk(69, 3, 38, -35.5, 0, 1);
@@ -67,7 +68,10 @@ export async function buildWorld(ctx: StageContext): Promise<World> {
 
   // ---------- facades ----------
   await ctx.progress(0.24, 'Building the square');
-  const W2 = Math.PI / 2; let bi = 0; const build = (x: number, z: number, yaw: number, o: Partial<BuildingOpts> & { w: number }) => { const b = createBuilding(rng.fork('b' + bi++), { d: 13, floors: 5, style: 'haussmann', detail: 0.5, lit: 0.22, ...o }); const d = (o.d ?? 13) / 2; put(b.group, x + Math.sin(yaw) * d, Y0, z + Math.cos(yaw) * d, yaw); addBuildingColliders(col, b); return b; };
+  const W2 = Math.PI / 2; let bi = 0; const build = (x: number, z: number, yaw: number, o: Partial<BuildingOpts> & { w: number }) => { const b = createBuilding(rng.fork('b' + bi++), { d: 13, floors: 5, style: 'haussmann', detail: 0.42, lit: 0.22, ...o }); const d = (o.d ?? 13) / 2; put(b.group, x + Math.sin(yaw) * d, Y0, z + Math.cos(yaw) * d, yaw); addBuildingColliders(col, b);
+    if (Math.abs(x) === 41 ? [-10, 20, 1, -27.5].includes(z) : z === 41 && x < 5) b.group.userData.zone = 'always';
+    if (!(x === 41 && z < 38)) { const bb = new THREE.Box3().setFromObject(b.group), s = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3()); b.group.traverse(q => { q.castShadow = false; }); const g = mesh(new THREE.BoxGeometry(Math.max(1, s.x - 1.6), s.y - 0.8, Math.max(1, s.z - 1.6)), ghost, c.x, c.y - 0.4, c.z); g.receiveShadow = false; g.userData.zone = b.group.userData.zone; } // facades in open shade only need a silhouette to cast
+    return b; };
   const C = [0xd6c7a6, 0xcdbb98, 0xdccfb4, 0xc7b797, 0xd2c5ae];
   // west (faces +X)
   build(-41, -61.5, -W2, { w: 17, color: C[0], detail: 0.35 }); build(-41, -44.5, -W2, { w: 17, color: C[1], floors: 6 }); build(-41, -27.5, -W2, { w: 17, color: C[2], sides: { right: true, left: true } });
@@ -97,13 +101,13 @@ export async function buildWorld(ctx: StageContext): Promise<World> {
 
   // ---------- street furniture ----------
   await ctx.progress(0.54, 'Parking the news van');
-  const many = (n: PropName, t: [number, number, number][], o: PropOpts = {}, r = 0.2, h = 3) => { const M = t.map(([x, z, yaw]) => new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, z), z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(1, 1, 1))); scene.add(instancedProp(n, M, rng.fork(n), o)); if (r > 0) for (const [x, z] of t) col.circle(x, z, r, 0, h); };
+  const many = (n: PropName, t: [number, number, number][], o: PropOpts = {}, r = 0.2, h = 3) => { const lamp = ['street-lamp', 'cafe-chair', 'trash-bin', 'barrier', 'cone', 'bike-rack'].includes(n); const M = t.map(([x, z, yaw]) => new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, z), z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(1, 1, 1))); { const g = instancedProp(n, M, rng.fork(n), o); if (lamp) g.traverse(q => { q.castShadow = false; }); scene.add(g); } if (r > 0) for (const [x, z] of t) col.circle(x, z, r, 0, h); };
   many('street-lamp', [[-28.6, -14, 0], [-28.6, 8, 0], [-28.6, 26, 0], [28.6, -12, 0], [28.6, 17, 0], [28.6, 27.5, 0], [-6, 28.6, 0], [16, 28.6, 0], [-19.4, 50, 0], [-8.6, 58, 0], [55, 0.4, 0], [87, 0.4, 0]], { lit: false }, 0.14, 6);
   many('bench', [[-25.6, -10.2, -W2], [-25.6, 3, -W2], [-25.6, 14, -W2], [25.6, 22, W2], [25.6, -6, W2], [7.5, 15.5, Math.PI + 0.4], [18.2, 13.6, Math.PI - 0.7]], {}, 0, 1); for (const [x, z] of [[-25.6, -10.2], [-25.6, 3], [-25.6, 14], [25.6, 22], [25.6, -6]]) col.box(x, z, 0.35, 0.95, 0, 0, 0.95); for (const [x, z, a] of [[7.5, 15.5, 0.4], [18.2, 13.6, -0.7]]) col.box(x, z, 0.95, 0.35, a, 0, 0.95);
   many('trash-bin', [[-27, 6, 0], [27, -2, 0], [-4.5, 27.6, 0], [50, 0.2, 0]], {}, 0.3, 1.1); many('planter', [[-15.2, -23.8, 0], [15.2, -23.8, 0], [-39.8, 6.2, 0], [-39.8, -4.6, 0], [39.8, 15, 0]], {}, 0.35, 1);
   many('bollard', [-24, -21, 21, 24, 27].map(x => [x, 29.3, 0] as [number, number, number]).concat([[29.3, 1.8, 0], [29.3, 4.6, 0], [29.3, 7.4, 0], [29.3, 10.2, 0]]), {}, 0.12, 1);
   many('cafe-table', [[-39.6, 1.8, 0], [-39.6, -0.4, 0.4], [-39.6, 4, 0.2]], {}, 0.38, 0.8); many('cafe-chair', [[-39.6, 2.6, 0], [-39.6, 1.0, Math.PI], [-39.6, 0.35, 0.2], [-39.5, -1.2, Math.PI], [-39.6, 4.8, 0], [-39.6, 3.2, Math.PI]], {}, 0, 1);
-  many('barrier', [[-19.4, 71.4, 0], [-8.6, 71.4, 0], [-12, 37, 0.1], [47.2, 0.6, W2], [47.2, 11.4, W2], [103, 1.4, W2], [103, 4.2, W2], [103, 7, W2], [103, 10, W2], [103, 12.2, W2], [-34, -68, 0], [34, -68, 0], [-32, -68, 0], [32, -68, 0], [-36, -68, 0], [36, -68, 0]], {}, 0, 1); for (const [x, z] of [[-19.4, 71.4], [-8.6, 71.4], [-12, 37]]) col.box(x, z, 0.9, 0.3, 0, 0, 1.1); for (const [x, z] of [[47.2, 0.6], [47.2, 11.4]]) col.box(x, z, 0.3, 0.9, 0, 0, 1.1);
+  many('barrier', [[-19.4, 71.4, 0], [-8.6, 71.4, 0], [-8.8, 36.4, 0.35], [47.2, 0.6, W2], [47.2, 11.4, W2], [103, 1.4, W2], [103, 4.2, W2], [103, 7, W2], [103, 10, W2], [103, 12.2, W2], [-34, -68, 0], [34, -68, 0], [-32, -68, 0], [32, -68, 0], [-36, -68, 0], [36, -68, 0]], {}, 0, 1); for (const [x, z] of [[-19.4, 71.4], [-8.6, 71.4], [-8.8, 36.4]]) col.box(x, z, 0.9, 0.3, 0, 0, 1.1); for (const [x, z] of [[47.2, 0.6], [47.2, 11.4]]) col.box(x, z, 0.3, 0.9, 0, 0, 1.1);
   many('police-barrier', [[-15.4, -17.2, 0], [-12.6, -17.2, 0], [-5.4, -17.2, 0], [1.6, -17.2, 0], [47.2, 3.4, W2], [47.2, 8.8, W2], [-61, -16.2, W2], [-61, -9.8, W2]], {}, 0, 1); for (const x of [-15.4, -12.6, -5.4, 1.6]) col.box(x, -17.2, 1.2, 0.25, 0, 0, 1.05); for (const z of [3.4, 8.8]) col.box(47.2, z, 0.25, 1.2, 0, 0, 1.05);
   many('cone', [[46.6, 5.4, 0], [46.6, 6.9, 0], [66.2, 10.6, 0], [63.9, 10.4, 0.3], [79.4, 10.5, 0.1], [22.2, -9.5, 0], [27.2, -9.3, 0.5]], {}, 0.18, 0.7); many('newspaper-box', [[-5.6, 39.4, 0], [-4.7, 39.4, 0]], {}, 0.35, 1.2); many('bike-rack', [[27.4, 12, 0]], {}, 0.4, 0.9);
   const kiosk = prop('phone-booth', rng.fork('ph')); put(kiosk, 27.4, Y0, -17, -W2); col.box(27.4, -17, 0.5, 0.5, 0, 0, 2.5);
@@ -114,19 +118,21 @@ export async function buildWorld(ctx: StageContext): Promise<World> {
   const tr = scatter('plane', [[-25.4, -13], [-25.4, -2.6], [-25.4, 8.6], [-25.4, 20], [25.4, -0.5], [25.4, 9.5], [25.4, 17]].map(([x, z], i) => ({ x, y: Y0, z, yaw: i * 1.7, scale: 0.92 + (i % 3) * 0.09 })), { height: 9.5, variants: 2, foliage: 0.72, seed: 5, lodBias: quality.level === 'low' ? 0.6 : 0.8, leafColors: [0x6d7f3a, 0x7f8a3c, 0x9a8f3e] }) as unknown as { object: THREE.Object3D; update(dt: number, c?: THREE.Vector3): void }; scene.add(tr.object); for (const [x, z] of [[-25.4, -13], [-25.4, -2.6], [-25.4, 8.6], [-25.4, 20], [25.4, -0.5], [25.4, 9.5], [25.4, 17]]) col.circle(x, z, 0.36, 0, 4);
 
   // ---------- vehicles ----------
-  const car = (k: Parameters<typeof createVehicle>[0], x: number, z: number, yaw: number, o: object = {}) => { const v = createVehicle(k, rng.fork(k + x), o); v.root.position.set(x, ground(x, z), z); v.root.rotation.y = yaw; scene.add(v.root); col.box(x, z, v.width / 2, v.length / 2, yaw, 0, v.height); return v; };
+  const car = (k: Parameters<typeof createVehicle>[0], x: number, z: number, yaw: number, o: object = {}) => { const v = createVehicle(k, rng.fork(k + x), o); v.root.position.set(x, ground(x, z), z); v.root.rotation.y = yaw; (('lite' in o) ? S : scene).add(v.root); col.box(x, z, v.width / 2, v.length / 2, yaw, 0, v.height); return v; };
   const engine = car('firetruck', 59.6, 4.2, W2); engine.setLights(true, false, true); const ambulance = car('ambulance', 91.5, 3.6, W2); ambulance.setLights(false, false, true); const van = car('news-van', 25.4, -13, 0.12); van.setLights(false, false); const police = car('police', -33.2, -24, 0.05); police.setLights(false, false, true);
   car('sedan', -36.9, 20, 0, { lite: true }); car('suv', -36.9, 27, 0, { lite: true, color: 0x3a4650 }); car('vintage-car', 36.9, 24, Math.PI, { lite: true }); car('sedan', 36.9, -22, Math.PI, { lite: true, color: 0x5a2326 }); car('sedan', 36.9, -30, Math.PI, { lite: true, color: 0xb9bcbc }); car('suv', -36.9, -40, 0, { lite: true, color: 0x2b2e31 });
   // hoses along Tanner Street
   { const hoseM = mat('fabric', { color: 0xd8cba6, scale: 0.4 }); const hose = (p: [number, number, number][]) => { const c = new THREE.CatmullRomCurve3(p.map(q => new THREE.Vector3(...q))); const g = new THREE.TubeGeometry(c, p.length * 14, 0.042, 8); mesh(g, hoseM, 0, 0, 0); }; hose([[62, 0.7, 5.5], [62.6, 0.1, 6.2], [63.6, 0.045, 7.8], [65.4, 0.045, 8.9], [66.6, 0.05, 7.9], [66.2, 0.045, 6.6], [65.4, 0.2, 6.3], [65.5, 0.85, 6.55], [66.0, 1.08, 6.9]]); hose([[63.7, 0.7, 3.9], [64.6, 0.08, 4.0], [67.5, 0.045, 4.6], [71, 0.045, 3.4], [73.6, 0.045, 4.0], [74.4, 0.06, 5.4], [74.3, 0.5, 6.0], [74.0, 0.95, 6.5], [73.7, 1.08, 6.8]]); }
 
-  await ctx.progress(0.6, 'Merging the masonry'); batch(S, { cell: 60 }); scene.add(S);
+  await ctx.progress(0.6, 'Merging the masonry'); { // one batch per street, so that a street that cannot be seen costs nothing
+    const Z: Record<string, THREE.Group> = {}; const bb = new THREE.Box3(), c = new THREE.Vector3(); S.updateMatrixWorld(true); for (const o of [...S.children]) { bb.setFromObject(o).getCenter(c); const wide = bb.max.x - bb.min.x > 90 || bb.max.z - bb.min.z > 90; const k: Zone = o.userData.zone ?? (wide ? 'always' : c.x > 46 && bb.min.x > 37 && c.z > -14 && c.z < 27 ? 'east' : c.x < -46 && bb.max.x < -37 && bb.min.x < -56 && Math.abs(c.z + 13) < 60 ? 'west' : c.z > 52 && bb.min.z > 40 ? 'south' : 'square'); delete o.userData.zone; if (!Z[k]) { Z[k] = new THREE.Group(); Z[k].name = 'static-' + k; } Z[k].add(o); }
+    for (const [k, g] of Object.entries(Z)) { batch(g, { cell: k === 'west' || k === 'south' ? 36 : 200 }); scene.add(g); g.updateMatrixWorld(true); cull.addAll(g, k as Zone); } for (const v of [engine, ambulance]) cull.add(v.root, 'east'); }
   const sky = createSkyline(rng.fork('sky'), { radius: 170, count: 150, minH: 16, maxH: 54, depth: 160, color: 0x9a968e }); scene.add(sky);
   // end-of-street haze is handled by fog; lights at the fire
   const fireLight = new THREE.PointLight(0xff7a2a, 90, 26, 2); fireLight.position.set(71, 3.2, 11.2); const doorLight = new THREE.PointLight(0xff8a3a, 60, 14, 2); doorLight.position.set(71, 2.2, 16); scene.add(fireLight, doorLight);
-  const hallBox = new THREE.Box3(new THREE.Vector3(-22, TERRACE, -52), new THREE.Vector3(22, TERRACE + 17.6, -38));
+  const hallBox = new THREE.Box3(new THREE.Vector3(-22, TERRACE, -37.8), new THREE.Vector3(22, TERRACE + 15.6, -37.4));
   return { vehicles: { engine, ambulance, van, police }, hall: hallBox, statue, statueBox: new THREE.Box3(new THREE.Vector3(FOUNTAIN.x - 1.1, Y0 + 0.6, FOUNTAIN.z - 1.1), new THREE.Vector3(FOUNTAIN.x + 1.1, Y0 + 6.1, FOUNTAIN.z + 1.1)), fireBox: new THREE.Box3(new THREE.Vector3(64.4, 0.2, 12.4), new THREE.Vector3(77.6, 9.4, 13.4)), fireLight, doorLight,
-    update(dt, cam) { tr.update(dt, cam); for (const v of [engine, ambulance, police]) if (Math.abs(v.root.position.x - cam.x) < 90) v.update(dt, 0); } };
+    update(dt, cam) { cull.update(cam); tr.update(dt, cam); for (const v of [engine, ambulance, police]) if (Math.abs(v.root.position.x - cam.x) < 90) v.update(dt, 0); } };
 }
 function balustrade(S: THREE.Group, m: THREE.Material, x: number, z: number, len: number, y: number) { const top = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 0.34), m); top.position.set(x + len / 2, y + 0.86, z); top.castShadow = top.receiveShadow = true; S.add(top); posts(S, m, Math.round(len / 0.3), i => [x + 0.15 + i * 0.3, z], y); }
 function balustradeZ(S: THREE.Group, m: THREE.Material, x: number, z: number, len: number, y: number) { const top = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, len), m); top.position.set(x, y + 0.86, z + len / 2); top.castShadow = top.receiveShadow = true; S.add(top); posts(S, m, Math.round(len / 0.3), i => [x, z + 0.15 + i * 0.3], y); }

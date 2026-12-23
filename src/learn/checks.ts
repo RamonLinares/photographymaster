@@ -151,10 +151,10 @@ export function exposureOk(m: PhotoMeta, tol = 0.8): CheckResult { const e = m.e
 /** Dark subject against a brighter background. Tag optional. */
 export function silhouette(m: PhotoMeta, tag?: Tag): CheckResult {
   const h = mainOf(m, tag); if (!h || tag && !matches(h, tag)) return no(`I can't find ${tag ? `the ${nice(tag)}` : 'a shape'} against the light.`);
-  const dark = m.meanLuma < 0.46 && (m.exposureError <= -0.6 || m.clippedLow > 0.12); if (!dark) return no('There is still detail in the shadows. Expose for the bright sky: two or three stops under the subject.'); if (m.contrast < 0.13) return no('It is dark, but there is no bright background to cut the shape out. Put the light behind your subject.');
+  const dark = m.meanLuma < 0.46 && (m.exposureError + m.ev <= -0.6 || m.clippedLow > 0.12); if (!dark) return no('There is still detail in the shadows. Expose for the bright sky: two or three stops under the subject.'); if (m.contrast < 0.13) return no('It is dark, but there is no bright background to cut the shape out. Put the light behind your subject.');
   return h.coverage < 0.004 ? no('The shape is tiny. Get closer or zoom in so the outline can be read.') : ok('A clean silhouette: all shape, no distraction.');
 }
-export const isSilhouette = (m: PhotoMeta) => m.exposureError <= -0.6 && silhouette(m).ok;
+export const isSilhouette = (m: PhotoMeta) => m.exposureError + m.ev <= -0.6 && silhouette(m).ok;
 /** any of the light tags ('golden','backlit','neon'...) on a visible hit */
 export const lit = (m: PhotoMeta, tag: Tag): CheckResult => m.hits.some(h => h.occlusion < 0.7 && matches(h, tag)) ? ok(`Lovely use of ${nice(tag)} light.`) : no(`Look for ${nice(tag)} light on your subject first.`);
 
@@ -177,4 +177,4 @@ export const scoreAtLeast = (s: PhotoScore, n: number): CheckResult => s.total >
 /** plain condition with your own words */
 export const when = (cond: boolean, fail: string, praise = 'Nice touch.'): CheckResult => cond ? ok(praise) : no(fail);
 export function all(...r: CheckResult[]): CheckResult { const f = r.find(x => !x.ok); if (f) return no(f.why); const p = [...new Set(r.map(x => x.why))]; return ok(p.length > 2 ? `${p[0]} ${p[p.length - 1]}` : p.join(' ') || 'Well done.'); }
-export function any(...r: CheckResult[]): CheckResult { const g = r.find(x => x.ok); return g ? ok(g.why) : no(r[0]?.why ?? 'Not quite yet.'); }
+export function any(...r: CheckResult[]): CheckResult { const g = r.find(x => x.ok); return g ? ok(g.why) : no(r.length > 1 ? r.map(x => x.why.replace(/\.$/, '')).join(', or: ') + '.' : r[0]?.why ?? 'Not quite yet.'); }

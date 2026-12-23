@@ -1,11 +1,11 @@
 import * as THREE from 'three'; import { Rng } from '../core/rng';
 import { PROP_NAMES, type PropName } from './props/names'; import type { PropOpts, Defs } from './props/ctx';
-import { street } from './props/street'; import { personal } from './props/personal'; import { interior } from './props/interior'; import { festival } from './props/festival'; import { news } from './props/news';
+import { foodTruck } from './vehicles/foodtruck'; import { street } from './props/street'; import { personal } from './props/personal'; import { interior } from './props/interior'; import { festival } from './props/festival'; import { news } from './props/news';
 export { PROP_NAMES, type PropName, type PropOpts };
 import { createCamera3D } from './props/camera3d'; import { CAMERAS } from '../data/cameras'; import { LENSES } from '../data/lenses';
 export { createCamera3D };
 const cameraBody: Defs = { 'camera-body': ({ r, o }) => { const pool = CAMERAS.filter(c => o.variant === undefined ? !['phone', 'action'].includes(c.cls) : true), c = o.variant === undefined ? r.pick(pool) : pool[o.variant % pool.length]; const ls = LENSES.filter(l => c.fixedLens ? l.id === c.fixedLens : l.length < 120 && l.mounts.some(m => c.mounts.includes(m))); const g = createCamera3D(c, r.pick(ls.length ? ls : LENSES)); const w = new THREE.Group(); w.name = 'camera-body'; const y = new THREE.Box3().setFromObject(g).min.y; g.position.y = -y; w.add(g); return w; } };
-const defs: Defs = { ...cameraBody, ...street, ...personal, ...interior, ...festival, ...news };
+const defs: Defs = { ...cameraBody, 'food-truck': foodTruck, ...street, ...personal, ...interior, ...festival, ...news };
 /** Build one prop. Base at y=0, front faces -Z. `userData`: lights[], setLit(on, group?), lightPos/lightColor/lightIntensity/lightDir, seat, ... */
 export function prop(name: PropName, rng?: Rng, o: PropOpts = {}): THREE.Group {
   const f = defs[name]; if (f) return f({ r: rng ?? new Rng(name), o });

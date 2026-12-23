@@ -8,7 +8,7 @@ export const TIER1 = { rows: 24, d0: 0.7, dd: 0.8, h0: 0.95, dh: 0.42 }, TIER2 =
 export const TUNNEL = { hw: 3, h: 3.1, z1: 58 }, STAIR = { x: 27, hw: 1.15, z0: 42.6 }, GANTRY = { x0: 22, x1: 32, row: 15 };
 export const rowD = (k: number) => TIER1.d0 + k * TIER1.dd, rowH = (k: number) => TIER1.h0 + k * TIER1.dh;
 export const GANTRY_Z = IZ + rowD(GANTRY.row), GANTRY_H = rowH(GANTRY.row);
-/** corner scaffold */ export const DECK = { x: -57.6, z: 38.6, h: 1.4, hs: 1.5 };
+/** corner scaffold */ export const DECK = { x: -57.6, z: 38.6, h: 1.4, hs: 1.5, run: 2.2 };
 export const HOME = { name: 'MARROWDALE', short: 'MAR', shirt: 0xb3141f, trim: 0xf4f1ea, shorts: 0xf1efe9, css: '#c4141f' }, AWAY = { name: 'VANTRY', short: 'VAN', shirt: 0x1f57b8, trim: 0xf4f6fa, shorts: 0x10214a, css: '#1f57b8' };
 export interface Station { x: number; z: number; nx: number; nz: number; /** arc length at d = 0 */ s: number; /** true inside a corner */ arc: boolean }
 /** stations around the inner rounded rectangle, counter-clockwise seen from above starting at the middle of the main stand */
@@ -28,6 +28,7 @@ export function groundAt(x: number, z: number) {
     if (x > GANTRY.x0 && x < GANTRY.x1 && z > GANTRY_Z - 0.1 && z < GANTRY_Z + 3.2) return GANTRY_H;
     if (Math.abs(x - STAIR.x) < STAIR.hw + 0.1 && z < GANTRY_Z) return Math.max(0, (z - STAIR.z0) / (GANTRY_Z - STAIR.z0) * GANTRY_H);
   }
+  { const dx = x - DECK.x, dz = Math.abs(z - DECK.z); if (Math.abs(dx) <= DECK.hs + 0.05 && dz <= DECK.hs) return DECK.h; if (dx > 0 && dx < DECK.hs + DECK.run && dz < 0.75) return DECK.h * (1 - (dx - DECK.hs) / DECK.run); }
   const d = bowlD(x, z); if (d < 0.15) return 0; if (d < rowD(TIER1.rows)) return rowH(Math.max(0, Math.floor((d - TIER1.d0) / TIER1.dd + 0.5))); return 14;
 }
 export const v2yaw = (dx: number, dz: number) => Math.atan2(-dx, -dz);

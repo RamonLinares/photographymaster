@@ -1,0 +1,80 @@
+/** Larkspur Lake: geography. x = east, z = south, lake surface at y = 0. Everything else asks this file where things are. */
+import { fbm, ridged, sstep, clamp, lerp } from '../../kits/veg/noise'; import { erodedFbm } from '../../kits/terrain';
+export type P2 = [number, number]; export { sstep, clamp, lerp, fbm };
+export const LAKE = { x: 0, z: -62, rx: 78, rz: 50 };
+/** < 1 = water */
+export const lakeD = (x: number, z: number) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) + fbm(x * 0.022 + 3, z * 0.022, 3, 21) * 0.24;
+export const ISLET = { x: 21, z: -66, r: 6.5 };
+// ---------- polylines ----------
+/** Catmull-Rom through the points, ~1.6 m steps */
+export function smoothLine(p: P2[], step = 1.6): P2[] { const o: P2[] = []; for (let i = 0; i < p.length - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)], n = Math.max(1, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / step)); for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map(j => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3)) as P2); } } o.push(p[p.length - 1]); return o; }
+/** distance to a polyline, parameter (index + fraction) and side (+ = left of travel seen from above with z down) */
+export function near(l: P2[], x: number, z: number) { let bd = 1e18, bi = 0, side = 1; for (let i = 0; i < l.length - 1; i++) { const [ax, az] = l[i], dx = l[i + 1][0] - ax, dz = l[i + 1][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)), ex = x - ax - dx * t, ez = z - az - dz * t, d = ex * ex + ez * ez; if (d < bd) { bd = d; bi = i + t; side = dx * ez - dz * ex > 0 ? -1 : 1; } } return { d: Math.sqrt(bd), u: bi, side }; }
+export const TRAILS: P2[][] = ([
+  [[66, 0], [40, -1], [17, 0], [-6, 4], [-30, 3], [-52, -8], [-67, -25], [-80, -46], [-88, -64], [-95, -80], [-95.6, -84.6]],
+  [[-90.4, -96.4], [-80, -104], [-67, -108], [-55, -109]],
+  [[-95, -80], [-106, -85], [-116, -95]],
+  [[-67, -25], [-90, -21], [-112, -25], [-122, -43], [-112, -61], [-88, -64]],
+  [[-112, -61], [-138, -65], [-157, -82], [-165, -104], [-159, -128], [-140, -146], [-119, -150], [-92, -145], [-70, -137], [-54, -133]],
+  [[-6, 4], [0, 20], [13, 38], [34, 47], [54, 31], [66, 0]], [[6, 2], [6, -9]], [[66, 0], [72, -13], [70, -25]],
+] as P2[][]).map(l => smoothLine(l));
+const TG = { x0: -220, z0: -245, n: 400 }; let tg: Float32Array | null = null;
+/** distance to the nearest trail (1 m grid, bilinear) */
+export function trailD(x: number, z: number) {
+  if (!tg) { tg = new Float32Array(TG.n * TG.n); for (let j = 0; j < TG.n; j++) for (let i = 0; i < TG.n; i++) { let d = 60; const X = TG.x0 + i, Z = TG.z0 + j; for (const l of TRAILS) d = Math.min(d, near(l, X, Z).d); tg[j * TG.n + i] = d; } }
+  const fx = clamp(x - TG.x0, 0, TG.n - 1.001), fz = clamp(z - TG.z0, 0, TG.n - 1.001), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * TG.n + i; return lerp(lerp(tg[k], tg[k + 1], u), lerp(tg[k + TG.n], tg[k + TG.n + 1], u), v);
+}
+// ---------- stream ----------
+export interface SP { x: number; z: number; w: number; y: number }
+export const STREAM: SP[] = [{ x: -112, z: -114.5, w: 9, y: 4 }, { x: -108.5, z: -106, w: 6, y: 3.85 }, { x: -101, z: -97.5, w: 4.4, y: 2.8 }, { x: -93, z: -90.5, w: 4.2, y: 1.5 }, { x: -83, z: -85.5, w: 4.8, y: 0.5 }, { x: -72, z: -81, w: 7, y: 0.03 }];
+export const UPPER: SP[] = [{ x: -129, z: -190, w: 3.4, y: 27 }, { x: -122, z: -166, w: 3.2, y: 21 }, { x: -118.5, z: -149, w: 3.4, y: 18.3 }, { x: -114, z: -130, w: 3.4, y: 17.5 }, { x: -112.4, z: -120.2, w: 3.6, y: 17.1 }];
+const sl = (s: SP[]) => ({ line: s.map(p => [p.x, p.z] as P2), s }); const LOW = sl(STREAM), UP = sl(UPPER);
+const onStream = (q: { line: P2[]; s: SP[] }, x: number, z: number) => { const n = near(q.line, x, z), i = Math.min(q.s.length - 2, Math.floor(n.u)), t = n.u - i; return { d: n.d, y: lerp(q.s[i].y, q.s[i + 1].y, t), w: lerp(q.s[i].w, q.s[i + 1].w, t) }; };
+/** distance from the stream's edge (negative = in the water) */
+export const streamEdge = (x: number, z: number) => { const a = onStream(LOW, x, z), b = onStream(UP, x, z); return Math.min(a.d - a.w / 2, b.d - b.w / 2); };
+// ---------- cliff ----------
+export const CLIFF: P2[] = smoothLine([[-215, -100], [-190, -98], [-165, -104], [-140, -113], [-124, -119], [-112, -120.6], [-98, -121], [-82, -119], [-66, -117], [-50, -120], [-41, -128], [-37, -142], [-40, -170], [-46, -250]], 3);
+const cliffExact = (x: number, z: number) => { const n = near(CLIFF, x, z); return n.d * n.side; };
+const CG = { x0: -240, z0: -260, n: 330, step: 1.5 }; let cg: Float32Array | null = null;
+/** signed distance to the cliff line, + on the plateau. Read from a grid: it is asked for a million times while loading */
+export function cliffS(x: number, z: number) { const u = (x - CG.x0) / CG.step, v = (z - CG.z0) / CG.step; if (u < 0 || v < 0 || u >= CG.n - 1 || v >= CG.n - 1) return cliffExact(x, z); if (!cg) { cg = new Float32Array(CG.n * CG.n); for (let j = 0; j < CG.n; j++) for (let i = 0; i < CG.n; i++) cg[j * CG.n + i] = cliffExact(CG.x0 + i * CG.step, CG.z0 + j * CG.step); } const i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * CG.n + i; return (cg[k] * (1 - f) + cg[k + 1] * f) * (1 - g) + (cg[k + CG.n] * (1 - f) + cg[k + CG.n + 1] * f) * g; }
+export const FALL = { x: -112.3, y: 17.05, z: -119.9, w: 3.3, h: 13.0, yaw: Math.PI + 0.04 };
+// ---------- height ----------
+/** summits: x, z, foot radius, height. Distances from the lake put them 12-18 degrees above the water, so a 24 mm lens holds them and their reflection */
+export const PEAKS: [number, number, number, number][] = [[-105, -700, 330, 262], [-10, -790, 270, 205], [120, -735, 290, 232], [-300, -640, 290, 178], [265, -690, 250, 168], [-470, -520, 300, 190], [410, -600, 280, 150], [-620, -260, 330, 200], [-560, 60, 300, 150], [560, -430, 260, 96], [-330, 420, 300, 110], [40, 560, 320, 105]];
+export function mountain(x: number, z: number) {
+  const r = Math.hypot(x, z + 40); if (r < 165) return 0; const az = Math.atan2(x, -(z + 40)); const g = (c: number, w: number) => { let d = az - c; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.exp(-(d * d) / (w * w)); };
+  const gap = 1 - 0.94 * g(2.06, 0.5), D = (0.42 + 0.5 * g(0, 1.05) + 0.35 * g(-1.6, 0.75)) * gap; const e = erodedFbm(x * 0.0034 + 7.7, z * 0.0034 + 2.1, 8, 5);
+  const wx = x + fbm(x * 0.008, z * 0.008, 4, 31) * 78, wz = z + fbm(x * 0.008, z * 0.008, 4, 47) * 78; let pk = 0; for (const [px, pz, R, H] of PEAKS) { const dx = wx - px, dz = wz - pz, d = Math.hypot(dx, dz) / R; if (d >= 1) continue; const a = Math.atan2(dz, dx), arete = 1 + 0.2 * Math.abs(Math.sin(a * 2.5 + px)) * Math.min(1, d * 5); const t = Math.max(0, 1 - d * arete); pk = Math.max(pk, H * (0.62 * t * t + 0.38 * Math.pow(t, 0.9)) ); }
+  const rg = ridged(x * 0.011, z * 0.011, 5, 7); pk *= 0.8 + 0.34 * rg; // cut couloirs into the faces
+  return sstep(165, 540, r) * D * Math.max(0, e * 330 - 58) + pk * gap + sstep(165, 420, r) * 5 + sstep(30, 110, pk) * (rg - 0.6) * 22;
+}
+export function height(x: number, z: number) {
+  const m = mountain(x, z); if (Math.hypot(x, z + 40) > 330) return 6 + m;
+  const d = lakeD(x, z), out = sstep(1.08, 1.5, d); const tr = 1 - sstep(1, 4, trailD(x, z));
+  let land = 0.22 + 0.75 * sstep(1.02, 1.2, d) + Math.max(0, z + 6) * 0.045 + 10 * sstep(62, 105, z) + 4.4 * Math.exp(-((x - 35) ** 2 / 780 + (z - 49) ** 2 / 330)) + Math.max(0, -x - 72) * 0.075 + Math.max(0, x - 82) * 0.07;
+  land += out * (fbm(x * 0.028, z * 0.028, 3, 4) * 2.6 + fbm(x * 0.13, z * 0.13, 3, 9) * 0.7 * (1 - tr * 0.7)); land += 26 * sstep(-108, -165, z) * sstep(-40, -22, x);
+  const s = cliffS(x, z), w = lerp(1.7, 58, sstep(-134, -168, x)); const top = 17.4 + 8 * sstep(-108, -64, x) + fbm(x * 0.05, z * 0.05, 3, 6) * 1.6 + fbm(x * 0.16, z * 0.16, 3, 11) * 0.5 * (1 - tr) + Math.max(0, -154 - z) * 0.32; const wob = w < 6 ? fbm(x * 0.22, z * 0.22, 3, 2) * 1.8 + fbm(x * 0.075, z * 0.075, 2, 13) * 6 * sstep(4, 11, Math.hypot(x + 112, z + 120)) * sstep(3, 12, Math.hypot(x + 47, z + 131)) : 0;
+  if (w < 6) { const g = sstep(3.5, 9, Math.abs(x + 112)), W = lerp(w, 6.4 + 2.4 * fbm(x * 0.06, z * 0.06, 2, 71), g), u = clamp((s + wob) / W + 0.5), n = 4, q = u * n + fbm(x * 0.09, z * 0.09, 2, 23) * 0.9 * u * (1 - u) * 4, stair = clamp((Math.floor(q) + sstep(0.5, 1, q - Math.floor(q))) / n); land = lerp(land, top, lerp(sstep(0, 1, u), stair, g * 0.85)); } // broken into ledges, sheer at the fall
+  else land = lerp(land, top, sstep(-w / 2, w / 2, s));
+  const bed = -0.05 - 0.42 * sstep(1, 0.95, d) - 3.4 * sstep(0.95, 0.55, d); let h = lerp(bed, land, sstep(0.985, 1.045, d));
+  for (const [q, lo] of [[LOW, true], [UP, false]] as const) { if (lo ? s > 0 : s < -0.6) continue; const k = onStream(q, x, z), hw = k.w / 2; if (k.d < hw * 3 + 3) { const depth = lo && x < -106 ? 0.75 : 0.36; const bank = Math.max(h, k.y + 0.32); h = lerp(bank, h, sstep(hw * 1.5, hw * 3 + 3, k.d)); h = lerp(Math.min(h, k.y - depth), h, sstep(hw * 0.55, hw * 1.12, k.d)); } }
+  { const r = Math.hypot(x - ISLET.x, (z - ISLET.z) * 1.35) / ISLET.r; if (r < 1.6) h = Math.max(h, 1.15 - r * r * 1.5 + fbm(x * 0.4, z * 0.4, 2, 3) * 0.3); }
+  for (const [ex, ez, ey] of [[-90.2, -97, BRIDGE.y - 0.04], [-95.8, -84, BRIDGE.y - 0.04], [6, -7.6, PIER.y - 0.05]]) h = lerp(ey, h, sstep(1.2, 5, Math.hypot(x - ex, z - ez)) * 0.999);
+  return h + m;
+}
+// ---------- inner / outer terrain ----------
+export const INNER = { cx: -25, cz: -50, size: 384, seg: 384 }; export const OUTER = { cx: 0, cz: -40, size: 2700, seg: 360 };
+export const outerHeight = (x: number, z: number) => { const e = INNER.size / 2 - Math.max(Math.abs(x - INNER.cx), Math.abs(z - INNER.cz)); return height(x, z) - 14 * sstep(2, 22, e) - 40 * sstep(24, 60, e); };
+// ---------- decks ----------
+export const PIER = { x: 6, z0: -8.2, z1: -31, w: 1.9, head: 5.2, headD: 3.2, y: 0.62 };
+export const BRIDGE = { x: -93, z: -90.5, len: 13, w: 1.5, yaw: -0.415, y: 2.1, rise: 0.55 };
+export function bridgeLocal(x: number, z: number): P2 { const c = Math.cos(BRIDGE.yaw), s = Math.sin(BRIDGE.yaw), dx = x - BRIDGE.x, dz = z - BRIDGE.z; return [dx * c - dz * s, dx * s + dz * c]; }
+export const bridgeDeck = (lz: number) => BRIDGE.y + BRIDGE.rise * (1 - (lz / (BRIDGE.len / 2)) ** 2);
+export function deckAt(x: number, z: number): number | null {
+  const p = PIER; if (z < p.z0 && z > p.z1 && Math.abs(x - p.x) < p.w / 2 + 0.1) return p.y; if (z <= p.z1 + 0.1 && z > p.z1 - p.headD && Math.abs(x - p.x) < p.head / 2 + 0.1) return p.y;
+  const [lx, lz] = bridgeLocal(x, z); if (Math.abs(lx) < BRIDGE.w / 2 + 0.15 && Math.abs(lz) < BRIDGE.len / 2) return bridgeDeck(lz); return null;
+}
+/** the edge of the walkable world, dressed with boulders, logs and thicket */
+export const EDGE: P2[][] = [[[62, -33], [72, -34], [82, -26], [92, -6], [89, 22], [75, 49], [42, 67], [2, 63], [-34, 58], [-62, 44], [-92, 37], [-128, 27], [-150, 0], [-157, -38], [-182, -76], [-185, -112], [-172, -144], [-142, -166], [-96, -164], [-64, -154], [-44, -143]], [[-45, -96], [-42, -106], [-44, -118]]];
+export const CAMP: P2 = [71, 9]; export const GLADE: P2 = [-116, -34]; export const OVERLOOK: P2 = [-46.5, -130.5];

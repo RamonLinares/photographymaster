@@ -1,7 +1,7 @@
 /** Small deterministic scripting layer: looping segment timelines for people, hand props that follow, level-of-detail stepping. */
 import * as THREE from 'three';
-import { CLIPS, type ClipName, type Expression, type Human } from '../../kits/human';
-import { ground } from './world';
+import { CLIPS, createHuman, type ClipName, type Expression, type Human, type HumanOpts } from '../../kits/human';
+import { ground } from './world'; import { sees, zoneOf } from './zones';
 
 export interface Seg { /** seconds (ignored for walks) */ d?: number; /** walk through these points */ to?: [number, number][]; v?: number; clip?: ClipName; phase?: number; once?: boolean; yaw?: number; ex?: Expression; look?: () => THREE.Vector3 | null; /** on entering */ go?: () => void; tag?: string }
 const v = new THREE.Vector3();
@@ -23,13 +23,24 @@ export class Script {
   update(dt: number) { if (dt <= 0) return; this.step(dt); this.place(1 - Math.exp(-dt * 6)); }
 }
 /** pads the shorter loop so that two scripts stay in step for ever */ export const sync = (a: Script, b: Script) => { const d = a.cycle - b.cycle; (d > 0 ? b : a).pad(Math.abs(d)); };
-/** Steps every skeleton, less often when far away or behind the camera; hides what is out of reach. */
+/** createHuman plus a light copy of the same person that follows the same skeleton and is shown from about 20 m */
+export function makePerson(o: HumanOpts): Human {
+  const h = createHuman(o), f = createHuman({ ...o, lod: 'far' }); let ref: THREE.SkinnedMesh | null = null; h.root.traverse(q => { if (!ref && (q as THREE.SkinnedMesh).isSkinnedMesh) ref = q as THREE.SkinnedMesh; }); const near = ref as THREE.SkinnedMesh | null, list: THREE.SkinnedMesh[] = []; f.root.traverse(q => { if ((q as THREE.SkinnedMesh).isSkinnedMesh) list.push(q as THREE.SkinnedMesh); });
+  if (near) for (const m of list) { m.bind(near.skeleton, m.bindMatrix); m.visible = false; m.userData.light = true; near.parent!.add(m); } return h;
+}
+/** Steps every skeleton, less often when far away; drops eyes, hair and shadows with distance (measured through the lens) and people who cannot be seen at all. */
 export class Cast {
-  list: { h: Human; acc: number; n: number; small: THREE.Object3D[]; far: boolean; range: number }[] = []; private k = 0; private fwd = new THREE.Vector3();
-  add(h: Human, range = 150) { const small: THREE.Object3D[] = []; h.root.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && !m.castShadow) small.push(m); }); this.list.push({ h, acc: this.list.length * 0.001, n: this.list.length % 6, small, far: false, range }); return h; }
-  update(dt: number, cam: THREE.Camera) {
-    this.k++; cam.getWorldDirection(this.fwd); const c = cam.position;
-    for (const e of this.list) { const r = e.h.root; e.acc += dt; if (!r.visible) continue; v.copy(r.position).sub(c); const d = v.length(), behind = v.dot(this.fwd) < -2.5; const every = behind ? (d < 12 ? 3 : 8) : d < 26 ? 1 : d < 48 ? 2 : d < 80 ? 4 : 6; const far = d > 32; if (far !== e.far) { e.far = far; for (const o of e.small) o.visible = !far; } if ((this.k + e.n) % every) continue; e.h.update(Math.min(e.acc, 0.25)); e.acc = 0; }
+  list: { h: Human; acc: number; n: number; parts: { m: THREE.Mesh; small: boolean; cast: boolean; main: boolean; light: boolean }[]; twin: boolean; lod: number; range: number }[] = []; private k = 0; private fwd = new THREE.Vector3();
+  add(h: Human, range = 150) { const parts: Cast['list'][0]['parts'] = []; h.root.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isMesh) parts.push({ m, small: m.isSkinnedMesh && !m.castShadow, cast: m.castShadow, main: false, light: !!m.userData.light }); }); const twin = parts.some(p => p.light); for (const w of [false, true]) { let top = 0, best: (typeof parts)[0] | null = null; for (const p of parts) { const n = p.m.geometry.index?.count ?? 0; if (p.light === w && p.cast && (p.m as THREE.SkinnedMesh).isSkinnedMesh && n > top) { top = n; best = p; } } if (best) best.main = true; } this.list.push({ h, acc: this.list.length * 0.001, n: this.list.length % 6, parts, twin, lod: -1, range }); return h; }
+  /** small things a person carries: only drawn close by */ extra(h: Human, o: THREE.Object3D) { const e = this.list.find(q => q.h === h); o.traverse(q => { const m = q as THREE.Mesh; if (m.isMesh) { m.castShadow = false; e?.parts.push({ m, small: true, cast: false, main: false, light: false }); } }); }
+  update(dt: number, cam: THREE.PerspectiveCamera) {
+    this.k++; cam.getWorldDirection(this.fwd); const c = cam.position, zoom = Math.tan(cam.fov * 0.00873) / 0.6, cone = Math.cos(Math.min(1.5, Math.atan(Math.tan(cam.fov * 0.00873) * 2.0) + 0.06));
+    for (const e of this.list) {
+      const r = e.h.root; e.acc += dt; if (!r.visible) continue; v.copy(r.position).sub(c); v.y = 0; const d = v.length(), q = d * Math.min(1, zoom), out = d > 3 && v.dot(this.fwd) / d < cone - 1.6 / d; // out of frame: may still throw a shadow into it
+      const lod = !sees(c, zoneOf(r.position.x, r.position.z), r.position.x, r.position.z, 1.2) || (out && d > 16) || d > e.range ? 4 : q < 9 ? 0 : q < 20 ? 1 : q < 46 ? 2 : 3;
+      if (lod !== e.lod) { e.lod = lod; for (const p of e.parts) { const skin = (p.m as THREE.SkinnedMesh).isSkinnedMesh; p.m.visible = lod < 4 && !(p.small && lod >= 2) && (!skin || !e.twin || p.light === lod >= 2); p.m.castShadow = p.cast && (lod === 0 || p.main && lod < 3); } }
+      const every = lod === 4 ? 10 : out ? 5 : q < 26 ? 1 : q < 48 ? 2 : 4; if ((this.k + e.n) % every) continue; e.h.update(Math.min(e.acc, 0.25)); e.acc = 0;
+    }
   }
 }
 /** keeps an object in somebody's hand, oriented by the body */

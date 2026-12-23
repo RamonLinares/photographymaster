@@ -61,10 +61,10 @@ vec3 unp(float f){ vec3 c = vec3(floor(f / 65536.), mod(floor(f / 256.), 256.), 
 `;
 const BODY_GLSL = /* glsl */`
 vec4 w0 = who(0), w1 = who(1), w2 = who(2), w3 = who(3), w4 = who(4), w5 = who(5); vBind = position; int slot = int(aB.w + .5), fl = int(w3.x + .5); bool isLong = (fl & 1) != 0, isCap = (fl & 2) != 0, isScarf = (fl & 4) != 0, bare = (fl & 8) != 0, shorts = (fl & 16) != 0, bald = (fl & 32) != 0;
-bool hid = slot == 3 && (bald || isCap && position.y > ${(EYE_Y + 0.062).toFixed(3)}) || slot == 5 && !isLong || slot == 6 && !isCap || slot == 7 && !isScarf;
+bool hid = slot == 3 && bald || slot == 5 && !isLong || slot == 6 && !isCap || slot == 7 && !isScarf;
 float dl = clamp(w3.y / .12, 0., 22.); int di = int(dl); float en = mix(uE[di], uE[di + 1], fract(dl)), kE = smoothstep(w3.z - .1, w3.z + .1, en), tt = uT * w2.x + w1.z;
 mat4 M; if (kE < .004) M = clipM(w1.x, tt, aB); else if (kE > .996) M = clipM(w1.y, tt, aB); else M = clipM(w1.x, tt, aB) * (1. - kE) + clipM(w1.y, tt, aB) * kE;
-vec3 bp = position; if ((slot == 1 || slot == 2) && position.y < 1.4) { bp.z *= 1. + w2.z * .55; bp.x *= 1. + w2.z * .16; } vec3 lp = (M * vec4(bp, 1.)).xyz * w2.y; float yw = w0.w; vec3 org = w0.xyz;
+vec3 bp = position; if (isCap && slot == 3) bp.y = min(bp.y, ${(EYE_Y + 0.060).toFixed(3)}); if ((slot == 1 || slot == 2) && position.y < 1.4) { bp.z *= 1. + w2.z * .55; bp.x *= 1. + w2.z * .16; } vec3 lp = (M * vec4(bp, 1.)).xyz * w2.y; float yw = w0.w; vec3 org = w0.xyz;
 if (uWalk > 0.) { float c = fract(w2.w * (uT + w1.z) / (2. * uWalk)); float off = (abs(c * 2. - 1.) - .5) * uWalk; org += vec3(sin(yw), 0., cos(yw)) * off; if (c > .5) yw += 3.14159265; }
 float cy = cos(yw), sy = sin(yw); mat3 RY = mat3(cy, 0., -sy, 0., 1., 0., sy, 0., cy); vec3 cwP = hid ? org : RY * lp + org; vec3 cwN = RY * (mat3(M) * normal);
 vSk = unp(w4.x); vBare = bare ? 1. : 0.; vW = vec4(float(slot), w5.y, w5.z, w1.w); vCol = slot == 0 ? vSk : slot == 1 ? unp(w4.z) : slot == 2 ? unp(w4.w) : slot == 3 || slot == 5 ? unp(w4.y) : slot == 4 ? unp(w5.x) : slot == 6 || slot == 7 ? unp(w5.w) : slot == 8 ? (bare ? vSk : unp(w4.z)) : (shorts ? vSk : unp(w4.w));
