@@ -34,7 +34,7 @@ const def: StageDef = {
       viewpoints: [
         { name: 'spawn', x: 4.4, z: 15.6, yaw: 0.3, pitch: 0.05 }, { name: 'establishing', x: 1.5, z: 20, yaw: 0.02, pitch: 0.09 }, { name: 'rally', x: -1.2, z: -5.2, yaw: 0.32, pitch: 0.03 }, { name: 'police-line', x: -12.2, z: -15.4, yaw: -1.9, pitch: 0 }, { name: 'press', x: 2.6, z: -26.6, yaw: 0.42, pitch: 0.08 }, { name: 'from-the-steps', x: 5.5, z: -35.5, yaw: PI_(172), pitch: -0.14 },
         { name: 'standup', x: 18.8, z: -14.3, yaw: 0.66, pitch: 0.08 }, { name: 'tanner-street', x: 43.5, z: 6.4, yaw: -PI_(91), pitch: 0.05 }, { name: 'fire-front', x: 77.6, z: 2.6, yaw: PI_(150), pitch: 0.08 }, { name: 'fire-east', x: 88, z: 7.8, yaw: PI_(92), pitch: 0.06 }, { name: 'neighbours', x: 81.8, z: 4.6, yaw: 0.05, pitch: -0.1 }, { name: 'march-avenue', x: -10.6, z: 40, yaw: PI_(168), pitch: 0 }, { name: 'west-cafe', x: -31, z: -3, yaw: PI_(118), pitch: 0.05 }, { name: 'fountain', x: 18.5, z: 13, yaw: 0.72, pitch: 0.1 } ],
-      dispose() { P.dispose(); rig.dispose(); water.dispose(); },
+      dispose() { P.dispose(); W.dispose(); rig.dispose(); water.dispose(); },
     }; return inst;
   } };
 function PI_(deg: number) { return deg * Math.PI / 180; }

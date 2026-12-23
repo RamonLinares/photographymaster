@@ -42,11 +42,12 @@ export class Cast {
       const every = lod === 4 ? 10 : out ? 5 : q < 26 ? 1 : q < 48 ? 2 : 4; if ((this.k + e.n) % every) continue; e.h.update(Math.min(e.acc, 0.25)); e.acc = 0;
     }
   }
-  dispose() { for (const h of made) h.dispose(); made.clear(); this.list.length = 0; }
+  /** a person's dispose() takes the body out of the scene, so whatever was attached goes back first: the game frees what is in the scene */
+  dispose(scene: THREE.Scene) { const left = new THREE.Group(); scene.add(left); for (const h of made) { const loose = h.root.children.slice(1); h.root.children[0].traverse(o => { if (o.name.startsWith('attach-')) loose.push(...o.children); }); for (const o of loose) if (!o.name.startsWith('human-')) left.add(o); h.dispose(); } made.clear(); this.list.length = 0; }
 }
 /** keeps an object in somebody's hand, oriented by the body */
 export interface Held { o: THREE.Object3D; h: Human; side: 'left' | 'right'; off: THREE.Vector3; rot: THREE.Euler; on: boolean }
 const q = new THREE.Quaternion(), qh = new THREE.Quaternion();
-export function hold(l: Held) { l.o.visible = l.on && l.h.root.visible; if (!l.o.visible) return; l.h.handWorld(l.side, l.o.position); q.setFromAxisAngle(v.set(0, 1, 0), l.h.root.rotation.y); l.o.quaternion.copy(q).multiply(qh.setFromEuler(l.rot)); l.o.position.add(v.copy(l.off).applyQuaternion(l.o.quaternion)); }
+export function hold(l: Held) { l.o.visible = l.on && l.h.root.visible && l.h.root.children[0].visible; if (!l.o.visible) return; l.h.handWorld(l.side, l.o.position); q.setFromAxisAngle(v.set(0, 1, 0), l.h.root.rotation.y); l.o.quaternion.copy(q).multiply(qh.setFromEuler(l.rot)); l.o.position.add(v.copy(l.off).applyQuaternion(l.o.quaternion)); }
 export const bump = (x: number, s: number) => Math.exp(-(x * x) / (s * s));
 export const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

@@ -14,7 +14,7 @@ const def: StageDef = {
     lods.length = 0; stats.before = stats.after = 0;
     const { scene, colliders, addSubject } = ctx; await ctx.progress(0.03, 'Collecting your bib'); await prewarmMaterials(['grass', 'concrete', 'metal-painted', 'metal-brushed', 'wood-planks']);
     await ctx.progress(0.1, 'Switching on the floodlights');
-    const K = LIGHTS[0], rig = createSky(ctx, { sunElevation: Math.asin(K.y) * 57.29578, sunAzimuth: Math.atan2(K.x, -K.z) * 57.29578, night: true, moon: false, clouds: 0.12, cloudType: 'cirrus', stars: 0.03, cityGlow: 0.4, sunIntensity: 2.7, envIntensity: 1, fogDensity: 0.0017, fogColor: 0x2c3947, shadowRange: 90, seed: 5 }); rig.sun.color.set(0xf3f7ff);
+    const K = LIGHTS[0], rig = createSky(ctx, { sunElevation: Math.asin(K.y) * 57.29578, sunAzimuth: Math.atan2(K.x, -K.z) * 57.29578, night: true, moon: false, clouds: 0.12, cloudType: 'cirrus', stars: 0.03, cityGlow: 0.4, sunIntensity: 2.7, envIntensity: 1, fogDensity: 0.0014, fogColor: 0x2c3947, shadowRange: 90, seed: 5 }); rig.sun.color.set(0xf3f7ff);
     for (const [i, k] of [1.8, 1.6, 1.6].entries()) { const l = new THREE.DirectionalLight([0xeef4ff, 0xf6f8ff, 0xeaf2ff][i], k); l.position.copy(LIGHTS[i + 1]).multiplyScalar(100); scene.add(l); } scene.add(new THREE.HemisphereLight(0xc4d4ec, 0x3c5230, 0.95));
     { const l = new THREE.PointLight(0xfff1dc, 130, 15, 1.6); l.position.set(-21.5, 5.2, 38.6); scene.add(l); } // the camera light the broadcaster keeps on the front row
     adU.tAds.value = adAtlas(); const pitch = createPitch(); scene.add(pitch);

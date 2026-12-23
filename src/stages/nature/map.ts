@@ -58,14 +58,14 @@ export function height(x: number, z: number) {
   const d = lakeD(x, z), out = sstep(1.08, 1.5, d); const tr = 1 - sstep(1, 4, trailD(x, z));
   let land = 0.22 + 0.75 * sstep(1.02, 1.2, d) + Math.max(0, z + 6) * 0.045 + 10 * sstep(62, 105, z) + 4.4 * Math.exp(-((x - 35) ** 2 / 780 + (z - 49) ** 2 / 330)) + Math.max(0, -x - 72) * 0.075 + Math.max(0, x - 82) * 0.07;
   land += out * (fbm(x * 0.028, z * 0.028, 3, 4) * 2.6 + fbm(x * 0.13, z * 0.13, 3, 9) * 0.7 * (1 - tr * 0.7)); land += 26 * sstep(-108, -165, z) * sstep(-40, -22, x);
-  const s = cliffS(x, z), w = lerp(1.7, 58, sstep(-134, -168, x)); const top = 17.4 + 8 * sstep(-108, -64, x) + fbm(x * 0.05, z * 0.05, 3, 6) * 1.6 + fbm(x * 0.16, z * 0.16, 3, 11) * 0.5 * (1 - tr) + Math.max(0, -154 - z) * 0.32; const wob = w < 6 ? fbm(x * 0.22, z * 0.22, 3, 2) * 1.8 + fbm(x * 0.075, z * 0.075, 2, 13) * 6 * (x > GX ? sstep(62, 68, x - GX) : sstep(25, 32, GX - x)) * sstep(3, 12, Math.hypot(x + 47, z + 131)) : 0;
+  const s = cliffS(x, z), w = Math.max(lerp(1.7, 58, sstep(-134, -168, x)), lerp(1.7, 150, sstep(-150, -235, z))); /* behind the overlook the cliff runs out into a slope */ const top = 17.4 + 8 * sstep(-108, -64, x) + fbm(x * 0.05, z * 0.05, 3, 6) * 1.6 + fbm(x * 0.16, z * 0.16, 3, 11) * 0.5 * (1 - tr) + Math.min(30, Math.max(0, -154 - z) * 0.32); const wob = w < 6 ? fbm(x * 0.22, z * 0.22, 3, 2) * 1.8 + fbm(x * 0.075, z * 0.075, 2, 13) * 6 * (x > GX ? sstep(62, 68, x - GX) : sstep(25, 32, GX - x)) * sstep(3, 12, Math.hypot(x + 47, z + 131)) : 0;
   if (w < 6) { const g = x > GX ? sstep(62, 67, x - GX) : sstep(24, 30, GX - x), W = lerp(w, 6.4 + 2.4 * fbm(x * 0.06, z * 0.06, 2, 71), g), u = clamp((s + wob) / W + 0.5), n = 4, q = u * n + fbm(x * 0.09, z * 0.09, 2, 23) * 0.9 * u * (1 - u) * 4, stair = clamp((Math.floor(q) + sstep(0.5, 1, q - Math.floor(q))) / n); land = lerp(land, top, lerp(sstep(0, 1, u), stair, g * 0.85)); } // broken into ledges, sheer at the fall
   else land = lerp(land, top, sstep(-w / 2, w / 2, s));
   const bed = -0.05 - 0.42 * sstep(1, 0.95, d) - 3.4 * sstep(0.95, 0.55, d); let h = lerp(bed, land, sstep(0.985, 1.045, d));
   for (const [q, lo] of [[LOW, true], [UP, false]] as const) { if (lo ? s > 0 : s < -0.6) continue; const k = onStream(q, x, z), hw = k.w / 2; if (k.d < hw * 3 + 3) { const depth = lo && z < -110 ? 0.75 : 0.36; const bank = Math.max(h, k.y + 0.32); h = lerp(bank, h, sstep(hw * 1.5, hw * 3 + 3, k.d)); h = lerp(Math.min(h, k.y - depth), h, sstep(hw * 0.55, hw * 1.12, k.d)); } }
   { const r = Math.hypot(x - ISLET.x, (z - ISLET.z) * 1.35) / ISLET.r; if (r < 1.6) h = Math.max(h, 1.15 - r * r * 1.5 + fbm(x * 0.4, z * 0.4, 2, 3) * 0.3); }
   for (const [ex, ez, ey] of [[-90.2, -97, BRIDGE.y - 0.04], [-95.8, -84, BRIDGE.y - 0.04], [6, -7.6, PIER.y - 0.05]]) h = lerp(ey, h, sstep(1.2, 5, Math.hypot(x - ex, z - ez)) * 0.999);
-  return h + m;
+  return lerp(h, 6, sstep(215, 328, Math.hypot(x, z + 40))) + m; // meets the outer valley without a step
 }
 // ---------- inner / outer terrain ----------
 export const INNER = { cx: -25, cz: -50, size: 384, seg: 384 }; export const OUTER = { cx: 0, cz: -40, size: 2700, seg: 360 };

@@ -32,5 +32,5 @@ export async function createLights(ctx: StageContext): Promise<Lights> {
       // the moon is weak next to the lamps: its shadows are redrawn every third frame (they follow the view, so they cannot be frozen)
       sun.shadow.autoUpdate = m.sky === 'gold'; sun.shadow.needsUpdate = true; },
     update(dt) { t += dt; if (L.mood.sky === 'blue') { n++; if (n % 2) key.shadow.needsUpdate = true; if (n % 3 === 0) sun.shadow.needsUpdate = true; } const c = ctx.player.position; gold.update(dt, c); blue.update(dt, c); vq.visible = veil.value > 0.001; flames.emissiveIntensity = L.mood.candles * (0.88 + 0.12 * Math.sin(t * 9) * Math.sin(t * 5.3 + 1)); },
-    dispose() { gold.dispose(); blue.dispose(); } }; L.set('ceremony'); return L;
+    dispose() { for (const s of spots) { s.shadow.map?.depthTexture?.dispose(); s.dispose(); } gold.dispose(); blue.dispose(); } }; L.set('ceremony'); return L;
 }
