@@ -27,9 +27,9 @@ export class Burst {
 }
 
 /** the picture on the LED wall: rays, a pulsing sun and an equaliser in the colours of the song, drawn as LEDs */
-export function createLedPicture(w: number, h: number, name: THREE.Texture) { const u = { t: { value: 0 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, gain: { value: 0 }, beat: { value: 0 }, name: { value: name } };
-  const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform float t,gain,beat; uniform vec3 a,b; uniform sampler2D name; varying vec2 vU; float h1(float x){ return fract(sin(x*91.7)*4375.5); }
+export function createLedPicture(w: number, h: number, name: THREE.Texture) { const u = { t: { value: 0 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, gain: { value: 0 }, beat: { value: 0 }, name: { value: name }, nk: { value: 1 } };
+  const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform float t,gain,beat,nk; uniform vec3 a,b; uniform sampler2D name; varying vec2 vU; float h1(float x){ return fract(sin(x*91.7)*4375.5); }
     void main(){ vec2 g=vec2(210.,105.),c=(floor(vU*g)+.5)/g,p=(c-vec2(.5,.42))*vec2(2.,1.); float r=length(p),an=atan(p.y,p.x); vec3 k=mix(b*.05,a*.16,c.y); float ray=smoothstep(.1,.9,sin(an*14.+t*.6)*.5+.5)*smoothstep(1.1,.2,r); k+=mix(a,b,c.x)*ray*.32; float sun=smoothstep(.31+.05*beat,.29+.05*beat,r); float cut=step(.35,fract((p.y+.3)*13.-t*.4))+step(.02,p.y); k=mix(k,mix(b,vec3(1.,.85,.6),clamp(p.y*2.+.6,0.,1.))*.95,sun*min(1.,cut));
-      float i=floor(c.x*42.),e=.07+.2*h1(i+floor(t*4.))*(.5+beat)+.07*sin(i*.6+t*3.); k+=a*step(c.y,e)*.75; float n=texture2D(name,vec2(c.x,(c.y-.62)*3.2)).r*step(.62,c.y)*step(c.y,.93); k=mix(k,vec3(1.),n*.9);
+      float i=floor(c.x*42.),e=.07+.2*h1(i+floor(t*4.))*(.5+beat)+.07*sin(i*.6+t*3.); k+=a*step(c.y,e)*.75; float n=texture2D(name,vec2(c.x,(c.y-.62)*3.2)).r*step(.62,c.y)*step(c.y,.93); k=mix(k,mix(b,vec3(1.),.45)*.75,n*nk);
       vec2 f=fract(vU*g)-.5; float fw=fwidth(vU.x*g.x); float dotm=mix(smoothstep(.5,.3,length(f))*1.6,.92,clamp(fw*1.6,0.,1.)); gl_FragColor=vec4(k*dotm*gain+.0015,1.); }` });
   const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); return { mesh: o, u }; }

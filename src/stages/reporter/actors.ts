@@ -1,6 +1,6 @@
 /** Small deterministic scripting layer: looping segment timelines for people, hand props that follow, level-of-detail stepping. */
 import * as THREE from 'three';
-import { CLIPS, createHuman, type ClipName, type Expression, type Human, type HumanOpts } from '../../kits/human';
+import { autoLod, CLIPS, createHuman, setLodCamera, type ClipName, type Expression, type Human, type HumanOpts } from '../../kits/human';
 import { ground } from './world'; import { sees, zoneOf } from './zones';
 
 export interface Seg { /** seconds (ignored for walks) */ d?: number; /** walk through these points */ to?: [number, number][]; v?: number; clip?: ClipName; phase?: number; once?: boolean; yaw?: number; ex?: Expression; look?: () => THREE.Vector3 | null; /** on entering */ go?: () => void; tag?: string }
@@ -23,25 +23,26 @@ export class Script {
   update(dt: number) { if (dt <= 0) return; this.step(dt); this.place(1 - Math.exp(-dt * 6)); }
 }
 /** pads the shorter loop so that two scripts stay in step for ever */ export const sync = (a: Script, b: Script) => { const d = a.cycle - b.cycle; (d > 0 ? b : a).pad(Math.abs(d)); };
-/** createHuman plus a light copy of the same person that follows the same skeleton and is shown from about 20 m */
-export function makePerson(o: HumanOpts): Human {
-  const h = createHuman(o), f = createHuman({ ...o, lod: 'far' }); let ref: THREE.SkinnedMesh | null = null; h.root.traverse(q => { if (!ref && (q as THREE.SkinnedMesh).isSkinnedMesh) ref = q as THREE.SkinnedMesh; }); const near = ref as THREE.SkinnedMesh | null, list: THREE.SkinnedMesh[] = []; f.root.traverse(q => { if ((q as THREE.SkinnedMesh).isSkinnedMesh) list.push(q as THREE.SkinnedMesh); });
-  if (near) for (const m of list) { m.bind(near.skeleton, m.bindMatrix); m.visible = false; m.userData.light = true; near.parent!.add(m); } return h;
-}
-/** Steps every skeleton, less often when far away; drops eyes, hair and shadows with distance (measured through the lens) and people who cannot be seen at all. */
+/** every person made for this visit; freed by Cast.dispose */
+const made = new Set<Human>();
+/** createHuman with the kit's distance LOD: full model close by, one merged draw from about 7 m through a normal lens */
+export function makePerson(o: HumanOpts): Human { const h = autoLod(createHuman(o), o.lod === 'hero' ? { near: 13, far: 46 } : { near: 9, far: 40 }); made.add(h); return h; }
+/** Steps every skeleton, less often when far away. The kit picks the body; this drops people who cannot be seen at all, and the small things they carry. */
 export class Cast {
-  list: { h: Human; acc: number; n: number; parts: { m: THREE.Mesh; small: boolean; cast: boolean; main: boolean; light: boolean }[]; twin: boolean; lod: number; range: number }[] = []; private k = 0; private fwd = new THREE.Vector3();
-  add(h: Human, range = 150) { const parts: Cast['list'][0]['parts'] = []; h.root.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isMesh) parts.push({ m, small: m.isSkinnedMesh && !m.castShadow, cast: m.castShadow, main: false, light: !!m.userData.light }); }); const twin = parts.some(p => p.light); for (const w of [false, true]) { let top = 0, best: (typeof parts)[0] | null = null; for (const p of parts) { const n = p.m.geometry.index?.count ?? 0; if (p.light === w && p.cast && (p.m as THREE.SkinnedMesh).isSkinnedMesh && n > top) { top = n; best = p; } } if (best) best.main = true; } this.list.push({ h, acc: this.list.length * 0.001, n: this.list.length % 6, parts, twin, lod: -1, range }); return h; }
-  /** small things a person carries: only drawn close by */ extra(h: Human, o: THREE.Object3D) { const e = this.list.find(q => q.h === h); o.traverse(q => { const m = q as THREE.Mesh; if (m.isMesh) { m.castShadow = false; e?.parts.push({ m, small: true, cast: false, main: false, light: false }); } }); }
+  list: { h: Human; acc: number; n: number; props: { m: THREE.Mesh; small: boolean }[]; kids: THREE.Object3D[]; lod: number; range: number }[] = []; private k = 0; private fwd = new THREE.Vector3();
+  add(h: Human, range = 150) { this.list.push({ h, acc: this.list.length * 0.001, n: this.list.length % 6, props: [], kids: [], lod: -1, range }); return h; }
+  private entry(h: Human) { const e = this.list.find(q => q.h === h); if (!e) throw new Error('not in the cast'); return e; }
+  /** things a person carries. small: only drawn close by; otherwise drawn always but throws a shadow only close by */ extra(h: Human, o: THREE.Object3D, small = true) { const e = this.entry(h); o.traverse(q => { const m = q as THREE.Mesh; if (m.isMesh) { m.castShadow = false; e.props.push({ m, small }); } }); }
   update(dt: number, cam: THREE.PerspectiveCamera) {
-    this.k++; cam.getWorldDirection(this.fwd); const c = cam.position, zoom = Math.tan(cam.fov * 0.00873) / 0.6, cone = Math.cos(Math.min(1.5, Math.atan(Math.tan(cam.fov * 0.00873) * 2.0) + 0.06));
+    setLodCamera(cam.position, cam.fov); this.k++; cam.getWorldDirection(this.fwd); const c = cam.position, zoom = Math.tan(cam.fov * 0.00873) / 0.6, cone = Math.cos(Math.min(1.5, Math.atan(Math.tan(cam.fov * 0.00873) * 2.0) + 0.06));
     for (const e of this.list) {
       const r = e.h.root; e.acc += dt; if (!r.visible) continue; v.copy(r.position).sub(c); v.y = 0; const d = v.length(), q = d * Math.min(1, zoom), out = d > 3 && v.dot(this.fwd) / d < cone - 1.6 / d; // out of frame: may still throw a shadow into it
-      const lod = !sees(c, zoneOf(r.position.x, r.position.z), r.position.x, r.position.z, 1.2) || (out && d > 16) || d > e.range ? 4 : q < 9 ? 0 : q < 20 ? 1 : q < 46 ? 2 : 3;
-      if (lod !== e.lod) { e.lod = lod; for (const p of e.parts) { const skin = (p.m as THREE.SkinnedMesh).isSkinnedMesh; p.m.visible = lod < 4 && !(p.small && lod >= 2) && (!skin || !e.twin || p.light === lod >= 2); p.m.castShadow = p.cast && (lod === 0 || p.main && lod < 3); } }
+      const lod = !sees(c, zoneOf(r.position.x, r.position.z), r.position.x, r.position.z, 1.2) || (out && d > 12) || d > e.range ? 4 : q < 9 ? 0 : q < 22 ? 1 : 2;
+      if (lod !== e.lod) { const back = e.lod === 4; e.lod = lod; if (lod === 4) { e.kids = r.children.filter(o => o.visible); for (const o of e.kids) o.visible = false; } else { if (back) { for (const o of e.kids) o.visible = true; e.h.update(Math.min(e.acc, 0.25)); e.acc = 0; } for (const p of e.props) { p.m.visible = !(p.small && lod >= 2); p.m.castShadow = !p.small && lod < 2; } } }
       const every = lod === 4 ? 10 : out ? 5 : q < 26 ? 1 : q < 48 ? 2 : 4; if ((this.k + e.n) % every) continue; e.h.update(Math.min(e.acc, 0.25)); e.acc = 0;
     }
   }
+  dispose() { for (const h of made) h.dispose(); made.clear(); this.list.length = 0; }
 }
 /** keeps an object in somebody's hand, oriented by the body */
 export interface Held { o: THREE.Object3D; h: Human; side: 'left' | 'right'; off: THREE.Vector3; rot: THREE.Euler; on: boolean }

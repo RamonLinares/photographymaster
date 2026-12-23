@@ -17,6 +17,7 @@ export const TRACKS: Pt[][] = [
 ];
 const segD = (x: number, z: number, p: Pt[]) => { let m = 1e9; for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], dx = p[i][0] - ax, dz = p[i][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)); m = Math.min(m, (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2); } return Math.sqrt(m); };
 const lawnK = (x: number, z: number) => Math.min(segD(x, z, LAWN[0]) / 11, segD(x, z, LAWN[1]) / 8, segD(x, z, LAWN[2]) / 8);
+/* short grass only, no levelling: the first strides of the sprint, and the view to them from the cover mound */ const START: Pt[] = [[-98, 20], [-90, 38]], VIEW: Pt[] = [[-51, 43], [-95, 29]];
 const LAWN: Pt[][] = [line([[-92, 40], [-73, 18], [-57, -4], [-61, -21]]), line([[-51, 43], [-80, 28]]), line([[-51, 43], [-60, 2]])];
 export const trackDist = (x: number, z: number) => { let m = 1e9; for (const t of TRACKS) m = Math.min(m, segD(x, z, t)); return m + fbm(x * 0.09, z * 0.09, 2, 41) * 1.6; };
 /** edge of the walkable plain as a radius around the origin */
@@ -45,7 +46,7 @@ export function farHeight(x: number, z: number): number {
 /** 0..1 grass length: grazed short at the water, gone on tracks, sand and rock */
 export function grassMask(x: number, z: number): number {
   const d = waterD(x, z); let m = sstep(1.12, 1.75, d); m *= sstep(0.5, 1.7, trackDist(x, z)); m *= 1 - sstep(0.15, 0.5, riverAt(x, z)); m *= 1 - sstep(0.12, 0.35, kopje(x, z)); m *= 1 - 0.95 * Math.exp(-(((x - P.dustbath.x) ** 2 + (z - P.dustbath.z) ** 2) / 45)) ; m *= sstep(2.8, 5, Math.hypot(x - P.hide.x, z - P.hide.z)) * sstep(1.5, 5, Math.hypot(x - P.meerkats.x, z - P.meerkats.z)) * sstep(2.5, 5, Math.hypot(x - P.wallow.x, z - P.wallow.z)) * sstep(1.6, 4, Math.hypot(x - P.mound.x, z - P.mound.z));
-  /* the grazed lawn the hunt crosses, open towards the cover mound */ const lawn = lawnK(x, z); m *= lerp(0.24, 1, sstep(0.75, 1.35, lawn + fbm(x * 0.06, z * 0.06, 2, 51) * 0.5));
+  /* the grazed lawn the hunt crosses, open towards the cover mound */ const lawn = Math.min(lawnK(x, z), segD(x, z, START) / 11, segD(x, z, VIEW) / 9); m *= lerp(0.24, 1, sstep(0.75, 1.35, lawn + fbm(x * 0.06, z * 0.06, 2, 51) * 0.5));
   return m * lerp(0.55, 1, sstep(-0.22, 0.16, fbm(x * 0.035, z * 0.035, 3, 21)));
 }
 export const bare = (x: number, z: number) => 1 - sstep(0.12, 0.45, grassMask(x, z));

@@ -5,7 +5,7 @@ import { mat } from '../../kits/materials'; import { batch, mergeGeometries } fr
 import { ACACIAS, P, SUN, WATER, bare, edgeK, edgeR, farHeight, grassMask, height, kopje, riverAt, rnd, trackDist, waterD } from './map'; import { Puffs, createHaze } from './fx'; import { createSward } from './sward';
 
 type Up = (dt: number, cam: THREE.Vector3) => void;
-export interface World { heightAt(x: number, z: number): number; ups: Up[]; sunDir: THREE.Vector3; sunCol: THREE.Color; water: ReturnType<typeof createWater>; puffs: Puffs; wind: THREE.Vector3; moundTop: number; coverBox: THREE.Box3; trees: { x: number; z: number; h: number; r: number }[]; baobabH: number; jeepBox: THREE.Box3; hideBox: THREE.Box3; perch: THREE.Vector3 }
+export interface World { dispose(): void; heightAt(x: number, z: number): number; ups: Up[]; sunDir: THREE.Vector3; sunCol: THREE.Color; water: ReturnType<typeof createWater>; puffs: Puffs; wind: THREE.Vector3; moundTop: number; coverBox: THREE.Box3; trees: { x: number; z: number; h: number; r: number }[]; baobabH: number; jeepBox: THREE.Box3; hideBox: THREE.Box3; perch: THREE.Vector3 }
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = o.receiveShadow = true; return o; };
 
 /** eroded clay chimney; `flat` cuts the top into a lookout platform */
@@ -72,6 +72,6 @@ export async function buildWorld(ctx: StageContext): Promise<World> {
   const wind = new THREE.Vector3(0.7, 0, 0.42); const puffs = new Puffs(420, rng.fork('puffs'), sunDir, sunCol, wind); puffs.object.userData.noReflect = true; scene.add(puffs.object); ups.push(dt => puffs.update(dt));
   const hz = createHaze(Array.from({ length: 22 }, (_, i) => { const a = lerp(-2.9, -0.35, (i + 0.5) / 22) + rnd(i, 3) * 0.1, r = lerp(125, 260, rnd(i, 4)), x = Math.cos(a) * r, z = Math.sin(a) * r; return { x, y: (r < 180 ? H(x, z) : farHeight(x, z)) - 0.6, z, w: lerp(26, 62, rnd(i, 5)), h: lerp(5, 13, rnd(i, 6)), a: lerp(0.022, 0.055, rnd(i, 7)) }; }), sunDir, sunCol); hz.object.userData.noReflect = true; scene.add(hz.object); ups.push(dt => hz.update(dt));
   const motes = createDust({ count: 380, area: 18, height: 5, color: 0xffd9a0, intensity: 0.9, size: 0.0065, sunDir }); motes.object.userData.noReflect = true; scene.add(motes.object); ups.push((dt, c) => motes.update(dt, c));
-  return { heightAt: H, ups, sunDir, sunCol, water, puffs, wind, moundTop: H(P.mound.x, P.mound.z) + 1.1, coverBox: new THREE.Box3().setFromObject(m2), trees, baobabH: 13.5, jeepBox, hideBox, perch: new THREE.Vector3(P.dead.x, H(P.dead.x, P.dead.z) + 6, P.dead.z) };
+  return { dispose() { water.dispose(); sky.dispose(); terr.dispose(); far.dispose(); grass.dispose(); }, heightAt: H, ups, sunDir, sunCol, water, puffs, wind, moundTop: H(P.mound.x, P.mound.z) + 1.1, coverBox: new THREE.Box3().setFromObject(m2), trees, baobabH: 13.5, jeepBox, hideBox, perch: new THREE.Vector3(P.dead.x, H(P.dead.x, P.dead.z) + 6, P.dead.z) };
 }
 void clamp;

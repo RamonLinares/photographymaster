@@ -18,6 +18,8 @@ export const PROGRAMME: { ch: Ch; t: number; name: string; say: string }[] = [
 export const ARCH = { x: -40, z: 10 }, COUPLE = { x: -38.5, z: 10 };
 export const GH = { z: -20, nx: 17, hw: 8, tw: 5, z0: -33, z1: -7, floor: 0.1 };
 export const HEAD = { x: 0, z: -28.1 }, CAKE = { x: 3.3, z: -23.4 }, DANCE = { x: 0, z: -18.6 }, DETAIL = { x: -3.5, z: -10.3 };
+/** seats at the head table, west to east: father, best man, groom, bride, maid, mother */
+export const SEATS = [-1.62, -1.02, -0.34, 0.34, 1.02, 1.62];
 export const POND = { x: -38, z: -38, rx: 13.5, rz: 9.5, level: -0.42 }, SHORE = { x: -22.6, z: -37 };
 export const STAGE = { x0: 40.5, x1: 49, z0: 1, z1: 15, h: 1.15, z: 8 }, RISER = { x: 18.6, z: 8 };
 export const BOUNDS = { minX: -57.5, maxX: 60, minZ: -57.5, maxZ: 45.5 };

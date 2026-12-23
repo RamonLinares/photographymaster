@@ -101,8 +101,9 @@ const F_LIGHT = /* glsl */`
  #ifdef CARDS
   reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*RECIPROCAL_PI*.55*bk*bk;
  #endif
+ directLight.color*=1.-.94*step(.985,vMisc.x); /* matt parts also opt out of rim light that a stage adds after this point */
 #endif
- reflectedLight.indirectDiffuse*=(1.+fz*uQ.y)*mix(.35,1.,aoV); reflectedLight.indirectSpecular*=mix(.2,1.,aoV)*(1.-.75*gHair); reflectedLight.directSpecular*=(1.-.55*gHair)*(1.-.92*step(.985,vMisc.x)); /* roughness 1 = matt plumage: no grazing sun glare */ }
+ reflectedLight.indirectDiffuse*=(1.+fz*uQ.y)*mix(.35,1.,aoV); float matt=1.-.94*step(.985,vMisc.x); /* roughness 1 = matt plumage: no grazing glare from the low sun or the sky map */ reflectedLight.indirectSpecular*=mix(.2,1.,aoV)*(1.-.75*gHair)*matt; reflectedLight.directSpecular*=(1.-.55*gHair)*matt; }
 `;
 /** baked-pose skinning for InstancedMesh: aFrame = (frame A, frame B, blend, tint seed) */
 export function injectInstancing(s: { vertexShader: string; uniforms: any }, inst: { tex: THREE.DataTexture; width: number }) {

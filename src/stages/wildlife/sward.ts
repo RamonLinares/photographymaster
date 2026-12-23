@@ -2,14 +2,16 @@
 import * as THREE from 'three'; import { canvas, cutoutTexture, leafMaterial } from '../../kits/veg/mats'; import { clamp, fbm, h2, lerp, sstep } from '../../kits/veg/noise';
 const COLS = 4, CW = 512, CH = 512, TILE = 36;
 /** four tufts side by side: arching straw, upright stems with seed heads; painted almost white, coloured in the shader */
+let painted: THREE.DataTexture | null = null;
 function atlas(): THREE.DataTexture {
+  if (painted) return painted; /* kept between visits */
   const { c, g } = canvas(CW * COLS, CH); let s = 0; const R = () => h2(s++, 5, 913);
   for (let k = 0; k < COLS; k++) { g.save(); g.beginPath(); g.rect(k * CW, 0, CW, CH); g.clip(); g.translate(k * CW + CW / 2, CH + 4);
     const stalk = (x0: number, h: number, lean: number, w: number, v: number, seed: boolean) => { const n = 9, X = (t: number) => x0 + lean * t * t, Y = (t: number) => -h * t * (1 - 0.1 * Math.abs(lean) / h * t); for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1.05) / n, l = v * lerp(0.6, 1.08, a); g.strokeStyle = `rgb(${clamp(l) * 255 | 0},${clamp(l * 0.95) * 255 | 0},${clamp(l * 0.84) * 255 | 0})`; g.lineWidth = Math.max(1.15, w * (1 - a * 0.75)); g.beginPath(); g.moveTo(X(a), Y(a)); g.lineTo(X(b), Y(b)); g.stroke(); }
       if (seed) for (let i = 0; i < 26; i++) { const t = 0.78 + 0.24 * i / 26, sd = i % 2 ? 1 : -1, l = v * (0.85 + R() * 0.35); g.strokeStyle = `rgb(${clamp(l) * 255 | 0},${clamp(l * 0.88) * 255 | 0},${clamp(l * 0.7) * 255 | 0})`; g.lineWidth = 2.1; const x = X(t), y = Y(t), q = (1.05 - t) * 34 + 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + sd * q * (0.4 + R() * 0.4) + lean * 0.02, y - q * (0.5 + R() * 0.5)); g.stroke(); } };
     const spread = CW * 0.3; for (let i = 0; i < 125; i++) { const u = (R() + R() + R()) / 1.5 - 1, h = CH * lerp(0.28, 0.72, R()) * (1 - 0.35 * u * u); stalk(u * spread, h, u * 60 + (R() - 0.5) * 90, 3 + R() * 1.7, 0.5 + R() * 0.42, false); }
     for (let i = 0; i < 17; i++) { const u = (R() + R()) - 1; stalk(u * spread * 0.8, CH * lerp(0.68, 0.93, R()), u * 34 + (R() - 0.5) * 46, 2.3, 0.72 + R() * 0.25, true); } g.restore(); }
-  const t = cutoutTexture(c, { cutoff: 0.32 }); t.anisotropy = 8; return t;
+  const t = cutoutTexture(c, { cutoff: 0.32 }); t.anisotropy = 8; return (painted = t);
 }
 export interface SwardOpts { half: [number, number, number, number]; heightAt: (x: number, z: number) => number; mask: (x: number, z: number) => number; /** 1 = high */ density: number; seed?: number }
 export function createSward(o: SwardOpts) {

@@ -57,7 +57,7 @@ const def: StageDef = {
       viewpoints: [
         { name: 'spawn', x: 0, z: 45.4, yaw: 0, pitch: 0.07 }, { name: 'touchline', x: 4, z: 36.4, yaw: 0.75, pitch: 0.06 }, { name: 'gantry', x: 26.5, z: GANTRY_Z + 0.5, yaw: 0.35, pitch: -0.1, fov: 70 }, { name: 'behind-goal', x: 58, z: 6, yaw: Math.PI / 2 - 0.15, pitch: 0.05 }, { name: 'corner-deck', x: DECK.x + 0.3, z: DECK.z - 0.8, yaw: -Math.PI / 4 - 0.25, pitch: -0.02 }, { name: 'benches', x: -5.5, z: 36.4, yaw: 2.15, pitch: 0 }, { name: 'press-row', x: -57, z: 4.5, yaw: Math.PI + 0.35, pitch: -0.05, fov: 50 }, { name: 'far-side', x: 8, z: -37.4, yaw: Math.PI + 0.25, pitch: 0.12 }, { name: 'corner-flag', x: 54.8, z: 36.6, yaw: 0.95, pitch: 0.03 }, { name: 'front-row', x: -21.3, z: 39.6, yaw: Math.PI, pitch: 0.08, fov: 45 },
       ],
-      dispose() { adU.tAds.value?.dispose(); adU.tAds.value = null; stands.dispose(); rig.dispose(); for (const l of lods) l.dispose(); lods.length = 0; },
+      dispose() { for (const t of match.wear) t.dispose(); adU.tAds.value?.dispose(); adU.tAds.value = null; stands.dispose(); rig.dispose(); for (const l of lods) l.dispose(); lods.length = 0; },
     }; void GANTRY; void TUNNEL; return inst;
   },
 };

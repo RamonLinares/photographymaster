@@ -9,7 +9,7 @@ const def: StageDef = {
   palette: ['#23282e', '#7e8b96', '#cf3a2b'], difficulty: 2, unlockXp: 0, recommendedLenses: ['aurelle-24-70', 'brevik-35', 'aurelle-70-200', 'aurelle-85', 'velmora-24-240'], learn: ['genre-reporter', 'decisive-moment', 'consent-ethics', 'lines-and-layers', 'shutter-speed', 'focal-length'], missions: MISSIONS,
   async build(ctx) {
     const { scene } = ctx; await ctx.progress(0.01, 'Checking the forecast: cloud, then sun'); archUniforms.kStreet.value = 60;
-    const rig = createSky(ctx, { sunElevation: 31, sunAzimuth: 238, turbidity: 3.2, clouds: 0.93, cloudType: 'cumulus', seed: 7, fogDensity: 0.0014, envIntensity: 0.82, shadowRange: 64 }); const sun0 = rig.sun.intensity;
+    const rig = createSky(ctx, { sunElevation: 36, sunAzimuth: 135, turbidity: 3.6, clouds: 0.52, cloudType: 'overcast', seed: 7, fogDensity: 0.0016, envIntensity: 0.9, shadowRange: 56 }); const sun0 = rig.sun.intensity;
     const W = await buildWorld(ctx); W.fireLight.userData.sun = 1; const fire = createFire(scene, ctx.quality.density);
     // fountain
     const { x: fx, z: fz, r: fr } = FOUNTAIN; const water = createWater({ size: fr * 2, cx: fx, cz: fz, level: Y0 + 0.5, shape: Array.from({ length: 48 }, (_, i) => ({ x: fx + Math.cos(i / 48 * 6.2832) * (fr - 0.04), z: fz + Math.sin(i / 48 * 6.2832) * (fr - 0.04) })), color: 0x2f4a46, clarity: 0.9, depth: 0.4, waves: 0.35, reflection: 'env', renderer: ctx.renderer, scene }); scene.add(water.mesh);
@@ -28,13 +28,13 @@ const def: StageDef = {
 
     const cam = ctx.camera; let time = 0;
     const inst: StageInstance & { spots: typeof P.at } = {
-      spots: P.at, spawn: { x: 4.5, z: 27, yaw: 0.14 }, env: { ev100: 13, wind: 0.25, wetness: 0.12, ambience: 'reporter', reverb: 0.35 }, groundHeight: ground, bounds: { minX: -59.5, maxX: 101.5, minZ: -66, maxZ: 70 },
+      spots: P.at, spawn: { x: 4.4, z: 15.6, yaw: 0.3 }, env: { ev100: 13, wind: 0.25, wetness: 0.12, ambience: 'reporter', reverb: 0.35 }, groundHeight: ground, bounds: { minX: -59.5, maxX: 101.5, minZ: -66, maxZ: 70 },
       surface: (x, z) => z < -25 && Math.abs(x) < 19 ? 'tile' : 'asphalt',
       update(dt, t) { time += dt; const s = sunGap(time + 8); rig.sun.intensity = sun0 * s; W.fireLight.userData.sun = s; rig.update(dt, ctx.player.position); W.update(dt, cam.position); fire.update(dt, cam.position); W.fireLight.intensity = 110 * fire.flicker; W.doorLight.intensity = 90 * fire.flicker; water.update(dt); jets.update(dt); P.update(dt, t); },
       viewpoints: [
-        { name: 'spawn', x: 4.5, z: 27, yaw: 0.14, pitch: 0.04 }, { name: 'establishing', x: 1.5, z: 15, yaw: 0.02, pitch: 0.09 }, { name: 'rally', x: -1.2, z: -5.2, yaw: 0.32, pitch: 0.03 }, { name: 'police-line', x: -12.2, z: -15.4, yaw: -1.9, pitch: 0 }, { name: 'press', x: 2.6, z: -26.6, yaw: 0.42, pitch: 0.08 }, { name: 'from-the-steps', x: 5.5, z: -35.5, yaw: PI_(172), pitch: -0.14 },
+        { name: 'spawn', x: 4.4, z: 15.6, yaw: 0.3, pitch: 0.05 }, { name: 'establishing', x: 1.5, z: 20, yaw: 0.02, pitch: 0.09 }, { name: 'rally', x: -1.2, z: -5.2, yaw: 0.32, pitch: 0.03 }, { name: 'police-line', x: -12.2, z: -15.4, yaw: -1.9, pitch: 0 }, { name: 'press', x: 2.6, z: -26.6, yaw: 0.42, pitch: 0.08 }, { name: 'from-the-steps', x: 5.5, z: -35.5, yaw: PI_(172), pitch: -0.14 },
         { name: 'standup', x: 18.8, z: -14.3, yaw: 0.66, pitch: 0.08 }, { name: 'tanner-street', x: 43.5, z: 6.4, yaw: -PI_(91), pitch: 0.05 }, { name: 'fire-front', x: 77.6, z: 2.6, yaw: PI_(150), pitch: 0.08 }, { name: 'fire-east', x: 88, z: 7.8, yaw: PI_(92), pitch: 0.06 }, { name: 'neighbours', x: 81.8, z: 4.6, yaw: 0.05, pitch: -0.1 }, { name: 'march-avenue', x: -10.6, z: 40, yaw: PI_(168), pitch: 0 }, { name: 'west-cafe', x: -31, z: -3, yaw: PI_(118), pitch: 0.05 }, { name: 'fountain', x: 18.5, z: 13, yaw: 0.72, pitch: 0.1 } ],
-      dispose() { rig.dispose(); water.dispose(); },
+      dispose() { P.dispose(); rig.dispose(); water.dispose(); },
     }; return inst;
   } };
 function PI_(deg: number) { return deg * Math.PI / 180; }

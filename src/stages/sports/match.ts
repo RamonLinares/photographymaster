@@ -5,10 +5,10 @@
  * Root positions are solved backwards from the contact point, so boot, forehead or gloves meet the ball at the documented phase of the clip.
  */
 import * as THREE from 'three';
-import { CLIPS, createHuman, type ClipName, type Expression, type Human } from '../../kits/human';
+import { CLIPS, createHuman, type ClipName, type Expression, type HairStyle, type Human } from '../../kits/human';
 import { lodHuman } from './proxy'; import type { Rng } from '../../core/rng';
 import { AWAY, BALL_R, clamp, GOAL_H, GOAL_W, HL, HOME, HW, lerp, LINE_X, LINE_Z, NET_D, ss, v2yaw } from './layout';
-import { despair, holdBall, kneeSlide, mirror, NP, throwIn, wheelAway, type Pose, type PoseFn } from './poses';
+import { despair, focusFace, holdBall, kneeSlide, mirror, NP, strike, strikeW, throwIn, wheelAway, type Pose, type PoseFn } from './poses'; import { dress, STRIPS } from './kitwear';
 
 export type Role = 'GK' | 'LB' | 'CB1' | 'CB2' | 'RB' | 'DM' | 'CM1' | 'CM2' | 'LW' | 'RW' | 'ST';
 const ROLES: Role[] = ['GK', 'LB', 'CB1', 'CB2', 'RB', 'DM', 'CM1', 'CM2', 'LW', 'RW', 'ST'];
@@ -17,21 +17,21 @@ const SLOT: Record<Role, [number, number]> = { GK: [-49, 0], LB: [-27, -23], CB1
 const NUM: Record<Role, number> = { GK: 1, LB: 3, CB1: 4, CB2: 5, RB: 2, DM: 6, CM1: 8, CM2: 10, LW: 11, RW: 7, ST: 9 };
 const NAMES = [['OSSEL', 'BRANDT', 'KAMARA', 'VOSS', 'TIBBE', 'ANYA', 'LORENZ', 'DAHL', 'SEKOU', 'RIVAN', 'MARLOWE'], ['HOLM', 'PETRAN', 'ADEBE', 'KRUUL', 'NIELS', 'FAROUK', 'SANTERI', 'QUILL', 'OKORO', 'LEVAN', 'DRAKE']];
 interface Anchor { t: number; x: number; z: number; vx: number; vz: number; yaw?: number }
-interface Act { t: number; clip: ClipName; phase: number; speed: number; end: number; fadeIn: number; fadeOut: number; /** body travel inside the clip at its end, forward/right metres */ exitF: number; exitR: number; loop?: boolean; mirror?: boolean; lift?: number; liftA?: number; liftB?: number; pose?: PoseFn; expr?: Expression; yaw?: number; still?: boolean }
+interface Act { t: number; clip: ClipName; phase: number; speed: number; end: number; fadeIn: number; fadeOut: number; /** body travel inside the clip at its end, forward/right metres */ exitF: number; exitR: number; loop?: boolean; mirror?: boolean; lift?: number; liftA?: number; liftB?: number; pose?: PoseFn; plant?: number; expr?: Expression; yaw?: number; still?: boolean }
 interface Peak { name: string; t: number; sig: number; amp: number }
 type Mode = 'roll' | 'air' | 'carry' | 'hold' | 'net' | 'stop';
 interface Touch { t: number; x: number; y: number; z: number; mode: Mode; who?: Footballer; curve?: number; on?: () => void }
 interface Ev { t: number; f: () => void }
 const G = 9.81, tmp = new Float32Array(NP), v = new THREE.Vector3();
 /** ball centre relative to the root at the contact phase, measured once from the rig (yaw 0, forward = -z) */
-interface Calib { kick: THREE.Vector3; header: THREE.Vector3; dive: THREE.Vector3 }
+interface Calib { kick: THREE.Vector3; strike: THREE.Vector3; header: THREE.Vector3; dive: THREE.Vector3 }
 
 export class Footballer {
   h: Human; x = 0; z = 0; vx = 0; vz = 0; yaw = 0; speed = 0; anchors: Anchor[] = []; acts: Act[] = []; act: Act | null = null; peaks: Peak[] = []; spline: { t0: number; x0: number; z0: number; vx: number; vz: number; a: Anchor } | null = null;
-  lagX = 0; lagZ = 0; lagT = 9; lagD = 1; poseK = 0; pose: PoseFn | null = null; poseT = 0; mir = false; run: ClipName = 'idle'; base: PoseFn | null = null; tags: string[] = []; extra = ''; seed: number; slotU: number; slotV: number; urgency = 0; cal!: Calib; expr: Expression = 'neutral'; carrying = false; tx = 0; tz = 0; mark = 1; dir: number;
+  plant = 1.8; lagX = 0; lagZ = 0; lagT = 9; lagD = 1; poseK = 0; pose: PoseFn | null = null; poseT = 0; mir = false; run: ClipName = 'idle'; base: PoseFn | null = null; tags: string[] = []; extra = ''; seed: number; slotU: number; slotV: number; urgency = 0; cal!: Calib; expr: Expression = 'neutral'; carrying = false; tx = 0; tz = 0; mark = 1; dir: number;
   constructor(public team: 0 | 1 | 2, public role: Role | 'REF' | 'AR1' | 'AR2', h: Human, public name: string, public num: number, seed: number, dir: number) {
     this.h = h; this.seed = seed; this.dir = dir; const s = SLOT[role as Role] ?? [0, 0]; this.slotU = s[0]; this.slotV = s[1];
-    h.poseHook = (P: Pose) => { if (this.pose && this.poseK > 0.001) { if (this.pose === wheelAway || this.pose === holdBall) { tmp.set(P); this.pose(tmp, this.poseT); } else { tmp.set(P); this.pose(tmp, this.poseT); } const k = this.poseK; for (let i = 0; i < NP; i++) P[i] += (tmp[i] - P[i]) * k; } if (this.mir) mirror(P); };
+    h.poseHook = (P: Pose) => { const k0 = this.poseK; if (this.pose && k0 > 0.001) { tmp.set(P); let k = k0; if (this.pose === strike) { const ph = this.h.clipPhase; strike(tmp, ph, this.plant); k *= strikeW(ph); } else this.pose(tmp, this.poseT); for (let i = 0; i < NP; i++) P[i] += (tmp[i] - P[i]) * k; } else if (this.expr === 'neutral') focusFace(P, this.poseT * 1.3 + this.seed, clamp(this.speed / 6)); if (this.mir) mirror(P); };
   }
   get scale() { return this.h.height / 1.762; }
   place(x: number, z: number, yaw: number) { this.x = x; this.z = z; this.yaw = yaw; this.vx = this.vz = 0; this.sync(0); }
@@ -48,26 +48,29 @@ export class Footballer {
 export type MatchEvent = 'whistle' | 'kick' | 'pass' | 'header' | 'shot' | 'goal' | 'save' | 'miss' | 'tackle' | 'corner' | 'celebrate' | 'kickoff' | 'reset';
 export interface PlayInfo { name: string; team: 0 | 1; dir: number; side: number; /** moment times on the match clock */ t: Record<string, number>; actors: Record<string, Footballer> }
 
+/** hair style, colour and beard per squad place (goalkeeper first), matched to SKIN */
+const LOOKS: [HairStyle, number, boolean][][] = [[['sidepart', 0x4a2c18, true], ['buzz', 0x15100d, false], ['short', 0x2a1a10, false], ['crop', 0x120e0c, true], ['undercut', 0xb8925a, false], ['curly', 0x18110d, false], ['messy', 0x7a3a1c, false], ['bald', 0x120e0c, false], ['topknot', 0x20140d, true], ['afro', 0x15100d, false], ['curly', 0x3a2415, false]], [['short', 0xc09a62, false], ['curly', 0x15100d, false], ['sidepart', 0x5a3a1e, false], ['buzz', 0x120e0c, true], ['short', 0x1c130e, true], ['crop', 0x120e0c, false], ['undercut', 0x3a2415, false], ['messy', 0x9a7046, false], ['afro', 0x18110d, false], ['short', 0x6b2f1a, true], ['bald', 0x120e0c, false]]];
 const SKIN = [0.15, 0.75, 0.35, 0.9, 0.1, 0.55, 0.22, 0.82, 0.45, 0.65, 0.28];
 export class Match {
+  /** one print sheet per shirt */ wear: THREE.Texture[] = [];
   t = 0; players: Footballer[] = []; officials: Footballer[] = []; all: Footballer[] = []; score: [number, number] = [0, 0]; clock0 = 0;
   ball = new THREE.Vector3(0, BALL_R, 0); ballV = new THREE.Vector3(); ballQ = new THREE.Quaternion(); touches: Touch[] = []; evs: Ev[] = []; ti = 0; from = new THREE.Vector3(0, BALL_R, 0); poss: 0 | 1 = 0; attK = [0.5, 0.5]; resetting = false; info: PlayInfo | null = null; history: string[] = []; netHit: { t: number; end: number; x: number; y: number; z: number; p: number } | null = null; netV = new THREE.Vector3();
   viewer = new THREE.Vector3(0, 0, 40); onEvent: (e: MatchEvent, team: number, at: THREE.Vector3, p?: Footballer) => void = () => {}; private n = 0; private pend: (() => void) | null = null; private endT = 0; private dead = false; private last = new THREE.Vector3(); private flags: THREE.Object3D[] = [];
   constructor(private rng: Rng, parent: THREE.Object3D, lod: 'hero' | 'mid') {
     const mk = (team: 0 | 1, role: Role, i: number) => {
-      const K = team ? AWAY : HOME, gk = role === 'GK', seed = 100 + team * 40 + i * 3; const h = lodHuman({ seed, sex: 'm', age: i % 3 === 1 ? 'adult' : 'young', height: gk ? 1.9 : 1.76 + ((i * 37) % 13) * 0.0115, build: i % 4 === 0 ? 0.38 : 0.2, glasses: false, beard: false, skin: SKIN[(i + team * 4) % 11], hair: { style: SKIN[(i + team * 4) % 11] > 0.6 ? (['curly', 'short', 'afro', 'messy'] as const)[i % 4] : (['short', 'messy', 'undercut', 'sidepart', 'curly'] as const)[(i * 2 + team) % 5], color: SKIN[(i + team * 4) % 11] > 0.5 ? 0x15100d : [0x2a1a10, 0x5a3a1e, 0xb8925a, 0x15100d, 0x7a3a1c][(i + team * 3) % 5] }, outfit: { kind: gk ? 'goalkeeper' : 'football', colors: gk ? (team ? [0xe8641c, 0x1a1a1c, 0xe8641c] : [0x9bd42a, 0x141618, 0x141618]) : [K.shirt, K.trim, K.shorts], number: NUM[role], name: NAMES[team][i], variant: i % 6, hat: 'none', bag: 'none' }, lod });
-      parent.add(h.root); const p = new Footballer(team, role, h, NAMES[team][i], NUM[role], seed, team ? -1 : 1); return p;
+      const K = team ? AWAY : HOME, gk = role === 'GK', seed = 100 + team * 40 + i * 3; const h = lodHuman({ seed, sex: 'm', age: i % 3 === 1 ? 'adult' : 'young', height: gk ? 1.9 : 1.76 + ((i * 37) % 13) * 0.0115, build: i % 4 === 0 ? 0.38 : 0.2, glasses: false, beard: LOOKS[team][i][2], skin: SKIN[(i + team * 4) % 11], hair: { style: LOOKS[team][i][0], color: LOOKS[team][i][1] }, outfit: { kind: gk ? 'goalkeeper' : 'football', colors: gk ? (team ? [0xe8641c, 0x1a1a1c, 0xe8641c] : [0x9bd42a, 0x141618, 0x141618]) : [K.shirt, K.trim, K.shorts], number: NUM[role], name: NAMES[team][i], variant: i % 6, hat: 'none', bag: 'none' }, lod });
+      this.wear.push(dress(h, { strip: gk ? { ...STRIPS[team], ink: '#f6f4ee' } : STRIPS[team], num: NUM[role], name: NAMES[team][i], seed, sweat: 0.55 + ((i * 29) % 10) * 0.05, dirt: ((i * 13 + team * 5) % 7) / 6 })!); parent.add(h.root); const p = new Footballer(team, role, h, NAMES[team][i], NUM[role], seed, team ? -1 : 1); return p;
     };
     for (const team of [0, 1] as const) ROLES.forEach((r, i) => this.players.push(mk(team, r, i)));
     const off = (role: 'REF' | 'AR1' | 'AR2', seed: number) => { const h = lodHuman({ seed, sex: role === 'AR2' ? 'f' : 'm', age: 'adult', outfit: { kind: 'referee', colors: [0x16181c, 0xe6ec3a, 0x16181c], hat: 'none', bag: 'none' }, lod }); parent.add(h.root); const p = new Footballer(2, role, h, role, 0, seed, 1); if (role !== 'REF') { const g = new THREE.Group(), st = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.62, 8), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5 })), fl = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.3, 8, 2), new THREE.MeshStandardMaterial({ color: role === 'AR1' ? 0xff5a1f : 0xf4e022, side: THREE.DoubleSide, roughness: 0.7 })); const P = fl.geometry.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, Math.sin(P.getX(i) * 16) * 0.025); fl.geometry.computeVertexNormals(); st.position.y = 0.24; fl.position.set(0.17, 0.4, 0); g.add(st, fl); fl.castShadow = true; h.attach(g, 'right'); this.flags.push(g); } return p; };
     this.officials.push(off('REF', 301), off('AR1', 305), off('AR2', 309)); this.all = [...this.players, ...this.officials];
-    for (const p of this.all) p.cal = this.calibrate(p.h);
+    for (const p of this.all) p.cal = this.calibrate(p);
     for (const p of this.players) { const s = this.kickSlot(p); p.place(s[0], s[1], v2yaw(p.dir, 0)); } this.officials[0].place(-6, 5, -Math.PI / 2); this.officials[1].place(-8, HW + 0.7, 0); this.officials[2].place(8, -HW - 0.7, Math.PI);
     this.kickoff(0, 2.2);
   }
-  private calibrate(h: Human): Calib {
-    const at = (clip: ClipName, ph: number) => { h.setClip(clip, { fade: 0, phase: ph, once: true }); h.root.position.set(0, 0, 0); h.root.rotation.y = 0; h.update(0); }; const s = h.height / 1.762; at('kick', 0.52); const k = h.footWorld('right', new THREE.Vector3()); k.z -= 0.13 * s; k.y = BALL_R; k.x -= 0.01;
-    at('header', 0.5); const a = h.headWorld(new THREE.Vector3()), f = h.facing(new THREE.Vector3()); const hd = a.clone().addScaledVector(f, 0.12 * s + BALL_R - 0.01); hd.y += 0.075 * s; at('gk_dive', 0.42); const l = h.handWorld('left', new THREE.Vector3()), r = h.handWorld('right', new THREE.Vector3()); const dv = l.add(r).multiplyScalar(0.5); dv.x += 0.10 * s; dv.z -= 0.02; h.setClip('idle', { fade: 0 }); h.update(0); return { kick: k, header: hd, dive: dv };
+  private calibrate(p: Footballer): Calib { const h = p.h;
+    const at = (clip: ClipName, ph: number) => { h.setClip(clip, { fade: 0, phase: ph, once: true }); h.root.position.set(0, 0, 0); h.root.rotation.y = 0; h.update(0); }; const s = h.height / 1.762; at('kick', 0.52); const k = h.footWorld('right', new THREE.Vector3()); k.z -= 0.13 * s; k.y = BALL_R; k.x -= 0.01; p.pose = strike as PoseFn; p.poseK = 1; h.update(0); const st = h.footWorld('right', new THREE.Vector3()); st.z -= 0.155 * s; st.y = BALL_R; st.x -= 0.012; p.pose = null; p.poseK = 0;
+    at('header', 0.5); const a = h.headWorld(new THREE.Vector3()), f = h.facing(new THREE.Vector3()); const hd = a.clone().addScaledVector(f, 0.12 * s + BALL_R - 0.01); hd.y += 0.075 * s; at('gk_dive', 0.42); const l = h.handWorld('left', new THREE.Vector3()), r = h.handWorld('right', new THREE.Vector3()); const dv = l.add(r).multiplyScalar(0.5); dv.x += 0.10 * s; dv.z -= 0.02; h.setClip('idle', { fade: 0 }); h.update(0); return { kick: k, strike: st, header: hd, dive: dv };
   }
   team(t: number) { return this.players.slice(t * 11, t * 11 + 11); } get(t: number, r: Role) { return this.players[t * 11 + ROLES.indexOf(r)]; }
   /** wide player of team t on world side s (+1 = main stand) */ flank(t: number, s: number, kind: 'W' | 'B') { const right = s * this.get(t, 'ST').dir > 0; return this.get(t, kind === 'W' ? (right ? 'RW' : 'LW') : right ? 'RB' : 'LB'); }
@@ -92,8 +95,8 @@ export class Match {
   ev(t: number, f: () => void) { this.evs.push({ t, f }); }
   /** strike the ball at (x,z) at time t toward (tx,tz) */
   kick(p: Footballer, t: number, x: number, z: number, tx: number, tz: number, kind: 'pass' | 'cross' | 'shot', o: { v?: number; yaw?: number } = {}) {
-    const yaw = o.yaw ?? v2yaw(tx - x, tz - z), r = p.rootFor(p.cal.kick, x, z, yaw), f = o.v ?? (kind === 'shot' ? 1.5 : 2.0); this.anchor(p, t, r[0], r[1], -Math.sin(yaw) * f, -Math.cos(yaw) * f, yaw);
-    const big = kind !== 'pass', speed = big ? 1.12 : 1.45, ph = big ? 0.12 : 0.3, D = CLIPS.kick.dur / speed, end = big ? 0.84 : 0.67; p.acts.push({ t: t - (0.52 - ph) * D, clip: 'kick', phase: ph, speed, end: t + (end - 0.52) * D, fadeIn: 0.16, fadeOut: 0.3, exitF: (big ? 0.42 : 0.33) * p.scale, exitR: 0, yaw, expr: big ? 'effort' : undefined }); this.peak(p, kind === 'pass' ? 'pass' : kind === 'cross' ? 'cross' : 'kick', t, big ? 0.05 : 0.05, kind === 'pass' ? 0.45 : kind === 'cross' ? 0.85 : 1);
+    const yaw = o.yaw ?? v2yaw(tx - x, tz - z), r = p.rootFor(kind === 'pass' ? p.cal.kick : p.cal.strike, x, z, yaw), f = o.v ?? (kind === 'shot' ? 1.5 : 2.0); this.anchor(p, t, r[0], r[1], -Math.sin(yaw) * f, -Math.cos(yaw) * f, yaw);
+    const big = kind !== 'pass', speed = big ? 1.12 : 1.45, ph = big ? 0.12 : 0.3, D = CLIPS.kick.dur / speed, end = big ? 0.84 : 0.67; p.acts.push({ t: t - (0.52 - ph) * D, clip: 'kick', phase: ph, speed, end: t + (end - 0.52) * D, fadeIn: 0.16, fadeOut: 0.3, exitF: (big ? 0.42 : 0.33) * p.scale, exitR: 0, yaw, ...(big ? { pose: strike as PoseFn, plant: f * CLIPS.kick.dur / speed / p.scale } : {}) }); this.peak(p, kind === 'pass' ? 'pass' : kind === 'cross' ? 'cross' : 'kick', t, big ? 0.05 : 0.05, kind === 'pass' ? 0.45 : kind === 'cross' ? 0.85 : 1);
   }
   head(p: Footballer, t: number, x: number, y: number, z: number, tx: number, tz: number, win: boolean) {
     const yaw = v2yaw(tx - x, tz - z), r = p.rootFor(p.cal.header, x, z, yaw); const f = 1.7; this.anchor(p, t, r[0], r[1], -Math.sin(yaw) * f, -Math.cos(yaw) * f, yaw); const D = CLIPS.header.dur; p.acts.push({ t: t - 0.36 * D, clip: 'header', phase: 0.14, speed: 1, end: t + 0.36 * D, fadeIn: 0.16, fadeOut: 0.3, exitF: 0.16 * p.scale, exitR: 0, yaw, lift: clamp(y - p.cal.header.y, -0.02, 0.5), liftA: t - 0.24, liftB: t + 0.26, expr: 'effort' }); this.peak(p, 'header', t, 0.07, win ? 1 : 0.85);
@@ -228,10 +231,10 @@ export class Match {
     this.body(p, dt);
   }
   private startAct(p: Footballer, a: Act) {
-    p.act = a; p.h.setClip(a.clip, { fade: a.fadeIn, phase: a.phase, speed: a.speed, once: !a.loop }); if (a.mirror !== undefined) p.mir = a.mirror; if (a.pose) { p.pose = a.pose; p.poseT = 0; } if (a.expr) p.setExpr(a.expr); p.run = 'idle';
+    p.act = a; p.h.setClip(a.clip, { fade: a.fadeIn, phase: a.phase, speed: a.speed, once: !a.loop }); if (a.mirror !== undefined) p.mir = a.mirror; if (a.pose) { p.pose = a.pose; p.poseT = 0; p.plant = a.plant ?? 1.8; if (a.pose === strike) p.poseK = 0; } if (a.expr) p.setExpr(a.expr); p.run = 'idle';
   }
   private endAct(p: Footballer) {
-    const a = p.act!; p.act = null; p.setExpr(this.resetting ? 'neutral' : 'neutral'); if (p.role === 'GK' && a.clip === 'gk_dive') { p.h.setClip('gk_idle', { fade: a.fadeOut }); p.run = 'gk_idle'; } else { const go = p.speed > 1.2 ? 'run' : 'idle'; p.h.setClip(go, { fade: a.fadeOut, phase: go === 'run' ? 0.1 : undefined }); p.run = go; }
+    const a = p.act!; p.act = null; if (p.pose === strike) { p.pose = null; p.poseK = 0; } p.setExpr(this.resetting ? 'neutral' : 'neutral'); if (p.role === 'GK' && a.clip === 'gk_dive') { p.h.setClip('gk_idle', { fade: a.fadeOut }); p.run = 'gk_idle'; } else { const go = p.speed > 1.2 ? 'run' : 'idle'; p.h.setClip(go, { fade: a.fadeOut, phase: go === 'run' ? 0.1 : undefined }); p.run = go; }
     if (a.exitF || a.exitR) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw); p.lagX = -s * a.exitF + c * a.exitR; p.lagZ = -c * a.exitF - s * a.exitR; p.lagT = 0; p.lagD = a.fadeOut; p.x += p.lagX; p.z += p.lagZ; p.spline = null; }
   }
   private body(p: Footballer, dt: number) {
@@ -243,7 +246,7 @@ export class Match {
     if (!a) { const back = -(p.vx * Math.sin(p.yaw) + p.vz * Math.cos(p.yaw)) < -0.25 ? -1 : 1, s = p.speed, sc = p.scale; let n: ClipName; if (p.role === 'GK' && s < 0.9 && !this.resetting) n = 'gk_idle'; else if (s < 0.35) n = p.run === 'idle' || p.run === 'idle_shift' ? p.run : 'idle'; else if (s < 1.15) n = 'stroll'; else if (s < 1.75) n = 'walk'; else if (s < 2.35) n = 'walk_brisk'; else if (s < 5.3) n = p.carrying && s < 4.4 ? 'dribble' : 'run'; else n = 'sprint'; const nat = (CLIPS[n].v ?? 0) * sc; const spd = nat ? back * clamp(s / nat, 0.45, 1.5) : 1; if (n !== p.run || h.clip !== n) { const wasGait = (CLIPS[p.run]?.v ?? 0) > 0; h.setClip(n, { speed: spd, fade: 0.26, phase: wasGait && nat ? h.clipPhase : undefined }); p.run = n; } else if (nat) h.setClip(n, { speed: spd }); }
     else if (a.loop && (CLIPS[a.clip].v ?? 0) > 0) h.setClip(a.clip, { speed: clamp(p.speed / (CLIPS[a.clip].v! * p.scale), 0.6, 1.4) });
     const pw = a?.pose ? 1 : 0; p.poseK += (pw - p.poseK) * (1 - Math.exp(-dt * (pw ? 12 : 6))); p.poseT += dt; if (!pw && p.poseK < 0.01) { p.pose = null; p.poseK = 0; }
-    if (p.mir && !a && p.lagT > p.lagD) p.mir = false; if (!a?.yaw) h.lookAt(b, 0.85); else if (a.pose === kneeSlide) h.lookAt(v.set(p.x + Math.sin(p.yaw) * -8, 1.4, p.z + Math.cos(p.yaw) * -8), 0.5); else h.lookAt(b, 0.6);
+    if (p.mir && !a && p.lagT > p.lagD) p.mir = false; if (!a?.yaw) h.lookAt(b, 0.85); else if (a.pose === kneeSlide) h.lookAt(v.set(p.x + Math.sin(p.yaw) * -8, 1.4, p.z + Math.cos(p.yaw) * -8), 0.5); else h.lookAt(b, a.pose === strike ? 0.85 : 0.6);
     p.sync(lift); h.update(dt);
   }
   private officialsMove(dt: number) {

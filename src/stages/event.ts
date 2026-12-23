@@ -20,8 +20,8 @@ const def: StageDef = {
       get chapter() { return G.ch; },
       spots: P.at, setChapter: n => G.jump(n), spawn: { x: 0.4, z: 26.5, yaw: 0.02 }, env: { ev100: L.mood.ev, wind: 0.14, wetness: 0, ambience: 'event', reverb: 0.2 }, groundHeight: ground, bounds: BOUNDS,
       surface: (x, z) => inHouse(x, z) ? (Math.abs(x) < 4.1 && z > -25.2 && z < -13 ? 'wood' : 'tile') : x > STAGE.x0 && x < STAGE.x1 && z > STAGE.z0 && z < STAGE.z1 ? 'wood' : pathD(x, z) < 0 ? 'gravel' : 'grass',
-      update(dt) { G.update(dt); inst.env.ev100 = L.mood.ev; W.update(dt, cam.position); P.update(dt); L.update(dt); },
+      update(dt) { G.update(dt); inst.env.ev100 = L.mood.ev; W.update(dt, cam); P.update(dt); L.update(dt); },
       viewpoints: [view('spawn', 0.4, 26.5, 0.02, 0.04), view('ceremony', -29, 10.3, 1.57, 0.02), view('ceremony-side', -34.5, 15.4, 0.75, 0.02), view('portraits', -18.4, -35.6, 1.3, 0.0), view('pond', -26, -28.8, 0.95, -0.03), view('house-front', 2.6, 3.4, 0.12, 0.2), view('dinner', 1.2, -9.4, 0.06, 0.08), view('dinner-west', 3.6, -17.8, 1.45, 0.04), view('head-table', 1.4, -24.8, 0.4, -0.06), view('details', -3.2, -9.1, 0.25, -0.5), view('party', 23.6, 8.4, -1.57, 0.08), view('party-side', 36.4, 19.6, -0.62, 0.08), view('pit', 38.9, 9.6, -1.1, 0.16), view('sparklers', 0.2, 10.2, 0.0, 0.03), view('east-lawn', 14, 26, -0.9, 0.04)],
-      dispose() { W.dispose(); L.dispose(); } }; return inst;
+      dispose() { P.dispose(); W.dispose(); L.dispose(); } }; return inst;
   } };
 export default def;
