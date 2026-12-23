@@ -14,6 +14,7 @@ export interface OpticState {
   /** 0..1.5 noise strength */ noise: number;
   look: Look; peaking: boolean; zebra: boolean;
   /** crop ratio: frame height as fraction of the viewport height (viewport shows a surround) */ frame: number; aspect: number;
+  /** fisheye: angle at the frame corner (0 = straight lens) and widening of the rendered view */ fish?: number; wide?: number;
 }
 export interface CaptureOptions {
   width: number; height: number; samples: number; optic: OpticState; shutter: number;
@@ -72,7 +73,7 @@ export class RenderPipeline {
       up: mk(UP_FRAG, { t: U(), texel: V2(), radius: U(1) }, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true }),
       final: mk(FINAL_FRAG, { tColor: U(), tBloom: U(), tDepth: U(), near: U(0.1), far: U(100), res: V2(), bloom: U(0.06), exposure: U(1), distortion: U(0), vignette: U(0.2), ca: U(0), noise: U(0), time: U(0), flare: U(0), sharp: U(0.5), flip: U(0),
         contrast: U(1), saturation: U(1), temp: U(0), tint: U(0), lift: U(new THREE.Vector3()), gainC: U(new THREE.Vector3(1, 1, 1)), shadowTint: U(new THREE.Vector3()), highTint: U(new THREE.Vector3()), fade: U(0), mono: U(0), grain: U(0), halation: U(0), monoMix: U(new THREE.Vector3(0.3, 0.59, 0.11)),
-        peaking: U(0), zebra: U(0), focus: U(5), cocScale: U(0), frame: U(1), aspect: U(1.5), surround: U(0) }),
+        peaking: U(0), zebra: U(0), focus: U(5), cocScale: U(0), frame: U(1), aspect: U(1.5), surround: U(0), fish: U(0) }),
       probe: mk(PROBE_FRAG, { tDepth: U(), uvp: U(this.probeUv), near: U(0.1), far: U(100) }),
       meter: mk(METER_FRAG, { t: U() }),
       add: mk(ADD_FRAG, { t: U(), k: U(1) }, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true }),
@@ -90,7 +91,7 @@ export class RenderPipeline {
     const s = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; T.ao.camera = cam; T.ao.render(r, T.out, null, 0.016, false); r.shadowMap.autoUpdate = s; this.onPass?.('ao'); return { color: T.out.texture, depth: T.main.depthTexture! };
   }
   /** CoC (in px of a frame of height h) = |1 - focus/depth| * cocScale */
-  static cocScale(o: OpticState, h: number) { const f = o.focal / 1000, A = f / o.fNumber, s = Math.max(o.focusDistance, f * 1.5); return ((A * f) / (s - f)) / (o.sensorH / 1000) * h; }
+  static cocScale(o: OpticState, h: number) { const f = o.focal / 1000, A = f / o.fNumber, s = Math.max(o.focusDistance, f * 1.5); return ((A * f) / (s - f)) / (o.sensorH / 1000) * h / (o.wide ?? 1); }
   private bloom(T: Targets, src: THREE.Texture) {
     let t = src, tw = T.w, th = T.h; const mips = T.mips, d = this.m.down.uniforms, u = this.m.up.uniforms;
     mips.forEach((mip, i) => { d.t.value = t; d.texel.value.set(1 / tw, 1 / th); d.first.value = i === 0 ? 1 : 0; this.pass(this.m.down, mip); t = mip.texture; tw = mip.width; th = mip.height; });
@@ -99,7 +100,7 @@ export class RenderPipeline {
   }
   private setFinal(o: OpticState, color: THREE.Texture, bloom: THREE.Texture, depth: THREE.Texture | null, T: Targets, photo: boolean) {
     const u = this.m.final.uniforms, L = o.look, w = T.w, h = T.h; u.tColor.value = color; u.tBloom.value = bloom; u.tDepth.value = depth; u.near.value = this.camera.near; u.far.value = this.camera.far; u.res.value.set(w, h); u.flip.value = photo ? 1 : 0;
-    u.bloom.value = this.bloomStrength / Math.max(1, T.mips.length * 0.5); u.exposure.value = o.exposure; u.distortion.value = o.active ? o.distortion : 0; u.vignette.value = o.active ? o.vignette : 0.18; u.ca.value = o.active ? o.ca : 0.05; u.noise.value = o.noise; u.time.value = this.time; u.flare.value = o.active ? o.flare : 0.2; u.sharp.value = o.active ? o.sharp : 0.5;
+    u.bloom.value = this.bloomStrength / Math.max(1, T.mips.length * 0.5); u.exposure.value = o.exposure; u.distortion.value = o.active ? o.distortion : 0; u.fish.value = o.active ? o.fish ?? 0 : 0; u.vignette.value = o.active ? o.vignette : 0.18; u.ca.value = o.active ? o.ca : 0.05; u.noise.value = o.noise; u.time.value = this.time; u.flare.value = o.active ? o.flare : 0.2; u.sharp.value = o.active ? o.sharp : 0.5;
     u.contrast.value = L.contrast; u.saturation.value = L.saturation; u.temp.value = L.temp; u.tint.value = L.tint; u.lift.value.fromArray(L.lift); u.gainC.value.fromArray(L.gain); u.shadowTint.value.fromArray(L.shadowTint); u.highTint.value.fromArray(L.highTint); u.fade.value = L.fade; u.mono.value = L.mono ? 1 : 0; u.monoMix.value.fromArray(L.monoMix ?? [0.3, 0.59, 0.11]); u.grain.value = L.grain; u.halation.value = L.halation;
     u.peaking.value = !photo && o.active && o.peaking ? 1 : 0; u.zebra.value = !photo && o.active && o.zebra ? 1 : 0; u.focus.value = o.focusDistance; u.cocScale.value = RenderPipeline.cocScale(o, h * (photo ? 1 : o.frame)); u.frame.value = photo ? 1 : o.frame; u.aspect.value = photo ? w / h : o.aspect; u.surround.value = !photo && o.active ? 1 : 0;
   }
@@ -135,7 +136,7 @@ export class RenderPipeline {
   async capture(opt: CaptureOptions): Promise<CaptureResult> {
     const { width: W, height: H, optic: o } = opt; /* long exposures need more moments in time */ const N = opt.shutter > 1 / 30 ? Math.max(opt.samples, Math.min(opt.samples * 5, Math.round(opt.shutter * 220))) : opt.samples; const r = this.renderer, cam = this.camera, T = this.photo, keepPos = cam.position.clone(), keepQ = cam.quaternion.clone(), keepFov = cam.fov, keepAspect = cam.aspect; const oldFrame = o.frame;
     T.resize(W, H, 0, this.quality, cam); T.needPhoto(); const acc = T.acc!; r.setRenderTarget(acc); const cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(); r.setClearColor(0, 0); r.clear(); r.setClearColor(cc, ca);
-    cam.aspect = W / H; cam.fov = 2 * Math.atan(o.sensorH / 2 / o.focal) * 57.29578; cam.userData.focusDistance = o.focusDistance; cam.updateProjectionMatrix();
+    cam.aspect = W / H; cam.fov = 2 * Math.atan(o.sensorH / 2 / o.focal * (o.wide ?? 1)) * 57.29578; cam.userData.focusDistance = o.focusDistance; cam.updateProjectionMatrix();
     const A = o.focal / 1000 / o.fNumber / 2, s = o.focusDistance, halfH = Math.tan(cam.fov * 0.00872665), halfW = halfH * cam.aspect; const right = new THREE.Vector3(), up = new THREE.Vector3();
     const shadowAuto = r.shadowMap.autoUpdate, cs = RenderPipeline.cocScale(o, H), jit = (this.scene?.userData.sun as any)?.shadow?.jitter as THREE.Vector2 | undefined; const moving = opt.shutter > 1 / 125, every = N >= 24 ? Math.ceil(N / 8) : moving ? 4 : N; let shadows = 0;
     const trails = opt.shutter > 1 / 30 ? this.trails() : null; // small moving lamps are drawn as exact swept discs

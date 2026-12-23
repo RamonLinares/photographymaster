@@ -131,7 +131,7 @@ export const STREAK_VERT = /* glsl */`attribute vec4 a, b, col; uniform vec2 res
 export const STREAK_FRAG = /* glsl */`precision highp float; varying vec2 vP; varying vec3 vC; varying float vL, vR, vZ; uniform sampler2D tDepth; uniform vec2 res; uniform float near,far; ${LIN} void main(){ float y=abs(vP.y); float c=sqrt(max(0.,vR*vR-y*y)); float ov=max(0.,min(vP.x+c,vL)-max(vP.x-c,0.)); float f=vL>.5?ov/vL:step(length(vP),vR); f*=smoothstep(vR+.5,vR-.5,y); float z=linZ(tDepth,gl_FragCoord.xy/res,near,far); f*=step(vZ-.25,z); gl_FragColor=vec4(vC*f,0.); }`;
 export const PROBE_FRAG = /* glsl */`precision highp float; uniform sampler2D tDepth; uniform vec2 uvp; uniform float near,far; ${LIN} void main(){ gl_FragColor=vec4(linZ(tDepth,uvp,near,far)); }`;
 export const METER_FRAG = /* glsl */`precision highp float; varying vec2 vUv; uniform sampler2D t; void main(){ vec3 c=texture2D(t,vUv).rgb; gl_FragColor=vec4(vec3(dot(c,vec3(.2126,.7152,.0722))),1.); }`;
-export const FINAL_FRAG = /* glsl */`precision highp float; varying vec2 vUv; uniform sampler2D tColor,tBloom,tDepth; uniform vec2 res; uniform float near,far,bloom,exposure,distortion,vignette,ca,noise,time,flare,sharp,contrast,saturation,temp,tint,fade,mono,grain,halation,peaking,zebra,focus,cocScale,frame,aspect,surround,flip; uniform vec3 lift,gainC,shadowTint,highTint,monoMix;
+export const FINAL_FRAG = /* glsl */`precision highp float; varying vec2 vUv; uniform sampler2D tColor,tBloom,tDepth; uniform vec2 res; uniform float near,far,bloom,exposure,distortion,vignette,ca,noise,time,flare,sharp,contrast,saturation,temp,tint,fade,mono,grain,halation,peaking,zebra,focus,cocScale,frame,aspect,surround,flip,fish; uniform vec3 lift,gainC,shadowTint,highTint,monoMix;
 ${LIN}
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
@@ -144,7 +144,7 @@ vec3 agx(vec3 v){ const mat3 M=mat3(.842479062253094,.0423282422610123,.04237565
 vec3 agxInv(vec3 v){ const mat3 M=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116); return max(M*v,0.); }
 void main(){ vec2 V=vec2(vUv.x,flip>.5?1.-vUv.y:vUv.y); vec2 p=V*2.-1.; float asp=res.x/res.y; vec2 q=p; float inF=1.; if(surround>.5){ vec2 half_=vec2(frame*aspect/asp,frame); q=p/half_; vec2 e=abs(q); inF=step(max(e.x,e.y),1.); }
  float r2=dot(q*vec2(aspect,1.),q*vec2(aspect,1.))/(aspect*aspect+1.); vec2 uv=V;
- if(inF>.5){ float k=1.+distortion*(r2-1.)*.35; uv=(p*k)*.5+.5; }
+ if(inF>.5){ float r1=max(sqrt(r2),1e-4); float k=fish>.01?tan(min(r1*fish,1.45))/(r1*tan(fish)):1.+distortion*(r2-1.)*.35; uv=(p*k)*.5+.5; }
  vec2 cd=(uv-.5)*ca*.006*r2*inF; vec3 c=texture2D(tColor,uv).rgb; if(ca>.001){ c.r=texture2D(tColor,uv+cd).r; c.b=texture2D(tColor,uv-cd).b; }
  { vec2 d=.75/res; vec3 bl=(texture2D(tColor,uv+d).rgb+texture2D(tColor,uv-d).rgb+texture2D(tColor,uv+vec2(d.x,-d.y)).rgb+texture2D(tColor,uv+vec2(-d.x,d.y)).rgb)*.25; c+=clamp((c-bl)*mix(.3,.95,sharp*(1.-.5*r2)),-c*.12,c*.12+.001); }
  vec3 b=texture2D(tBloom,uv).rgb; c=mix(c,b,clamp(bloom*(1.+flare*.8),0.,.6)); c+=b*vec3(1.,.28,.1)*halation*.12*smoothstep(.6,3.,max(b.r,max(b.g,b.b))*exposure);

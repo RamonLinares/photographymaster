@@ -15,6 +15,11 @@ export function clampSettings(g: GearState) {
   if (!b.modes.includes(s.mode)) s.mode = b.modes[0]; if (b.af === 'none') s.focusMode = 'MF'; s.focusDistance = Math.max(l.minFocus, s.focusDistance); if (b.film) s.look = b.film; if (LOCKED_LOOK[b.id]) s.look = LOCKED_LOOK[b.id]; s.aspect = b.sensorW / b.sensorH;
 }
 /** automatic exposure: fills in the parameters the current mode controls so that the exposure matches targetEV (scene EV - compensation). */
+/** Fisheye optics (equidistant: image radius = f * angle). The scene is rendered with a wider straight-line view and bent in the final pass.
+ *  theta = angle at the frame corner, wide = how much wider than the plain lens the straight-line view must be. */
+export function fisheye(cls: string, focal: number, sw: number, sh: number): { theta: number; wide: number } {
+  if (cls !== 'fisheye') return { theta: 0, wide: 1 }; const diag = Math.hypot(sw, sh) / 2 / focal, theta = Math.min(1.187, diag); return { theta, wide: Math.tan(theta) / diag };
+}
 export function autoExpose(g: GearState, sceneEV: number, /** people or animals in frame: keep the shutter fast enough for them */ moving = false) {
   const { body: b, lens: l, settings: s } = g; const target = sceneEV - s.ev, wide = widest(l, s.focal), mode: ExposureMode = s.mode; const eq = s.focal * cropFactor(b); const steady = Math.min(1 / 60, 1 / eq) * Math.pow(2, Math.min(2, Math.max(b.ibis, l.stabil) * 0.4)); const safe = Math.min(steady, moving ? 1 / 125 : 1 / 60); // stabilisation holds the camera still, not the subject
   const film = !!b.film; const auto = s.autoIso && !film; const solveT = (N: number, iso: number) => (N * N) / Math.pow(2, target + Math.log2(iso / 100)); const ct = (t: number) => Math.max(b.shutterMax, Math.min(b.shutterMin, t));
