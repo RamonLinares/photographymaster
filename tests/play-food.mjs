@@ -11,7 +11,7 @@ const SPEC = {
     { name: 'm4-steam', id: 'food-steam', stand: [-2.6, 33.1], on: 'steam', wait: { id: 'steam', name: 'steam_burst', min: .5 }, dy: .25, frames: 24, lens: 'brevik-35', ap: 2.8, sh: 1 / 200 },
     { name: 'm5-wok', id: 'food-wok', stand: [-2.5, 26.9], on: 'cook-wok', wait: { id: 'cook-wok', name: 'ready', min: .46 }, fine: ['cook-wok', 'wok_toss', .8], dy: -.12, frames: 1, lens: 'brevik-35', ap: 2, sh: 1 / 640, ev: -.7 },
     { name: 'm6-toast', id: 'food-diners', stand: [2.7, 10.7], at: [3.1, 1.15, 6.6], wait: { id: 'friend-3', name: 'toast', min: .6 }, frames: 16, lens: 'brevik-35', ap: 2.8, sh: 1 / 160 },
-    { name: 'm7-drink', id: 'food-drink', stand: [6.75, -22.3], on: 'drink', dy: .09, lens: 'velmora-50', ap: 1.8, sh: 1 / 100 },
+    { name: 'm7-drink', id: 'food-drink', stand: [6.75, -22.3], on: 'drink', dy: .02, lens: 'velmora-50', ap: 1.8, sh: 1 / 100 },
     { name: 'm8-hands', id: 'food-hands', stand: [2.45, -44.25], on: 'chef-hands', wait: { id: 'chef-hands', name: 'plating', min: .8 }, frames: 6, lens: 'aurelle-24-70', focal: 70, ap: 4, sh: 1 / 160 },
     { name: 'm9-macro', id: 'food-macro', stand: [-4.55, -51.38], on: 'studio-macro', lens: 'velmora-100-macro', ap: 8, sh: 1 / 160 },
     { name: 'm10-colour', id: 'food-colour', stand: [-5.2, -49.3], on: 'studio-tall', crouch: true, dy: .02, lens: 'velmora-50', ap: 4, sh: 1 / 100 },

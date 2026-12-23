@@ -4,7 +4,7 @@ const sc = (r: any[][], k: number, kx = k): any => r.map(q => [q[0], q[1] * kx, 
 const whisk = (S: any, B: any, f: number, y: number, x: number, L: number) => { for (let i = 0; i < 4; i++) addHorn(S, B, { pts: [[f, y - i * 0.02 * L, x], [f - 0.15 * L, y + (0.1 - i * 0.1) * L, x + 0.6 * L], [f - 0.4 * L, y + (0.05 - i * 0.18) * L, x + 0.95 * L]], r: t => 0.004 * L * (1 - t * 0.7), bone: 'head', rings: 3, seg: 3, paint: v => v.set(0x2a2420).mix(0xf0e8dc, 0.5) }); };
 
 // meerkat: long slim body, drawn on all fours; 'alert' = sentinel upright
-register('meerkat', { height: 0.3, length: 0.34, width: 0.12, label: 'Meerkat', tags: ['meerkat', 'mammal', 'sentinel'], interest: 0.85, k: 0.013, s: 0.0075, size: 0.17, grid: 1.055, lidDir: [0.8, 0.1, 0.6], tint: 0.05,
+register('meerkat', { height: 0.3, length: 0.34, width: 0.12, label: 'Meerkat', tags: ['meerkat', 'mammal', 'sentinel'], interest: 0.85, k: 0.013, s: 0.0075, size: 0.17, grid: 1.065, lidDir: [0.8, 0.1, 0.6], tint: 0.05,
   coat: { pattern: 'plain', hairScale: 40, hairLen: 0.0028, iris: 0x3a2010, irisEdge: 0x120804, pupilSize: 0.42, rim: 1.5, sheen: 1, hairBump: 0.5, inks: [[[0.243, 0.198, 0], [0.205, 0.2, 0.011], 0.0014, 0x120a08, 0.9, 0.0008]] },
   sculpt: (S, B, H, rng) => {
     const e: P3 = [0.2, 0.2215, 0.0145]; buildQuad(S, B, { k: 0.02, j: { body: [0, 0.128], hips: [-0.075, 0.135], chest: [0.05, 0.138], belly: [-0.01, 0.118], neck: [[0.105, 0.165], [0.13, 0.188]], head: [0.152, 0.21], jaw: [0.178, 0.204], ear: [0.158, 0.225, 0.024], eye: e, tail: [[-0.135, 0.125], [-0.175, 0.095], [-0.215, 0.07], [-0.26, 0.05]],

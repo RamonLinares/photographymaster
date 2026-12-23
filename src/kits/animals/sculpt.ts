@@ -126,7 +126,7 @@ export class Sculpt {
   // ---- polygonise
   mesh(blocks: Block[], out: MeshBuilder, paint: (v: VertexInfo) => void, ao = 0.12 * this.size) {
     let bx = 0, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of this.prims) if (!p.sub) { bx = Math.max(bx, p.max[0]); y0 = Math.min(y0, p.min[1]); y1 = Math.max(y1, p.max[1]); z0 = Math.min(z0, p.min[2]); z1 = Math.max(z1, p.max[2]); }
-    const bs = blocks.map(b => ({ h: b.h * this.lod * this.grid, x1: b.box?.[4] ?? bx, y0: b.box ? Math.max(b.box[2], y0) : y0, y1: b.box ? Math.min(b.box[3], y1) : y1, z0: b.box ? Math.max(-this.sq(b.box[1]), z0) : z0, z1: b.box ? Math.min(-this.sq(b.box[0]), z1) : z1, limited: !!b.box })).sort((a, b) => a.h - b.h);
+    const bs = blocks.map(b => ({ h: b.h * (this.lod > 1 && this.lod < 3 ? Math.min(this.lod * this.grid, Math.max(2.4, this.grid)) : this.lod * this.grid) /* thin legs vanish above ~2.4 cells */, x1: b.box?.[4] ?? bx, y0: b.box ? Math.max(b.box[2], y0) : y0, y1: b.box ? Math.min(b.box[3], y1) : y1, z0: b.box ? Math.max(-this.sq(b.box[1]), z0) : z0, z1: b.box ? Math.min(-this.sq(b.box[0]), z1) : z1, limited: !!b.box })).sort((a, b) => a.h - b.h);
     bs.forEach((b, bi) => this.block(b, bs.slice(0, bi), out, paint, ao)); this.skinIdx = out.idx.length;
   }
   private block(b: any, finer: any[], out: MeshBuilder, paint: (v: VertexInfo) => void, ao: number) {

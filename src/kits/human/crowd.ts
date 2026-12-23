@@ -95,10 +95,18 @@ if (sl > 6.5 && sl < 7.5) col = mix(col, vec3(.72), step(.5, fract(q.y * 11. + a
 if (sl < .5) { rg = .56; if (vF.x >= 0.) { vec4 A = texture2D(fA, vF); col = mix(col, col * vec3(.80, .46, .46), A.b * .85); col = mix(col, col * .14, clamp(max(A.r, A.g) * .8, 0., 1.)); 
 #ifdef PAINTEYE
  vec2 ep = vec2(abs(vF.x - .5) * 200. - 24.5, (vF.y - .5862) * .29); col = mix(vec3(.45, .42, .40), col, smoothstep(.75, 1.15, length(ep / vec2(10., .0058)))); col = mix(vec3(.03, .02, .015), col, smoothstep(.7, 1.1, length(ep / vec2(4.6, .0062))));
+#else
+ if (vFc.z < .3) col = mix(vec3(.10, .02, .02), col, smoothstep(.04, .3, vFc.z));
 #endif
- if (vFc.z < .3) col = mix(vec3(.10, .02, .02), col, smoothstep(.04, .3, vFc.z)); col = mix(col, col * vec3(1.05, .82, .78), exp(-pow((abs(q.x) - .044) / .018, 2.) - pow((q.y - EY + .035) / .016, 2.)) * .5); } }
+ col = mix(col, col * vec3(1.05, .82, .78), exp(-pow((abs(q.x) - .044) / .018, 2.) - pow((q.y - EY + .035) / .016, 2.)) * .5); } }
 if (sl > 9.5 && sl < 10.5) { float e = length(vec2(abs(q.x) - .032, q.y - EY)); col = mix(vec3(.05, .03, .02), vec3(.58, .56, .53), smoothstep(.0055, .0066, e)); rg = .15; } if (sl > 10.5 && sl < 11.5) { col = vec3(.72, .68, .6); rg = .3; } if (sl > 11.5 && sl < 12.5) col = vec3(.4, .12, .11); if (sl > 12.5) col = vec3(.02);
-float cA = vFc.z; if (sl < .5 && vF.x >= 0.) cA = max(cA, .5); col *= .45 + .55 * cA; diffuseColor.rgb = col;`.replace(/EY/g, eyeY);
+float cA = vFc.z;
+#ifdef PAINTEYE
+ if (sl < .5 && vF.x >= 0.) cA = max(cA, .85);
+#else
+ if (sl < .5 && vF.x >= 0.) cA = max(cA, .5);
+#endif
+ col *= .45 + .55 * cA; diffuseColor.rgb = col;`.replace(/\bEY\b/g, eyeY);
 const FRAG = /* glsl */`
 vec3 col = vCol; float sl = vW.x; vec3 q = vBind; float rg = .85, px = fwidth(q.y) + fwidth(q.x); bool topS = sl > .5 && sl < 1.5;
 if (topS || sl > 7.5 && sl < 8.5 && vBare < .5) { float pt = vW.y; if (pt > .5 && pt < 1.5) col = mix(col, col * .25 + vec3(.5), smoothstep(.45, .55, abs(fract(q.y * 16.) - .5) * 2.) * .8); else if (pt > 1.5 && pt < 2.5 && topS) col = mix(col, mix(vec3(.75, .74, .71), vSk, step(1.44, q.y)), smoothstep(.052, .046, abs(q.x) - (q.y - 1.2) * .06) * step(q.z, 0.)); else if (pt > 2.5) col = mix(col, vec3(.8), smoothstep(.09, .075, length(vec2(q.x, q.y - 1.28))) * step(q.z, 0.) * .7); if (topS) col = mix(col, vSk, step(1.472, q.y)); col *= .86 + .2 * smoothstep(1., 1.3, q.y); col *= 1. + .07 * sin(q.y * 46. + sin(q.x * 30.) * 2.) * exp(-px * 60.); }

@@ -1,5 +1,5 @@
 { "good": [
- {"name": "1-window", "id": "hipster-window", "stand": [-11.05, 17.8], "on": "window", "dy": -0.09, "lens": "aurelle-85", "ap": 1.8, "ev": 0.3, "crouch": true, "portrait": true, "wait": {"id": "window", "name": "glance", "min": 0.5}},
+ {"name": "1-window", "id": "hipster-window", "stand": [-11.05, 17.8], "on": "window", "dy": -0.12, "lens": "aurelle-50-f12", "ap": 1.8, "ev": 0.3, "crouch": true, "portrait": true, "wait": {"id": "window", "name": "glance", "min": 0.5}},
  {"name": "2-latte", "id": "hipster-latte", "stand": [-12.45, 24.1], "on": "latte", "focal": 35, "ap": 4, "run": 1},
  {"name": "3-colour", "id": "hipster-colour", "stand": [-0.6, -23.8], "on": "model", "dy": -0.3, "focal": 50, "ap": 4, "wait": {"id": "model", "name": "posing", "min": 0.4}},
  {"name": "4-hair", "id": "hipster-hair", "stand": [38.1, 25.6], "on": "quay", "dy": -0.12, "lens": "aurelle-85", "ap": 2, "ev": 0.7, "portrait": true, "wait": {"id": "quay", "name": "hair-flick", "min": 0.4}},

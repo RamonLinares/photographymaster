@@ -31,3 +31,13 @@ export function createHaze(spots: { x: number; y: number; z: number; w: number; 
     fragmentShader: /* glsl */`precision highp float; varying vec2 vU; varying vec3 vQ; uniform vec3 sunCol; ${NOISE} void main(){ float y=clamp(vU.y*.5+.5,0.,1.); float e=exp(-vU.x*vU.x*3.5)-.03; float v=smoothstep(0.,.3,y)*pow(max(1.-y,0.),1.6); float n=vn(vec2(vU.x*2.+vQ.x,y*2.))*.6+vn(vec2(vU.x*5.-vQ.x,y*5.))*.4; gl_FragColor=vec4(sunCol*vec3(1.,.78,.5)*max(e,0.)*v*(.35+n)*vQ.y,0.); }` });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 17; o.name = 'haze'; return { object: o, update(dt: number) { u.t.value += dt; } };
 }
+/** The low sun wraps round fur and hide: a warm edge on whatever stands between the camera and the light. Wraps the animal kit's materials (its own rim follows hair length, so bare hides get none). Honours the sun's shadow. */
+export function rimLight(o: THREE.Object3D, k = 1) {
+  o.traverse(x => { const m = (x as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!m || Array.isArray(m) || !m.isMeshStandardMaterial || m.userData.rimmed || !m.customProgramCacheKey().startsWith('animal-')) return; m.userData.rimmed = true; const base = m.onBeforeCompile, key = m.customProgramCacheKey;
+    m.onBeforeCompile = (s, r) => { base.call(m, s, r); /* the sky's sun is a SunLight, so the kit's NUM_DIR_LIGHTS test is never true and its fur backlight stays off */ s.fragmentShader = s.fragmentShader.replaceAll('NUM_DIR_LIGHTS>0', '(NUM_SUN_LIGHTS>0||NUM_DIR_LIGHTS>0)').replace('#include <aomap_fragment>', /* glsl */`
+      #if NUM_SUN_LIGHTS>0||NUM_DIR_LIGHTS>0
+      { float rn=saturate(dot(normal,geometryViewDir)), rb=saturate(dot(-directLight.direction,geometryViewDir)), rl=smoothstep(-.3,.3,dot(normal,directLight.direction)); reflectedLight.directDiffuse+=directLight.color*vec3(1.,.88,.70)*(diffuseColor.rgb*.6+.14)*pow(1.-rn,2.1)*rl*rb*rb*${k.toFixed(2)}; }
+      #endif
+      #include <aomap_fragment>`); };
+    m.customProgramCacheKey = () => key.call(m) + '-amboro-rim' + k; m.needsUpdate = true; });
+}

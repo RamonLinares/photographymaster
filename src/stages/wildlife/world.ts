@@ -28,7 +28,7 @@ function buildHide(rng: Rng): THREE.Group {
 export async function buildWorld(ctx: StageContext): Promise<World> {
   const { scene, renderer, quality, colliders: col } = ctx, rng = new Rng('amboro-world'), ups: Up[] = [];
   await ctx.progress(0.03, 'Chasing the last hour of sun');
-  const sky = createSky({ scene, renderer, quality }, { sunElevation: SUN.elevation, sunAzimuth: SUN.azimuth, turbidity: 4.2, clouds: 0.42, cloudType: 'cirrus', seed: 6, fogDensity: 0.0008, fogHeight: 110, fogSun: 1.35, envIntensity: 0.95, shadowRange: 120 }); ups.push((dt, c) => sky.update(dt, c)); const sunDir = sky.sunDir.clone().normalize(), sunCol = new THREE.Color(1, 0.66, 0.34).multiplyScalar(2.3);
+  const sky = createSky({ scene, renderer, quality }, { sunElevation: SUN.elevation, sunAzimuth: SUN.azimuth, turbidity: 4.2, clouds: 0.42, cloudType: 'cirrus', seed: 6, fogDensity: 0.0008, fogHeight: 110, fogSun: 1.35, envIntensity: 1.03, shadowRange: 120 }); ups.push((dt, c) => sky.update(dt, c)); const sunDir = sky.sunDir.clone().normalize(), sunCol = new THREE.Color(1, 0.66, 0.34).multiplyScalar(2.3);
   await ctx.progress(0.12, 'Laying out the plain');
   const terr = createTerrain({ size: 400, segments: 320, chunk: 64, height, waterLevel: WATER.level, meadowColor: 0x9a7f42, layers: [
     { mat: 'savanna', weight: (x, z) => 0.35 + 0.65 * grassMask(x, z), color: 0xf2dcb4 },

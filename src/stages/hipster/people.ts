@@ -7,7 +7,7 @@ const H = Math.PI / 2, tv = V(), tq = new THREE.Quaternion(), UP = V(0, 1, 0); t
 export function beat(t: number, period: number, seed: number, jitter = .22): { d: number; k: number } { const hh = (k: number) => { const x = Math.sin(k * 91.7 + seed * 47.3) * 43758.5; return x - Math.floor(x); }; const c = (k: number) => (k + .5 + (hh(k) - .5) * 2 * jitter) * period; const k = Math.floor(t / period); let b = k, bd = 1e9; for (const q of [k - 1, k, k + 1]) { const d = t - c(q); if (Math.abs(d) < Math.abs(bd)) { bd = d; b = q; } } return { d: bd, k: b }; }
 const env = (d: number, a: number, b: number, c: number, e: number) => ss(a, b, d) * (1 - ss(c, e, d));
 interface A { h: Human; id: string; acc: number; n: number; range: number; every: number; tick?: (dt: number, t: number) => void; act: Act; vel: THREE.Vector3; box: THREE.Box3; hd: THREE.Vector3; pose: ((p: Pose) => void) | null; mix: number; clip: ClipName; inside: boolean; /** where the eye goes when the face is cropped out */ hands?: (o: THREE.Vector3) => THREE.Vector3 }
-export interface People { update(dt: number, t: number): void; get(id: string): A; dog: THREE.Object3D; state: Record<string, number> }
+export interface People { dispose(): void; update(dt: number, t: number): void; get(id: string): A; dog: THREE.Object3D; state: Record<string, number> }
 
 export async function buildPeople(ctx: StageContext, sun: THREE.Vector3): Promise<People> {
   const { scene, colliders: col, camera, player } = ctx, rng = new Rng('foundry-cast'); const cast: A[] = [], by = new Map<string, A>(); const sunH = sun.clone().setY(0).normalize(); const state: Record<string, number> = {}; const scratch = new Float32Array(NP);
@@ -95,7 +95,7 @@ export async function buildPeople(ctx: StageContext, sun: THREE.Vector3): Promis
 
   // ================= stepping =================
   const fwd = V(); let kk = 0; for (const a of cast) a.acc = a.n * .004;
-  const people: People = { get: id => by.get(id)!, dog: dog.root, state, update(dt, t) {
+  const people: People = { dispose() { const geo = (r: THREE.Object3D) => r.traverse(o => (o as THREE.Mesh).geometry?.dispose()); for (const a of cast) { geo(a.h.root); a.h.dispose(); } geo(dog.root); dog.dispose?.(); }, get: id => by.get(id)!, dog: dog.root, state, update(dt, t) {
     kk++; setLodCamera(camera.position, camera.fov); camera.getWorldDirection(fwd); const c = camera.position; for (const { w, a } of walks) { const p = a.h.root.position, d = Math.hypot(p.x - c.x, p.z - c.z); a.h.root.visible = d < 90; w.update(dt, d < 40 ? col : undefined, player); a.vel.copy(w.velocity); a.acc = 0; }
     for (const a of cast) { const r = a.h.root, dx = r.position.x - c.x, dz = r.position.z - c.z, d = Math.hypot(dx, dz); const vis = d < a.range + (a.inside && c.x < FX ? 6 : 0) && (r.position.y < 4 || c.y > 4 || c.x > -1); r.visible = vis; a.tick?.(dt, t); if (a.id.startsWith('stroll')) { if (vis) { a.h.bounds(a.box); a.h.headWorld(a.hd); } continue; } if (!vis) continue; a.acc += dt; const behind = dx * fwd.x + dz * fwd.z < -2; const every = behind ? (d < 8 ? 2 : 8) : d < 24 ? 1 : d < 45 ? 2 : 4; if ((kk + a.n) % every) continue; a.h.update(Math.min(a.acc, .25)); a.acc = 0; a.h.bounds(a.box); a.h.headWorld(a.hd); }
     const db = beat(t, 26, 31); const alert = env(db.d, -2, -1, 1.5, 3); dog.setClip(alert > .2 ? 'alert' : 'rest', { fade: .8 }); dog.lookAt(alert > .2 ? tv.copy(player.position).setY(1) : null); dAct = { name: alert > .2 ? 'looking up' : 'dozing', intensity: alert > .2 ? alert : .2 }; dog.update(dt); } };

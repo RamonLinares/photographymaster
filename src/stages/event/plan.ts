@@ -24,7 +24,7 @@ export const BOUNDS = { minX: -57.5, maxX: 60, minZ: -57.5, maxZ: 45.5 };
 export const TABLES: [number, number][] = [[-8.4, -16.2], [-13.4, -16.2], [-8.4, -23.8], [-13.4, -23.8], [8.4, -16.2], [13.4, -16.2], [8.4, -23.8], [13.4, -23.8]];
 /** programme boards: standing by one asks for that chapter */
 export const BOARDS: { ch: Ch; x: number; z: number; yaw: number; title: string; sub: string }[] = [
-  { ch: 'ceremony', x: -20.6, z: 13.2, yaw: -1.9, title: 'CEREMONY', sub: 'under the arch' }, { ch: 'portraits', x: -14.8, z: -34.4, yaw: -1.2, title: 'PORTRAITS', sub: 'by the pond' },
+  { ch: 'ceremony', x: -20.6, z: 13.2, yaw: -1.9, title: 'CEREMONY', sub: 'under the arch' }, { ch: 'portraits', x: -14.8, z: -34.4, yaw: 0.76, title: 'PORTRAITS', sub: 'by the pond' },
   { ch: 'dinner', x: 3.4, z: -4.6, yaw: Math.PI, title: 'DINNER', sub: 'in the glasshouse' }, { ch: 'party', x: 15.2, z: 12.6, yaw: 1.7, title: 'AFTER-PARTY', sub: 'on the east lawn' } ];
 export const inHouse = (x: number, z: number, m = 0) => (Math.abs(x) < GH.nx + m && Math.abs(z - GH.z) < GH.hw + m) || (Math.abs(x) < GH.tw + m && z > GH.z0 - m && z < GH.z1 + m);
 /** gravel paths as centre lines with half widths */

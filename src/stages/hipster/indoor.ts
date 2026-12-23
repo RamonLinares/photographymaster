@@ -20,7 +20,7 @@ const MAIN = /* glsl */`#include <lights_fragment_maps>
     vec3 E = hzBounce[i] * ( 0.8 + 0.2 * hzNw.y ); int p0 = int( hzMin[i].w ), p1 = int( hzMax[i].w ); float near = 0.0;
     for( int k = 0; k < ${NP}; k ++ ) { if( k < p0 || k >= p1 ) continue; vec3 d = hpP[k].xyz - hzW; float back = dot( - d, hpN[k].xyz ); if( back <= 0.0 ) continue; float r2 = dot( d, d ), A = hpP[k].w * hpN[k].w, r = sqrt( r2 ); float ff = A * back / r / ( r2 + A * 0.5 ); float nl = dot( hzNw, d ) / r; float wrap = 0.18 * min( 1.0, A / ( r2 + A ) ) + 0.07; E += hpC[k] * ff * max( 0.0, ( nl + wrap ) / ( 1.0 + wrap ) ); near += ff; }
     int l0 = int( hlR[i].x ), l1 = int( hlR[i].y ); for( int k = 0; k < ${NL}; k ++ ) { if( k < l0 || k >= l1 ) continue; vec3 d = hlP[k].xyz - hzW; float r2 = dot( d, d ), r = sqrt( r2 ); vec3 dn = d / r; E += hlC[k] * max( 0.0, ( dot( hzNw, dn ) + 0.12 ) / 1.12 ) * smoothstep( hlP[k].w, min( 1.0, hlP[k].w + 0.3 ), dn.y ) / ( r2 + 0.15 ); }
-    iblIrradiance = E * 3.14159; float sk = min( 1.0, hzNz( i ) + near * 0.22 );
+    iblIrradiance = E * 3.14159; if( hzNw.y > 0.8 && hzW.y < 0.24 ) reflectedLight.directDiffuse *= 2.6; /* the grazing sun would only be a hint on the floor: print the window pools properly */ float sk = min( 1.0, hzNz( i ) + near * 0.22 );
     #if defined( RE_IndirectSpecular )
       radiance *= sk; vec3 hzR = ( vec4( reflect( - geometryViewDir, geometryNormal ), 0.0 ) * viewMatrix ).xyz; float hzG = 1.0 + 2.0 * step( material.roughness, 0.1 ); vec3 hzS = vec3( 0.0 ); for( int k = 0; k < ${NP}; k ++ ) { if( k < p0 || k >= p1 ) continue; hzS += hpC[k] * hzPane( hzW, hzR, hpP[k], hpN[k], material.roughness ); } radiance += hzS * hzG;
       #ifdef USE_CLEARCOAT
