@@ -2,7 +2,8 @@
 
 `src/kits/human.ts` (people), `src/kits/crowd.ts` (instanced crowds), `src/kits/hero.ts` (the photographer).
 Everything is generated in code. All state advances only through `update(dt)`; the same seed gives the same person.
-Test page: `tests/human.html?m=portrait|body|views|zoom|clips|seeds|outfits|crowd|hero|expr|perf|hair|lod|pairs|hands|faces`.
+Test page: `tests/human.html?m=portrait|body|views|zoom|clips|seeds|outfits|crowd|hero|expr|perf|hair|lod|pairs|hands|faces|gait`.
+`m=gait` shows one stride as a strip of phases, walked for real: `v=` speed in m/s, `view=side,front,back`, `clip=`, `n=` or `phs=` phases, `who=man|woman|old|oldw|child|heavy`, `hero=1` for the photographer, and with it `seq=start|stop|turn|shift&ds=0.1` for a change, one frame every `ds` seconds.
 `m=hands` shows cut-off hands: `p=flat,spread,relaxed,half,grip,pole,fist,point`, `rows=back,palm,side`, `who=man,woman,child,old`, `skins=0.1,0.9`. `m=hero&at=person,height,distance,fov&aim=1` looks at the player's camera grip.
 `m=faces` shows portraits: `k=sex:age:skin:seed:expression:yaw[:g|b]` separated by commas (yaw in radians, `g` glasses, `b` beard), `c=columns`, `light=hard|soft`, `fov=`, `look=0` stops the gaze at the camera, `clay=1` or `clay=w` hides hair and colour to judge the shape, `eye=1` frames one eye.
 
@@ -20,6 +21,7 @@ human.setExpression('neutral'|'smile'|'laugh'|'shout'|'sad'|'surprise'|'sing'|'a
 human.lookAt(worldPoint | null, weight?)
 human.attach(object, 'left'|'right'|'head'|'back'|'chest'|'hips') / detach(object)
 human.headWorld(v) / handWorld(side, v) / footWorld(side, v) / facing(v) / bounds(box) / dispose()
+human.ground = (x, z) => y       // optional world ground height, so feet land on steps and slopes (Walker passes its own)
 human.poseHook = pose => {}      // advanced: edit pose channels each frame
 
 new Walker(human, path, { speed, loop, clip?, idle?, ground?, start?, pingpong? }).update(dt, colliders?, playerView?)
@@ -47,18 +49,31 @@ Measured on the development Mac while other agents were also using it.
 
 | | triangles | draw calls | 30 people created |
 |---|---|---|---|
-| hero | 39k on average: 13.2k head, 6,004 both hands, 1.3k eyes, the rest hair and clothes (31k before the new hands and faces) (**over the 25k target**) | 4-5 | 2.3-2.7 s (**target was under 2 s**) |
+| hero | 42k on average: 13.2k head, 6,004 both hands, 1.3k eyes, the rest hair and clothes (39k before strand hair) (**over the 25k target**) | 4-5 | 2.5-2.9 s, up to 3.2 s on a busy machine (**target was under 2 s**) |
 | mid | about 10k | 4-5 | 1.5 s |
 | far | about 3.4k | 4 | 1.1 s |
 | autoLod merged body | about 2.8k | 1, plus 1 for its shadow | adds about 6 ms per person |
 
 - Part of every creation figure is one-off texture and rig setup for the first person, so 30 people cost less than 30 times one.
-- `update` costs about 0.01 ms per person.
+- `update` costs about 0.01 ms per person, walking or standing; keeping the feet in place is about 0.001 ms of it.
 - Shadows add another draw per mesh.
 - Crowd: 4 instanced draws, plus up to 4 more when people are close to the camera, plus shadow draws. Per person: 340 triangles far, 2.3-3k near, 7.6-9.6k close.
 - `nearMax` and `closeMax` cap how many people get the heavier bodies (nearest first). `nearPx` and `closePx` are the on-screen sizes in pixels where they start.
 - With the defaults, 2,400 people filling the view draw about 1.3M triangles before shadows. For a tight budget use `nearMax: 80, closeMax: 12` (about 0.9M).
 - `lod` is fixed at creation; `autoLod` below adds switching by distance. Suggested use (by eye, not measured): `hero` for people the player will photograph up close, `mid` beyond roughly 8 m, `far` beyond roughly 25 m, `createCrowd` for stands and audiences.
+
+## Walking and running
+
+`src/kits/human/gait.ts` makes every moving clip that walks on two feet (stroll to sprint, dribble, march, umbrella_walk, carry, push).
+
+- The gait is a function of ground speed: tables from 0.12 to 2.4 m/s (walk) and 2.4 to 7.2 m/s (run, with a flight phase) are interpolated, so `speed` changes step length, cadence and posture, not only the playback rate. `clipSpeed` still gives the speed at which `speed` is met. Phase 0 is left heel contact, 0.5 right.
+- `styleOf` varies cadence, step width, swing, bounce, sway and stoop with seed, sex, age, build and what is carried.
+- `Feet` keeps a foot where it landed in the world, for as long as it is on the ground. It needs the root to be moved **before** `human.update(dt)`. The clip's phase follows the feet, so `clipPhase` can run slightly fast or slow in turns.
+- Walking starts with the rear foot, a stop finishes the step under way, and people who turn on the spot step round. This also applies to standing clips marked `stand: true` in `clips.ts`.
+- The body leans into turns and speed changes, and the head turns first.
+- With the root standing still (a treadmill, a portrait page) the plain clip plays. A `dt` above 0.13 s, a teleport or `fade: 0` starts afresh.
+- Without `ground` the slope is estimated from how the root rises.
+- `node tests/gait.mjs` measures foot sliding, floor penetration, knees and jolts in 24 cases and fails outside its limits (about 10 seconds).
 
 ## Clips
 
@@ -82,6 +97,7 @@ Measured on the development Mac while other agents were also using it.
 - Seats: put the root under the hips. Seat height is about 0.46 m.
 - Hands (`hands.ts`, `handmap.ts`): one welded skin per hand with three joints per finger, 6,004 triangles for both in hero, 1,664 in mid, 724 in far. Creases, nails, tendons and veins come from two shared 1024 px maps made once in code (about 90 ms). Veins and wrinkles grow with age. The skeleton has 59 bones; the last finger joints are at the end, so older bone numbers did not move.
 - Faces (`head.ts`, `materials.ts`): one signed distance shape per person, varied by sex, age and seed (4 base faces for children and old people, 8 for others; odd ones have broader noses and fuller lips and are picked more often for darker skin), slightly asymmetric, turned into a grid that is dense around eyes, nose and lips. Three shared maps made once in code (about 0.3 s) hold brows, lips, hairline, pores, wrinkles, redness and oily zones; the shader mixes them with the person's own skin tone. The merged distance body reads the first map (red male brow, green female brow, blue lips, alpha hairline), so keep those channels.
+- Hair (`hair.ts`, `hairMaterial`): guide paths run from a parting, crown or tail to the hairline and past it. A solid inner cap follows them, and `hero` and `mid` add narrow strand cards on top (6.6k to 16.6k triangles in hero, still one draw call), plus flyaways and baby hairs. The cards share one 1024 x 256 strand atlas made in code, whose mips keep the coverage so hair does not thin out with distance. Edges use alpha to coverage live and a different threshold per sample in photos. Shading has a white and a tinted highlight along the strands, light through thin hair from behind, and darker roots. Beards are two short shells plus about 900-1,000 hair cards in hero. `far` keeps the old shells; merged people drop the cards and use the cap.
 - Smiles also raise the cheeks, deepen the nose-to-mouth fold and narrow the eyes. Children have no folds, young people almost none; `age` controls them. The upper lid follows the gaze. `lookAt` aims the eyes from the solved head, so at weight 1 the pupils meet the target within about 1 degree.
 - `curl` bends the little finger a bit more than the index, with a small difference per person; 1 is a closed fist.
 - Cameras: `createCamera3D` stores its size in `userData.hold`. Attach one to `'head'` and play `photograph` (or call `camHold`): both hands follow that camera, wherever the stage put it (`grasp.ts`, worked out once per camera, 2-5 ms).
@@ -131,7 +147,10 @@ Call `lookAt(null)` on both during these clips. Same-sex pairs play the same par
 
 ## Known limits
 
-- Hair tips look stepped in tight close-ups. Afro and long hair can show a soft band of painted roots at the forehead.
+- A sharp turn at full walking speed can lift both feet for a moment. Crowd people play the plain clip without locked feet.
+- People updated less often than they move (street actors beyond about 14 m) slide between updates.
+- The photographer's trousers show through the boots at the ankle.
+- Hair: single strands are not modelled, so very tight close-ups show ribbons and slightly dotted edges in the live view (photos smooth them). A turned-up collar can show as a few specks through long wavy hair at the nape. Fringes swept sideways can read as a band from a few metres. White and grey hair has strong light and dark locks. Distant (`far`, merged, crowd) hair is still smooth shapes.
 - Sleeves still crease at the armpit when arms are folded or raised.
 - Close-ups of very light skin still look a little smooth. People who share a base face look related.
 - Full beards have small notches under the lower lip.
