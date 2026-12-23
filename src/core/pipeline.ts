@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // @ts-ignore untyped
 import { N8AOPass } from 'n8ao';
 import type { Quality } from './types';
-import { DOF_PRE_FRAG, DOF_TILE_FRAG, DOF_GATHER_FRAG, DOF_COMP_FRAG, DOWN_FRAG, UP_FRAG, FINAL_FRAG, FS_VERT, PROBE_FRAG, METER_FRAG, ADD_FRAG, STREAK_VERT, STREAK_FRAG } from './shaders';
+import { DOF_PRE_FRAG, DOF_TILE_FRAG, DOF_GATHER_FRAG, DOF_COMP_FRAG, DOWN_FRAG, UP_FRAG, FINAL_FRAG, STAR_FRAG, FS_VERT, PROBE_FRAG, METER_FRAG, ADD_FRAG, STREAK_VERT, STREAK_FRAG } from './shaders';
 import type { Look } from '../data/looks';
 
 export interface OpticState {
@@ -71,7 +71,8 @@ export class RenderPipeline {
       gather: mk(DOF_GATHER_FRAG, { tFar: U(), tNear: U(), tCoc: U(), tTile: U(), res: V2(), box: U(new THREE.Vector2(2, 2)), blades: U(0), swirl: U(0), rot: U(0), rings: U(5) }, G3), comp: mk(DOF_COMP_FRAG, { tColor: U(), tDepth: U(), tFar: U(), tNear: U(), texel: V2(), ...coc() }),
       down: mk(DOWN_FRAG, { t: U(), texel: V2(), first: U(0) }),
       up: mk(UP_FRAG, { t: U(), texel: V2(), radius: U(1) }, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true }),
-      final: mk(FINAL_FRAG, { tColor: U(), tBloom: U(), tDepth: U(), near: U(0.1), far: U(100), res: V2(), bloom: U(0.06), exposure: U(1), distortion: U(0), vignette: U(0.2), ca: U(0), noise: U(0), time: U(0), flare: U(0), sharp: U(0.5), flip: U(0),
+      star: mk(STAR_FRAG, { t: U(), texel: V2(), stage: U(0), exposure: U(1), axes: U(7), span: U(40), rot: U(0.35) }),
+      final: mk(FINAL_FRAG, { tStar: U(), star: U(0), tColor: U(), tBloom: U(), tDepth: U(), near: U(0.1), far: U(100), res: V2(), bloom: U(0.06), exposure: U(1), distortion: U(0), vignette: U(0.2), ca: U(0), noise: U(0), time: U(0), flare: U(0), sharp: U(0.5), flip: U(0),
         contrast: U(1), saturation: U(1), temp: U(0), tint: U(0), lift: U(new THREE.Vector3()), gainC: U(new THREE.Vector3(1, 1, 1)), shadowTint: U(new THREE.Vector3()), highTint: U(new THREE.Vector3()), fade: U(0), mono: U(0), grain: U(0), halation: U(0), monoMix: U(new THREE.Vector3(0.3, 0.59, 0.11)),
         peaking: U(0), zebra: U(0), focus: U(5), cocScale: U(0), frame: U(1), aspect: U(1.5), surround: U(0), fish: U(0) }),
       probe: mk(PROBE_FRAG, { tDepth: U(), uvp: U(this.probeUv), near: U(0.1), far: U(100) }),
@@ -132,6 +133,12 @@ export class RenderPipeline {
     const scene = this.scene!; return { detect() { scene.updateMatrixWorld(); for (const e of c) if (q.copy(e.o).applyMatrix4(e.m.matrixWorld).distanceTo(e.p) >= 1e-4) { e.moving = true; e.m.layers.disableAll(); } }, draw(cam: THREE.PerspectiveCamera, depth: THREE.Texture, W: number, H: number, target: THREE.WebGLRenderTarget) { let n = 0; for (const e of c) { q.copy(e.o).applyMatrix4(e.m.matrixWorld); if (!e.moving) { if (q.distanceTo(e.p) < 1e-4) continue; e.moving = true; e.m.layers.disableAll(); } A.setXYZW(n, e.p.x, e.p.y, e.p.z, 1); B.setXYZW(n, q.x, q.y, q.z, e.r); C.setXYZW(n, e.col.r, e.col.g, e.col.b, 1); n++; e.p.copy(q); } if (!n) return; A.needsUpdate = B.needsUpdate = C.needsUpdate = true; g.instanceCount = n; const u = mat.uniforms; u.tDepth.value = depth; u.res.value.set(W, H); u.near.value = cam.near; u.far.value = cam.far; const ac = r.autoClear, s = r.shadowMap.autoUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false; r.setRenderTarget(target); r.render(sc, cam); r.autoClear = ac; r.shadowMap.autoUpdate = s; },
       dispose() { for (const e of c) if (e.moving) e.m.layers.mask = e.layers; g.dispose(); mat.dispose(); } };
   }
+  /** rays around light sources when the iris is small; only photographs show them, because a viewfinder looks through the open lens */
+  private sunstar(o: OpticState, src: THREE.Texture, W: number, H: number) {
+    const k = Math.min(1.4, Math.max(0, Math.log2(o.fNumber / 6.7)) / Math.log2(16 / 6.7)); if (k < 0.05 || o.blades < 5) return null; const w = Math.round(W / 4), h = Math.round(H / 4), mk = () => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }), A = mk(), B = mk(), u = this.m.star.uniforms;
+    u.t.value = src; u.texel.value.set(1 / W, 1 / H); u.stage.value = 0; u.exposure.value = o.exposure; this.pass(this.m.star, A); u.t.value = A.texture; u.texel.value.set(1 / w, 1 / h); u.stage.value = 1; u.axes.value = Math.min(9, o.blades % 2 ? o.blades : o.blades / 2); u.span.value = Math.min(64, h * 0.17 * (0.5 + 0.5 * k)); this.pass(this.m.star, B);
+    u.t.value = null; this.m.final.uniforms.tStar.value = B.texture; this.m.final.uniforms.star.value = 0.035 * k * k; return [A, B];
+  }
   /** Physically accumulated photograph: aperture jitter + AA jitter + sun-disc jitter + time across the shutter. */
   async capture(opt: CaptureOptions): Promise<CaptureResult> {
     const { width: W, height: H, optic: o } = opt; /* long exposures need more moments in time */ const N = opt.shutter > 1 / 30 ? Math.max(opt.samples, Math.min(opt.samples * 5, Math.round(opt.shutter * 220))) : opt.samples; const r = this.renderer, cam = this.camera, T = this.photo, keepPos = cam.position.clone(), keepQ = cam.quaternion.clone(), keepFov = cam.fov, keepAspect = cam.aspect; const oldFrame = o.frame;
@@ -154,7 +161,7 @@ export class RenderPipeline {
     }
     trails?.dispose(); r.shadowMap.autoUpdate = shadowAuto; jit?.set(0, 0);
     // final develop (rendered upside down so that the readback is already in canvas order)
-    o.frame = 1; const bl = this.bloom(T, acc.texture); this.time += 1.37; this.setFinal(o, acc.texture, bl, depth, T, true); this.pass(this.m.final, T.ldr, true);
+    o.frame = 1; const bl = this.bloom(T, acc.texture); this.time += 1.37; this.setFinal(o, acc.texture, bl, depth, T, true); const star = this.sunstar(o, acc.texture, W, H); this.pass(this.m.final, T.ldr, true); star?.forEach(t => t.dispose()); this.m.final.uniforms.star.value = 0; this.m.final.uniforms.tStar.value = null;
     o.frame = oldFrame; cam.position.copy(keepPos); cam.quaternion.copy(keepQ); cam.fov = keepFov; cam.aspect = keepAspect; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
     const buf = new Uint8Array(W * H * 4), done = r.readRenderTargetPixelsAsync(T.ldr!, 0, 0, W, H, buf); r.setRenderTarget(null); await done; const px = new Uint8ClampedArray(buf.buffer);
     const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; canvas.getContext('2d')!.putImageData(new ImageData(px, W, H), 0, 0);
