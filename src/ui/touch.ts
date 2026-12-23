@@ -13,7 +13,7 @@ export class TouchControls {
     g.on('state', ({ to }) => { if (to !== 'playing') { this.pts.clear(); g.input.moveX = g.input.moveZ = 0; this.stick.classList.remove('on'); } });
   }
   private thumb(x: number, y: number) { (this.stick.firstElementChild as HTMLElement).style.transform = `translate(${x}px,${y}px)`; }
-  private tapFocus(x: number, y: number) { const g = this.ui.game, a = g.sensor()[0] / g.sensor()[1], fh = g.view.frame * innerHeight, fw = fh * a; const u = (x - (innerWidth - fw) / 2) / fw, v = (y - (innerHeight - fh) / 2) / fh; if (u > 0.03 && u < 0.97 && v > 0.03 && v < 0.97) { g.view.afX = u; g.view.afY = v; g.view.focusOk = false; } }
+  private tapFocus(x: number, y: number) { const g = this.ui.game, a = g.sensor()[0] / g.sensor()[1], fh = g.view.frame * innerHeight, fw = fh * a; const u = (x - (innerWidth - fw) / 2) / fw, v = (y - (innerHeight - fh) / 2) / fh; if (u > 0.03 && u < 0.97 && v > 0.03 && v < 0.97) { g.view.afX = u; g.view.afY = v; g.view.focusOk = false; g.releaseLock(); g.lockFocus(); } }
   select(id: string) { this.sel = this.sel === id ? '' : id; }
   arrive() { this.sel = ''; }
   update(_dt: number, aim: boolean) { const on = !!this.sel && aim; this.adj.classList.toggle('on', on); if (on) { const n = ({ mode: 'Mode', shutter: 'Shutter', aperture: 'Aperture', iso: 'ISO', ev: 'Brightness' } as Record<string, string>)[this.sel]; if (this.adjL.textContent !== n) this.adjL.textContent = n; } }

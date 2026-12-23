@@ -44,6 +44,8 @@ Photos and progress stay in your browser. Nothing is uploaded.
 | `W` `A` `S` `D`, mouse | Walk and look |
 | Right click or `F` | Raise or lower the camera (`Esc` also lowers it) |
 | Click | Take the picture |
+| `Tab` | Camera settings you can click, with the camera raised |
+| `Shift` | Lock focus on a person and follow them; again to let go |
 | `Q` `E` / `Z` `X` / `T` `Y` | Aperture / shutter speed / ISO |
 | Mouse wheel, or `+` `-` | Zoom, with the camera raised and a zoom lens |
 | `H` / `J` / `G` / `P` | Hint / missions / gear / last photo |
