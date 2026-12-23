@@ -15,13 +15,20 @@ export interface MatOpts {
 }
 const cache = new Map<string, THREE.MeshStandardMaterial>();
 
+/** planar reflection inputs for wet surfaces, driven by WetReflections (architecture.ts) */
+export const wetReflection = { kRT: { value: null as THREE.Texture | null }, kRM: { value: new THREE.Matrix4() }, kRP: { value: new THREE.Vector4(0, 0, 0, 0) } /* plane y, on, max mip, time */ };
+export const WET_REFLECT_PARS = 'uniform sampler2D kRT;uniform mat4 kRM;uniform vec4 kRP;';
+/** needs varying vec3 vKW (world position); put after lights_fragment_end */
+export const WET_REFLECT_MAIN = `if(kRP.y>.5&&abs(vKW.y-kRP.x)<.35){vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz);float dv=distance(cameraPosition,vKW);vec4 rp=kRM*vec4(vKW.x+wn.x*(.9+dv*.10),kRP.x,vKW.z+wn.z*(.9+dv*.10),1.);vec2 ru=rp.xy/rp.w;float rg=material.roughness;float ld=clamp(rg*9.,0.,kRP.z);
+ vec3 rc=vec3(0);float s=.0035+rg*.05;for(int i=0;i<5;i++){float o=(float(i)-2.)*.5;rc+=min(textureLod(kRT,clamp(ru+vec2(0.,o*s*1.6),.002,.998),ld).rgb,vec3(12.));}rc*=.2;
+ float k=step(.98,wn.y+.4)*smoothstep(.62,.30,rg);reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,rc*EnvironmentBRDF(normal,normalize(vViewPosition),material.specularColor,material.specularF90,rg),k);}`;
 /** Shared world-aware shading: metric projection, tile breaking, macro variation, grime, wetness. Usable on your own MeshStandardMaterial (needs a map). */
 export function enhanceMaterial(m: THREE.MeshStandardMaterial, o: { proj?: MatOpts['proj']; tile?: [number, number]; notile?: boolean; macro?: number; wet?: number; heightInB?: boolean; meanH?: number; grime?: boolean }) {
   const proj = { uv: 0, metric: 1, local: 2, world: 3 }[o.proj ?? 'uv']; m.defines = { ...m.defines, K_PROJ: proj };
   if (o.notile) m.defines.K_NOTILE = ''; if (o.wet) m.defines.K_WET = ''; if (o.grime) m.defines.K_GRIME = ''; if (o.heightInB) m.defines.K_HB = '';
   const t = o.tile ?? [1, 1]; const u = { kMacroT: { value: macroTexture() }, kH: { value: o.meanH ?? .5 }, kT: { value: new THREE.Vector4(1 / t[0], 1 / t[1], o.macro ?? .2, o.wet ?? 0) } }; m.userData.k = u;
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, u);
+    Object.assign(sh.uniforms, u, o.wet ? wetReflection : {});
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 varying vec3 vKP;varying vec3 vKN;varying vec3 vKW;`).replace('#include <project_vertex>', `#include <project_vertex>
 { vec4 kp=vec4(transformed,1.);vec3 kn=objectNormal;
@@ -38,7 +45,11 @@ varying vec3 vKP;varying vec3 vKN;varying vec3 vKW;`).replace('#include <project
     const T = (s: string) => s.replace(/texture2D\(\s*(\w+)\s*,\s*v\w+Uv\s*\)/g, 'kTex($1)');
     const C = THREE.ShaderChunk;
     sh.fragmentShader = sh.fragmentShader.replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>
-varying vec3 vKP;varying vec3 vKN;varying vec3 vKW;uniform sampler2D kMacroT;uniform vec4 kT;uniform float kH;vec2 kUv,kM,kDx,kDy;vec3 kMx,kMy;float kG=0.,kPud=0.,kDamp=0.;
+varying vec3 vKP;varying vec3 vKN;varying vec3 vKW;uniform sampler2D kMacroT;uniform vec4 kT;uniform float kH;
+#ifdef K_WET
+${WET_REFLECT_PARS}
+#endif
+vec2 kUv,kM,kDx,kDy;vec3 kMx,kMy;float kG=0.,kPud=0.,kDamp=0.;
 vec2 kRaw(){
 #ifdef USE_MAP
  return vMapUv;
@@ -79,9 +90,12 @@ ${T(C.map_fragment)}
 #endif`).replace('#include <metalnessmap_fragment>', T(C.metalnessmap_fragment)).replace('#include <normal_fragment_maps>', `${T(C.normal_fragment_maps).replace(/vNormalMapUv/g, 'kUv')}
 #ifdef K_WET
  normal=normalize(mix(normal,nonPerturbedNormal,max(kPud*.985,kDamp*.35)));
-#endif`).replace('#include <normal_fragment_begin>', C.normal_fragment_begin.replace(/vNormalMapUv/g, 'kUv')).replace('#include <aomap_fragment>', T(C.aomap_fragment));
+#endif`).replace('#include <normal_fragment_begin>', C.normal_fragment_begin.replace(/vNormalMapUv/g, 'kUv')).replace('#include <aomap_fragment>', T(C.aomap_fragment)).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#ifdef K_WET
+ ${WET_REFLECT_MAIN}
+#endif`);
   };
-  m.customProgramCacheKey = () => 'k2' + JSON.stringify(m.defines); return m;
+  m.customProgramCacheKey = () => 'k3' + JSON.stringify(m.defines); return m;
 }
 
 export function mat(name: MatName, o: MatOpts = {}): THREE.MeshStandardMaterial {

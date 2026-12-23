@@ -35,12 +35,12 @@ export type Infl = [number, number, number, number, number, number, number, numb
 const acc = new Float32Array(NB);
 const pack = (): Infl => { let s = 0; const o: Infl = [0, 0, 0, 0, 0, 0, 0, 0]; for (let k = 0; k < 4; k++) { let bi = 0, bw = 0; for (let i = 0; i < NB; i++) if (acc[i] > bw) { bw = acc[i]; bi = i; } o[k] = bi; o[4 + k] = bw; s += bw; acc[bi] = 0; } if (!s) { o[4] = 1; s = 1; } for (let k = 4; k < 8; k++) o[k] /= s; acc.fill(0); return o; };
 export const rigid = (b: number): Infl => [b, 0, 0, 0, 1, 0, 0, 0];
-export type Region = 'body' | 'skirt' | 'coat';
+export type Region = 'body' | 'skirt' | 'coat' | 'arm';
 /** Continuous skin weights from the bind-pose position: identical functions for skin and every garment so layers never cross. */
 export function weights(rig: Rig, p: V3, region: Region = 'body'): Infl {
   const x = p[0], y = p[1], z = p[2], s = x >= 0 ? 1 : 0, ax = Math.abs(x); const sh = rig.bind[arm(1, UP)];
   const rx = ax - sh[0], ry = y - sh[1], rz = z - sh[2]; const t = rx * ARM_D[0] + ry * ARM_D[1], e = rx * ARM_E[0] + ry * ARM_E[1]; const rad = Math.hypot(e, rz);
-  let wa = ss(-0.075, 0.055, t) * (1 - ss(0.085, 0.15, rad)); if (t > 0.17) wa = 1;
+  let wa = ss(-0.075, 0.055, t) * (1 - ss(0.085, 0.15, rad)); if (region === 'arm') { if (t > 0.12) wa = Math.max(wa, ss(0.12, 0.17, t)); } else wa *= 1 - ss(0.17, 0.24, t);
   if (wa > 0) {
     const w = L_UP + L_FORE, a = (b: number) => arm(s, b); const up2 = ss(0.05, L_UP * 0.8, t), fo = ss(L_UP - 0.042, L_UP + 0.042, t), fo2 = ss(L_UP + 0.04, w - 0.02, t), ha = ss(w - 0.016, w + 0.014, t);
     acc[a(UP)] += wa * (1 - up2); acc[a(UP2)] += wa * up2 * (1 - fo); acc[a(FORE)] += wa * fo * (1 - fo2); acc[a(FORE2)] += wa * fo * fo2 * (1 - ha); acc[a(HAND)] += wa * ha; if (wa >= 0.999) return pack();

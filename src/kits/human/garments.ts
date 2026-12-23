@@ -24,8 +24,7 @@ const OY = 1.355;
 /** point on a torso garment; a = angle from the front, v: 0 hem .. 1 neckline */
 export function torsoPoint(sh: Shape, o: TorsoOpts, a: number, v: number): S0 {
   const hem = o.hem(a), oy = o.y0 ?? OY, L1 = oy - hem, L2 = 0.2, vs = L1 / (L1 + L2); let y = oy, e = 0; if (v < vs) y = hem + v / vs * L1; else e = (v - vs) / (1 - vs) * o.elev(a);
-  const cz = sh.torso.get(y, 3), org: V3 = [0, y, cz], ce = Math.cos(e); const d: V3 = [Math.sin(a) * ce, Math.sin(e), -Math.cos(a) * ce]; const A = o.armhole ?? 0.012; let tMax = 0.45; const s = d[0] < 0 ? -1 : 1; const dn = d[0] * s * ARM_D[0] + d[1] * ARM_D[1], on = (0 - sh.shX) * ARM_D[0] + (y - sh.shY) * ARM_D[1]; if (sh.armOn && dn > 0.02 && y > 1.13) tMax = Math.min(tMax, (A - on) / dn);
-  const t = cast(sh.f, org, d, tMax); const p: V3 = [org[0] + d[0] * t, org[1] + d[1] * t, org[2] + d[2] * t]; const n = t >= tMax - 1e-4 ? d : grad(sh.f, p); const pit = 1 - 0.45 * g2(Math.abs(p[0]) - sh.shX + 0.03, p[1] - sh.shY + 0.12, 0.05, 0.08);
+  const cz = sh.torso.get(y, 3), org: V3 = [0, y, cz], ce = Math.cos(e); const d: V3 = [Math.sin(a) * ce, Math.sin(e), -Math.cos(a) * ce]; const tMax = 0.45, cap0 = sh.armCap; sh.armCap = o.armhole ?? 0.012; const t = cast(sh.f, org, d, tMax); const p: V3 = [org[0] + d[0] * t, org[1] + d[1] * t, org[2] + d[2] * t]; const n = grad(sh.f, p); sh.armCap = cap0; const pit = 1 - 0.45 * g2(Math.abs(p[0]) - sh.shX + 0.03, p[1] - sh.shY + 0.12, 0.05, 0.08);
   return { p, n, uv: [a * 0.16, p[1]], ao: pit, part: o.part ?? 1 };
 }
 export function torso(c: Ctx, sh: Shape, o: TorsoOpts) {
@@ -38,7 +37,7 @@ export function sleeve(c: Ctx, sh: Shape, side: number, t0: number, t1: number, 
   shell(c, nu, nv, true, (u, v) => {
     const t = lerp(t1, t0, v), phi = u * TAU, A = sh.arm; const oe = A.get(t, 2), oz = A.get(t, 3); const cx: V3 = [sh.shX + ARM_D[0] * t + ARM_E[0] * oe, sh.shY + ARM_D[1] * t + ARM_E[1] * oe, sh.shZ + oz]; const ce = Math.cos(phi), sz = Math.sin(phi); const d: V3 = [ARM_E[0] * ce, ARM_E[1] * ce, sz]; const r0 = Math.max(A.get(t, 0), A.get(t, 1)); const r = cast(f, cx, d, r0 + 0.03, r0 * 0.6) + (o.extra?.(t, phi) ?? 0); const q: V3 = [cx[0] + d[0] * r, cx[1] + d[1] * r, cx[2] + d[2] * r]; const n = grad(f, q); const pit = 1 - 0.5 * ss(0.1, -0.02, t) * ss(0.2, -0.8, ce);
     return { p: [q[0] * m, q[1], q[2]], n: [n[0] * m, n[1], n[2]], uv: [(u - 0.5) * r0 * 6, t], ao: pit, part: o.part ?? 2, w: o.w };
-  }, { slot: o.slot, flip: m < 0, bottom: o.end ?? true, th: o.th });
+  }, { slot: o.slot, flip: m < 0, bottom: o.end ?? true, th: o.th, region: 'arm' });
 }
 /** one trouser half: leg tube continuing as half a pelvis up to the waist, joined on the centre seam */
 export function legHalf(c: Ctx, sh: Shape, side: number, y0: number, y1: number, o: { slot: number; nu?: number; nv?: number; th?: number; end?: boolean; part?: number; extra?: (y: number, a: number) => number }) {

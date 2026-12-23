@@ -10,16 +10,17 @@ interface Bucket { p: number[]; n: number[]; u: number[]; c: number[]; i: number
 /** receives position, normal → multiplies colour (used to bake shop lighting) */
 export type Shade = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => RGB;
 
+/** buckets folded into another material to save draw calls */ const ALIAS: Record<string, string> = { glow: 'interior', plastic: 'paint', woodfine: 'wood' };
 export class GB {
   b = new Map<string, Bucket>(); ox = 0; oy = 0; oz = 0; cs = 1; sn = 0; /** grime added to every vertex: alpha = 1 - grime */ grime = 0; shade: Shade | null = null; /** metric uv offset, so that buildings do not share the same stains */ uo = 0; vo = 0;
   frame(ox: number, oy: number, oz: number, yaw: number) { this.ox = ox; this.oy = oy; this.oz = oz; this.cs = Math.cos(yaw); this.sn = Math.sin(yaw); return this; }
   /** nested frame, runs f then restores */
   at(x: number, y: number, z: number, yaw: number, f: () => void) { const s = [this.ox, this.oy, this.oz, this.cs, this.sn] as const; const w = this.pt([x, y, z]); const a = Math.atan2(this.sn, this.cs) + yaw; this.frame(w[0], w[1], w[2], a); f(); [this.ox, this.oy, this.oz, this.cs, this.sn] = s; }
   pt(p: V3): V3 { return [this.ox + p[0] * this.cs + p[2] * this.sn, this.oy + p[1], this.oz - p[0] * this.sn + p[2] * this.cs]; }
-  k(m: string) { let x = this.b.get(m); if (!x) this.b.set(m, x = { p: [], n: [], u: [], c: [], i: [], r: [], s: [] }); return x; }
+  k(m: string) { m = ALIAS[m] ?? m; let x = this.b.get(m); if (!x) this.b.set(m, x = { p: [], n: [], u: [], c: [], i: [], r: [], s: [] }); return x; }
   v(m: string, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, c: RGB, g = 0) {
-    const b = this.k(m), i = b.p.length / 3; b.p.push(this.ox + x * this.cs + z * this.sn, this.oy + y, this.oz - x * this.sn + z * this.cs); b.n.push(nx * this.cs + nz * this.sn, ny, -nx * this.sn + nz * this.cs); b.u.push(u, v);
-    if (this.shade) { const s = this.shade(x, y, z, nx, ny, nz); b.c.push(c[0] * s[0], c[1] * s[1], c[2] * s[2], 1); } else b.c.push(c[0], c[1], c[2], Math.max(0, Math.min(1, 1 - g - this.grime))); return i;
+    const glow = m === 'glow'; if (glow) { u = .5; v = .012; } const b = this.k(m), i = b.p.length / 3; b.p.push(this.ox + x * this.cs + z * this.sn, this.oy + y, this.oz - x * this.sn + z * this.cs); b.n.push(nx * this.cs + nz * this.sn, ny, -nx * this.sn + nz * this.cs); b.u.push(u, v);
+    if (this.shade && !glow) { const s = this.shade(x, y, z, nx, ny, nz); b.c.push(c[0] * s[0], c[1] * s[1], c[2] * s[2], 1); } else b.c.push(c[0], c[1], c[2], Math.max(0, Math.min(1, 1 - g - this.grime))); return i;
   }
   /** planar quad a b c d counter-clockwise seen from outside. uv defaults to metric planar */
   quad(m: string, a: V3, b: V3, c: V3, d: V3, col: RGB, g: number | number[] = 0, uv?: number[]) {
@@ -46,10 +47,10 @@ export class GB {
     if (!s.includes('z')) this.quad(m, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], c, G);
   }
   /** sweep a profile [out, up][] (bottom to top) along a polyline [x,z][]; outward = right-hand side when walking the path... mitred corners, closed ends */
-  sweep(m: string, path: [number, number][], y: number, prof: [number, number][], c: RGB, o: { closed?: boolean; g?: number; caps?: boolean; grimeTop?: number } = {}) {
+  sweep(m: string, path: [number, number][], y: number, prof: [number, number][], c: RGB, o: { closed?: boolean; g?: number; caps?: boolean; u?: number } = {}) {
     const n = path.length, off: [number, number][] = []; const dir = (i: number): [number, number] | null => { const a = path[(i + n) % n], b = path[(i + 1 + n) % n]; if (!o.closed && (i < 0 || i >= n - 1)) return null; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
     for (let i = 0; i < n; i++) { const d0 = dir(i - 1) ?? dir(i)!, d1 = dir(i) ?? d0; const n0 = [-d0[1], d0[0]], n1 = [-d1[1], d1[0]]; const mx = n0[0] + n1[0], mz = n0[1] + n1[1], k = 2 / (mx * mx + mz * mz); off.push([mx * k, mz * k]); }
-    const segs = o.closed ? n : n - 1; let L = 0;
+    const segs = o.closed ? n : n - 1; let L = o.u ?? this.uo;
     for (let i = 0; i < segs; i++) { const a = path[i], b = path[(i + 1) % n], oa = off[i], ob = off[(i + 1) % n]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); let t = 0;
       for (let j = 0; j < prof.length - 1; j++) { const p = prof[j], q = prof[j + 1]; const dl = Math.hypot(q[0] - p[0], q[1] - p[1]); const up = q[0] < p[0] - 1e-4 && Math.abs(q[1] - p[1]) < .02 ? .35 : 0; const g = (o.g ?? 0) + up; const P = (s: [number, number], f: [number, number], r: [number, number]): V3 => [s[0] + f[0] * r[0], y + r[1], s[1] + f[1] * r[0]];
         this.quad(m, P(a, oa, p), P(b, ob, p), P(b, ob, q), P(a, oa, q), c, g, [L, t, L + l, t, L + l, t + dl, L, t + dl]); t += dl; } L += l; }

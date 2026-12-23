@@ -41,7 +41,8 @@ export function rbox(w: number, h: number, d: number, r = .008, seg = 1, taper?:
   } return fix(g);
 }
 /** surface of revolution around Y. profile = [radius,y][]; corners sharper than `crease` degrees stay hard. */
-export function lathe(pr: V2[], seg = 24, o: { crease?: number; arc?: number; start?: number } = {}): G {
+export function lathe(pr: V2[], seg = 24, o: { crease?: number; arc?: number; start?: number; /** surface seen from inside */ inner?: boolean } = {}): G {
+  { let A = 0; const m = pr.length; const q: V2[] = [...pr, [0, pr[m - 1][1]], [0, pr[0][1]]]; q.forEach((p, k) => { const c = q[(k + 1) % q.length]; A += p[0] * c[1] - c[0] * p[1]; }); const flat = Math.abs(A) < 1e-9; if ((flat ? pr[m - 1][0] > pr[0][0] : A < 0) !== !!o.inner) pr = pr.slice().reverse(); }
   const cr = Math.cos((o.crease ?? 40) * PI / 180), arc = o.arc ?? PI * 2, st = o.start ?? 0; const g: G = { p: [], n: [], u: [], i: [] }; const sn: V2[] = []; const pts = pr.filter((p, k) => !k || Math.hypot(p[0] - pr[k - 1][0], p[1] - pr[k - 1][1]) > 1e-7);
   for (let k = 0; k < pts.length - 1; k++) { const dx = pts[k + 1][0] - pts[k][0], dy = pts[k + 1][1] - pts[k][1], l = Math.hypot(dx, dy) || 1; sn.push([dy / l, -dx / l]); }
   const rmax = Math.max(...pts.map(p => p[0])); let v = 0; const ring = (r: number, y: number, n: V2, vv: number) => { for (let s = 0; s <= seg; s++) { const a = st + s / seg * arc, c = Math.cos(a), t = Math.sin(a); g.p.push(r * c, y, r * t); g.n.push(n[0] * c, n[1], n[0] * t); g.u.push(s / seg * arc * rmax, vv); } };

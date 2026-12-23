@@ -76,9 +76,9 @@ export const SURF: Record<string, Surface> = {
  r=mix(.95,.80-.14*st-.06*k.y+.1*mid,in_)-gum*.2;m=0.;`, { macro: .26 }),
   concrete: S([3, 3], 1024, .010, `
  float big=fb(P(2),6),mid=fb(P(12),5),g=N(P(420)),cl=fb(uv*vec2(5,3)+.6*vec2(N(P(4)),N(P(5))),ivec2(5,3),5);
- vec4 po=vorF(P(58),1.);float ps=.05+.16*po.w*po.w;float pore=smoothstep(ps,ps*.45,po.x)*step(.66,po.z);vec4 p2=vorF(P(170),1.);pore=max(pore,smoothstep(.22,.1,p2.x)*step(.86,p2.z)*.7);
+ vec4 po=vorF(P(58),1.);float ps=.03+.11*po.w*po.w;float pore=smoothstep(ps,ps*.45,po.x)*step(.66,po.z);vec4 p2=vorF(P(170),1.);pore=max(pore,smoothstep(.22,.1,p2.x)*step(.86,p2.z)*.7);
  c=vec3(.60,.592,.572)*(.78+.24*big+.20*cl);c+=.03*g+.05*(mid-.5);c=mix(c,vec3(.50,.475,.43),smoothstep(.55,.8,cl)*.35);c=mix(c,vec3(.68,.675,.66),smoothstep(.60,.78,fb(uv*4.+.3,ivec2(4),4))*.4);
- c*=1.-.45*pore;float ck=cracks(uv,2,.0045,.58);c*=1.-.45*ck;h=.005+big*.0012+mid*.0009+g*.00016-pore*.0032-ck*.002;r=.78+.14*mid-.12*smoothstep(.6,.8,big);m=0.;`, { notile: true, macro: .24 }),
+ c*=1.-.32*pore;float ck=cracks(uv,2,.0035,.64);c*=1.-.45*ck;h=.005+big*.0012+mid*.0009+g*.00016-pore*.0032-ck*.002;r=.78+.14*mid-.12*smoothstep(.6,.8,big);m=0.;`, { notile: true, macro: .24 }),
   brick: S([1.8, 1.8], 1024, .012, BRICK(`
  vec3 a=mix(vec3(.43,.245,.19),vec3(.565,.345,.265),k.x);a=mix(a,vec3(.35,.20,.165),smoothstep(.70,.95,k.y)*.8);a=mix(a,vec3(.62,.43,.33),smoothstep(.16,.02,k.y)*.65);a=mix(a,vec3(.26,.195,.18),step(.94,k2.y)*.75);a=mix(a,vec3(dot(a,vec3(.33))),.10*k2.x);
  a*=.84+.30*mid+.07*grit;vec4 sp=vorF(P(190),1.);a=mix(a,mix(vec3(.24,.15,.13),vec3(.78,.60,.48),step(.5,sp.w)),smoothstep(.34,.15,sp.x)*step(.80,sp.z)*.55);
@@ -136,7 +136,7 @@ export const SURF: Record<string, Surface> = {
  vec4 v=vor(P(3),1.);float ring=smoothstep(.0035,.0015,abs(v.x*.53-.045+.001*N(P(30))))*step(.45,v.z);c*=1.-.16*ring;float scr=smoothstep(.975,.995,1.-abs(N(uv*vec2(4,23)+uv.yx*vec2(7,9),ivec2(32,32))));c*=1.+.10*scr;
  h=.0014-g*.00016-fi*.00007-.0005*smoothstep(.0015,0.,d)-scr*.0001;r=.40+.18*wv+.10*g-.12*ring;m=0.;`, { macro: .14 }),
   'metal-painted': S([1.5, 1.5], 512, .002, `
- float big=fb(P(3),5),mid=fb(P(22),4);float op=N(P(180))*.6+N(P(90))*.4;float chf=fb(P(26),4)+.10*(big-.5);float chip=smoothstep(.79,.805,chf);float rim=smoothstep(.75,.79,chf);
+ float big=fb(P(3),5),mid=fb(P(22),4);float op=N(P(180))*.6+N(P(90))*.4;float chf=fb(P(26),4)+.10*(big-.5);float chip=smoothstep(.845,.86,chf);float rim=smoothstep(.79,.845,chf);
  c=vec3(.84)*(.90+.12*big+.03*mid);float st=smoothstep(.55,.8,fb(uv*vec2(20,3),ivec2(20,3),4));c*=1.-.10*st;vec3 ru=mix(vec3(.34,.19,.11),vec3(.50,.29,.16),fb(P(70),3));c=mix(c,c*vec3(.86,.76,.66),rim*.6);c=mix(c,ru,chip);
  h=.0012+op*.000035+mid*.00005-chip*.00022+chip*mid*.0002;r=mix(.36+.14*big+.06*st,.92,chip);m=0.;`, { macro: .14, ns: 1.2 }),
   'metal-brushed': S([.8, .8], 512, .001, `

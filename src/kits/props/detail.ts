@@ -28,7 +28,7 @@ export function detailArray(): THREE.DataArrayTexture {
   };
   layer(L.PLAIN, 1.2, (i, _x, _y, o) => { const f = n4[i] * .5 + n16[i] * .3 + n64[i] * .2; o.h = n32[i] * .25 + n128[i] * .06; o.a = .5 + (f - .5) * .1; o.r = .5 + (n8[i] - .5) * .22 + (sB[i] - .5) * .08; });
   layer(L.WOOD, 3, (i, _x, y, o) => { const q = y * 9 + n4[i] * 2.2 + sC[i] * 1.5, ring = Math.pow(fract(q), 2.2), pore = ss(.72, .92, sB[i]) * ss(.35, .6, sA[i]); o.h = -pore * .5 - ring * .22 + sB[i] * .2; o.a = .58 - ring * .17 - pore * .16 + (sA[i] - .5) * .16 + (n4[i] - .5) * .12; o.r = .5 + pore * .2 + (sB[i] - .5) * .15; });
-  layer(L.BRUSH, 1.6, (i, _x, _y, o) => { o.h = sB[i] * .35 + sA[i] * .2; o.a = .5 + (sB[i] - .5) * .08 + (n4[i] - .5) * .04; o.r = .5 + (sB[i] - .5) * .3 + (n8[i] - .5) * .15; });
+  layer(L.BRUSH, .55, (i, _x, _y, o) => { o.h = sB[i] * .35 + sA[i] * .2; o.a = .5 + (sB[i] - .5) * .08 + (n4[i] - .5) * .04; o.r = .5 + (sB[i] - .5) * .3 + (n8[i] - .5) * .15; });
   layer(L.FABRIC, 3, (i, x, y, o) => { const u = x * 48, v = y * 48, c = (Math.floor(u) + Math.floor(v)) & 1; const a = Math.sin(fract(u) * Math.PI), b = Math.sin(fract(v) * Math.PI); o.h = c ? a * .9 + b * .25 : b * .9 + a * .25; o.h += n256[i] * .3; o.a = .34 + o.h * .16 + (c ? .02 : -.01) + (n16[i] - .5) * .08; o.r = .5; });
   layer(L.LEATHER, 2.6, (i, _x, _y, o) => { const e = ss(.02, .32, x28[i] - w28[i]); o.h = e * .8 + n64[i] * .25 + n128[i] * .1; o.a = .44 + e * .07 + (n8[i] - .5) * .08; o.r = .57 - e * .1 + (n16[i] - .5) * .1; });
   layer(L.CONCRETE, 2.2, (i, _x, _y, o) => { const pit = ss(.16, .06, w12[i]) * ss(.4, .7, n16[i]); const f = n4[i] * .35 + n16[i] * .3 + n64[i] * .2 + n256[i] * .15; o.h = f - pit * .9 + n256[i] * .15; o.a = .5 + (f - .5) * .42 - pit * .14; o.r = .52; });

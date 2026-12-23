@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import { Geo, WIND_GLSL, leafMaterial, wind, windClock } from './mats';
 import { clamp, h2 } from './noise';
+import { macroTexture } from '../terrain';
 
 export type MeadowFlower = 'daisy' | 'poppy' | 'buttercup' | 'cornflower' | 'lupin' | 'clover' | 'gentian' | 'seed';
 export interface GrassOpts {
   /** world rectangle, or a half-size around the origin */ area: { minX: number; maxX: number; minZ: number; maxZ: number } | number;
   heightAt: (x: number, z: number) => number;
-  /** blades per m² next to the camera (default 380) */ density?: number; /** metres (default 0.35) */ height?: number; color?: number; tip?: number; /** dead straw colour and share 0..1 */ dry?: number; dryness?: number;
+  /** blades per m² next to the camera (default 320) */ density?: number; /** metres (default 0.35) */ height?: number; color?: number; tip?: number; /** dead straw colour and share 0..1 */ dry?: number; dryness?: number;
   /** 0..1 */ wind?: number; /** 0 none .. 1 full, scales density and height */ mask?: (x: number, z: number) => number;
   flowers?: { kind: MeadowFlower; /** per m² */ density: number; color?: number; /** patchiness 0..1 */ patch?: number; height?: number }[];
   /** visible radius, metres (default 110) */ range?: number; quality?: { density: number }; /** blade width in metres */ width?: number; seed?: number; /** 0 short lawn look .. 1 wild clumps */ clump?: number; /** accepted for compatibility, unused */ cards?: boolean;
@@ -17,33 +18,33 @@ attribute vec4 aB;
 #ifdef FLOWERS
 attribute vec4 aHead,aFl;
 #endif
-varying vec4 vG; varying vec3 vGN; uniform sampler2D tG; uniform vec4 uGA; uniform vec3 uCam; uniform vec4 uRing; uniform vec4 uSz; uniform vec3 uCol,uTip,uDry; uniform vec4 uMix; varying vec3 vGC; vec3 gP;`;
+varying vec4 vG; varying vec3 vGN; uniform sampler2D tG,tMacro; uniform vec4 uGA; uniform vec3 uCam; uniform vec4 uRing; uniform vec4 uSz; uniform vec3 uCol,uTip,uDry; uniform vec4 uMix; uniform float uZoom; varying vec3 vGC; vec3 gP;`;
 const NORMAL = /* glsl */`
  vec2 org=modelMatrix[3].xz; float th=wh(org*.37+uMix.w); vec2 q=aB.xy; if(th>.5) q=q.yx; if(fract(th*7.)>.5) q.x=1.-q.x; if(fract(th*13.)>.5) q.y=1.-q.y; vec2 b=org+q*uSz.x; float r1=wh(b*17.3),r2=wh(b.yx*9.1+4.),r3=wh(b*5.7+9.);
  vec2 guv=(b-uGA.xy)/uGA.zw; vec2 gs=texture2D(tG,guv).rg; float inside=step(0.,min(min(guv.x,guv.y),min(1.-guv.x,1.-guv.y)));
  vec2 e=vec2(1.2,0.); vec3 gn=normalize(vec3(texture2D(tG,guv-e.xy/uGA.zw).r-texture2D(tG,guv+e.xy/uGA.zw).r,2.4,texture2D(tG,guv-e.yx/uGA.zw).r-texture2D(tG,guv+e.yx/uGA.zw).r));
  vec3 gpos=vec3(b.x,gs.x,b.y); float d=distance(gpos,uCam); float fade=smoothstep(uRing.x,uRing.y,d)*(1.-smoothstep(uRing.z,uRing.w,d));
- float patchy=wn(b*.23+3.)*.6+wn(b*.9)*.4; float big=wn(b*.045+11.); float keep=inside*gs.y*fade;
+ vec4 n1=texture2D(tMacro,b*.029),n2=texture2D(tMacro,b*.0093+.3); float patchy=clamp((n1.b-.5)*1.9+.5,0.,1.); float big=clamp((n2.r-.5)*2.+.5,0.,1.); float keep=inside*gs.y*fade;
  #ifdef FLOWERS
- float dens=mix(1.,smoothstep(.42,.62,wn(b*.11+aFl.z)*.7+wn(b*.5+aFl.z)*.3)*1.6,aFl.w); keep*=dens;
+ float dens=mix(1.,smoothstep(.42,.62,(texture2D(tMacro,b*.021+aFl.z*.37).g-.5)*1.8+.5)*1.6,aFl.w); keep*=dens;
  #endif
  float sc=smoothstep(aB.z-.02,aB.z+.12,keep*1.14); sc*=smoothstep(.12,.42,d);
- float cl=uMix.z; vec2 cc=floor(b*2.2+wn(b*3.)*1.2); float ch=wh(cc),ca=wh(cc+7.)*6.283;
+ float cl=uMix.z; vec2 cc=floor(b*2.2+r1*.7); float ch=wh(cc),ca=wh(cc+7.)*6.283;
  #ifdef FLOWERS
  float H=aFl.x*(.75+.5*r1)*sc; vec2 lean=(vec2(r2,r3)-.5)*.5;
  #else
- float H=uSz.y*(.5+.65*r1)*mix(1.,.45+.75*patchy+.35*ch,cl)*mix(1.,.65+.7*big,cl)*sc*mix(.55,1.,gs.y); vec2 lean=(vec2(r2,r3)-.5)*1.5*(1.+r1)+vec2(cos(ca),sin(ca))*.45*cl;
+ float H=uSz.y*(.5+.65*r1)*mix(1.,.45+.75*patchy+.35*ch,cl)*mix(1.,.65+.7*big,cl)*sc*mix(.55,1.,gs.y); float sh=step(.62,aB.w); H*=1.-.6*sh; vec2 lean=(vec2(r2,r3)-.5)*(1.5+1.3*sh)*(1.+r1)+vec2(cos(ca),sin(ca))*.45*cl;
  #endif
- float gu=gust(b); float ph=uTime*(3.5+2.*r2)+r1*6.28+dot(b,vec2(.7,.5)); float flex=clamp(uSz.y*1.6,.25,1.2); vec2 wv=uWindDir*uWind*(.35+1.35*gu)*flex+vec2(sin(ph),cos(ph*.83))*(.03+.16*gu)*uWind*flex; vec2 bend=lean*.75+wv; float th2=max(length(bend),1e-3); vec2 bd=bend/th2; th2=min(th2,2.1);
+ vec2 gq=b-uWindDir*uTime*(2.5+uWind*5.); gq=vec2(dot(gq,uWindDir),dot(gq,vec2(-uWindDir.y,uWindDir.x))*.45); float gu=smoothstep(.36,.68,texture2D(tMacro,gq*.0125).r*.7+texture2D(tMacro,gq*.03).b*.3); float ph=uTime*(3.5+2.*r2)+r1*6.28+dot(b,vec2(.7,.5)); float flex=clamp(uSz.y*1.6,.25,1.2); vec2 wv=uWindDir*uWind*(.35+1.35*gu)*flex+vec2(sin(ph),cos(ph*.83))*(.03+.16*gu)*uWind*flex; vec2 bend=lean*.75+wv; float th2=max(length(bend),1e-3); vec2 bd=bend/th2; th2=min(th2,2.1);
  float t=position.y; float sx=sin(th2*t)/th2,cx=(1.-cos(th2*t))/th2; vec3 up=normalize(mix(vec3(0,1,0),gn,.35)); vec3 bdir=normalize(vec3(bd.x,0.,bd.y)-up*dot(up,vec3(bd.x,0.,bd.y))); vec3 spine=up*sx*H+bdir*cx*H; vec3 tang=normalize(up*cos(th2*t)+bdir*sin(th2*t));
  float fa=r3*6.283+ca*.2; vec3 side=vec3(cos(fa),0.,sin(fa)); vec3 toC=normalize(uCam-gpos-spine+1e-4); vec3 cs=normalize(cross(tang,toC)+1e-4); side=normalize(side*sign(dot(side,cs)+1e-5)*.75+cs*(.35+.65*smoothstep(4.,25.,d))); side=normalize(side-tang*dot(side,tang)); vec3 bn=normalize(cross(side,tang)); if(dot(bn,toC)<0.) bn=-bn;
  #ifdef FLOWERS
  if(aHead.w>.5){ float hs=aFl.y*(.75+.5*r2)*sc*(1.+smoothstep(12.,60.,d)*1.1); float c1=cos(fa),s1=sin(fa); vec3 h=aHead.xyz; h.xz=mat2(c1,-s1,s1,c1)*h.xz; vec3 tl=normalize(tang+vec3(r1-.5,0.,r3-.5)*.7); vec3 tx=normalize(cross(tl,vec3(0.,0.,1.))),tz=cross(tx,tl); gP=gpos+spine+(tx*h.x+tl*h.y+tz*h.z)*hs; vec3 nn=normal; nn.xz=mat2(c1,-s1,s1,c1)*nn.xz; objectNormal=normalize(tx*nn.x+tl*nn.y+tz*nn.z); vGC=color; vG=vec4(1.,0.,d,2.); }
  else {
  #endif
- float w=max(uSz.w*(.7+.6*r2),d*.00075)*sc*(1.-pow(t,1.7)*.93);
+ float w=max(uSz.w*(.7+.6*r2),d*.00075/uZoom)*sc*(1.-pow(t,1.7)*.93);
  #ifdef FLOWERS
- w=max(.0016,d*.0006)*sc;
+ w=max(.0016,d*.0006/uZoom)*sc;
  #endif
  gP=gpos-up*.03+spine+side*position.x*w; objectNormal=normalize(mix(bn+side*position.x*.7,gn,clamp(.42+d*.012,0.,.88)));
  float dry=step(1.-uMix.x*(.35+1.3*big),r2); vec3 c0=mix(uCol,uTip,clamp(t*.75+(patchy-.5)*.7+(r3-.5)*.35,0.,1.)); c0*=.78+.5*r1; c0*=mix(vec3(1.14,1.02,.72),vec3(.84,1.,1.02),clamp(big*1.3+(ch-.5)*.5,0.,1.)); vGC=mix(c0,uDry*(.7+.5*r1),dry*(.5+.5*t));
@@ -96,25 +97,25 @@ export function createGrass(o: GrassOpts): { object: THREE.Group; update(dt: num
   const rx = Math.min(640, Math.ceil(W / 0.5) + 1), rz = Math.min(640, Math.ceil(D / 0.5) + 1), gd = new Float32Array(rx * rz * 2); let hmin = 1e9, hmax = -1e9;
   for (let j = 0; j < rz; j++) for (let i = 0; i < rx; i++) { const x = A.minX + (i + 0.5) / rx * W, z = A.minZ + (j + 0.5) / rz * D, h = o.heightAt(x, z), k = (j * rx + i) * 2; gd[k] = h; gd[k + 1] = o.mask ? clamp(o.mask(x, z)) : 1; if (gd[k + 1] > 0) { hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); } }
   const tG = new THREE.DataTexture(gd, rx, rz, THREE.RGFormat, THREE.FloatType); tG.minFilter = tG.magFilter = THREE.LinearFilter; tG.needsUpdate = true;
-  const uCam = { value: new THREE.Vector3(0, 1e5, 0) }, uGA = { value: new THREE.Vector4(A.minX, A.minZ, W, D) }, uCol = new THREE.Color(o.color ?? 0x4a6424), uTip = new THREE.Color(o.tip ?? 0x9aa84c), uDry = new THREE.Color(o.dry ?? 0xc2a765); const range = o.range ?? 110, dens = (o.density ?? 380) * qd;
-  const R0 = Math.min(10.5, range * 0.35), R1 = Math.min(34, range * 0.6); const bw = o.width ?? clamp(H * 0.011, 0.0018, 0.006);
+  const uZoom = { value: 1 }; let want = 1; const uCam = { value: new THREE.Vector3(0, 1e5, 0) }, uGA = { value: new THREE.Vector4(A.minX, A.minZ, W, D) }, uCol = new THREE.Color(o.color ?? 0x4a6424), uTip = new THREE.Color(o.tip ?? 0x9aa84c), uDry = new THREE.Color(o.dry ?? 0xc2a765); const range = o.range ?? 110, dens = (o.density ?? 320) * qd;
+  const R0 = Math.min(10.5, range * 0.35), R1 = Math.min(34, range * 0.6); const bw = o.width ?? clamp(H * 0.0122, 0.002, 0.0065);
   const rings = [ { tile: 5, segs: 4, rho: dens, w: bw, r: [-2, -1, R0 * 0.55, R0] }, { tile: 11, segs: 2, rho: dens * 0.19, w: bw * 2.1, r: [R0 * 0.5, R0 * 0.95, R1 * 0.65, R1] }, { tile: 27, segs: 1, rho: dens * 0.036, w: bw * 5, r: [R1 * 0.6, R1 * 0.95, range * 0.72, range] } ];
-  type Set_ = { tile: number; ring: number[]; geo: THREE.BufferGeometry[]; mat: THREE.Material; pool: THREE.Mesh[]; tris: number; n: number }; const sets: Set_[] = []; const group = new THREE.Group(); group.name = 'grass'; group.userData.noReflect = true;
+  type Set_ = { base: number[]; ringU: THREE.Vector4; tile: number; ring: number[]; geo: THREE.BufferGeometry[]; mat: THREE.Material; pool: THREE.Mesh[]; tris: number; n: number }; const sets: Set_[] = []; const group = new THREE.Group(); group.name = 'grass'; group.userData.noReflect = true;
   const mk = (geo: THREE.BufferGeometry, tile: number, r: number[], sz: THREE.Vector4, fl: boolean, clump: number): Set_ => {
-    const mat = leafMaterial({ key: 'grass' + (fl ? 'F' : ''), bent: true, roughness: fl ? 0.7 : 0.55, vertexColors: false, transAmount: 1.5, vertPars: (fl ? 'attribute vec3 color;' : '') + PARS, vertNormal: NORMAL, vert: 'transformed=gP-modelMatrix[3].xyz;', fragPars: 'varying vec4 vG; varying vec3 vGN; varying vec3 vGC;', frag: FRAG,
-      uniforms: { tG: { value: tG }, uGA, uCam, uRing: { value: new THREE.Vector4(...(r as [number, number, number, number])) }, uSz: { value: sz }, uCol: { value: uCol }, uTip: { value: uTip }, uDry: { value: uDry }, uMix: { value: new THREE.Vector4(o.dryness ?? 0.12, 0, clump, seed * 0.13) } } });
-    mat.defines = { ...mat.defines, STANDARD: '', ...(fl ? { FLOWERS: '' } : {}) }; const s = { tile, ring: r, geo: variants(geo), mat, pool: [], tris: (geo.index!.count / 3) | 0, n: 0 }; sets.push(s); return s; };
+    const ringU = new THREE.Vector4(...(r as [number, number, number, number])); const mat = leafMaterial({ key: 'grass' + (fl ? 'F' : ''), bent: true, roughness: fl ? 0.7 : 0.55, vertexColors: false, transAmount: 1.5, vertPars: (fl ? 'attribute vec3 color;' : '') + PARS, vertNormal: NORMAL, vert: 'transformed=gP-modelMatrix[3].xyz;', fragPars: 'varying vec4 vG; varying vec3 vGN; varying vec3 vGC;', frag: FRAG,
+      uniforms: { tMacro: { value: macroTexture() }, tG: { value: tG }, uGA, uCam, uZoom, uRing: { value: ringU }, uSz: { value: sz }, uCol: { value: uCol }, uTip: { value: uTip }, uDry: { value: uDry }, uMix: { value: new THREE.Vector4(o.dryness ?? 0.12, 0, clump, seed * 0.13) } } });
+    mat.defines = { ...mat.defines, STANDARD: '', ...(fl ? { FLOWERS: '' } : {}) }; const s = { tile, ring: r, base: r.slice(), ringU, geo: variants(geo), mat, pool: [], tris: (geo.index!.count / 3) | 0, n: 0 }; sets.push(s); return s; };
   rings.forEach((r, i) => mk(patchGeo(Math.max(16, Math.round(r.rho * r.tile * r.tile)), r.segs, seed + i), r.tile, r.r, new THREE.Vector4(r.tile, H, 0, r.w), false, o.clump ?? 1));
   const fls = (o.flowers ?? []).map((f, i) => { const hd = HEADS[f.kind]; return { kind: f.kind, d: f.density * qd, color: f.color ?? hd.color, stem: f.kind === 'seed' ? 0xb79c62 : 0x5b7034, h: f.height ?? H * hd.h, size: hd.size, salt: 3.1 * i + 1, patch: f.patch ?? 0.8 }; });
   if (fls.length) [{ t: 5, d: 1, k: 1, det: 2, r: [-2, -1, 7, 11] }, { t: 12, d: 0.6, k: 1.12, det: 1, r: [7, 10.5, 24, 36] }, { t: 30, d: 0.3, k: 1.35, det: 0, r: [23, 35, range * 0.55, range * 0.85] }].forEach((c, i) => mk(flowerPatch(fls.map(f => ({ ...f, n: Math.min(1500, Math.max(1, Math.round(f.d * c.d * c.t * c.t))), size: f.size * c.k })), c.det, seed + 40 + i * 9), c.t, c.r, new THREE.Vector4(c.t, H, 0, 0), true, 0));
   const clock = windClock(); let lx = 1e9, lz = 1e9, ly = 1e9; const cellY = (x: number, z: number, t: number) => { let a = 1e9, b = -1e9, m = 0; for (let j = 0; j <= 3; j++) for (let i = 0; i <= 3; i++) { const u = clamp(Math.floor((x + i / 3 * t - A.minX) / W * rx), 0, rx - 1), v = clamp(Math.floor((z + j / 3 * t - A.minZ) / D * rz), 0, rz - 1), k = (v * rx + u) * 2; a = Math.min(a, gd[k]); b = Math.max(b, gd[k]); m = Math.max(m, gd[k + 1]); } return [a, b, m]; };
   const place = (c: THREE.Vector3) => { for (const s of sets) { let n = 0; const t = s.tile, R = s.ring[3], x0 = Math.floor((c.x - R) / t), x1 = Math.floor((c.x + R) / t), z0 = Math.floor((c.z - R) / t), z1 = Math.floor((c.z + R) / t);
       for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const x = i * t, z = j * t; if (x + t < A.minX || x > A.maxX || z + t < A.minZ || z > A.maxZ) continue; const [a, b, m] = cellY(x, z, t); if (m < 0.02) continue; const dy = Math.max(0, c.y - b, a - c.y), nx = Math.max(x - c.x, 0, c.x - x - t), nz = Math.max(z - c.z, 0, c.z - z - t), near = Math.hypot(nx, nz, dy), far = Math.hypot(Math.max(Math.abs(x - c.x), Math.abs(x + t - c.x)), Math.max(Math.abs(z - c.z), Math.abs(z + t - c.z)), Math.max(Math.abs(c.y - a), Math.abs(c.y - b))); if (near > R || far < s.ring[0]) continue;
-        let me = s.pool[n]; if (!me) { me = new THREE.Mesh(s.geo[3], s.mat); me.receiveShadow = true; me.matrixAutoUpdate = false; me.userData.noReflect = true; me.raycast = () => {}; group.add(me); s.pool.push(me); } me.visible = true; const lo = s.ring[2], hi = s.ring[3], w = near <= lo ? 1 : 1 - clamp((near - lo) / (hi - lo)) ** 2 * (3 - 2 * clamp((near - lo) / (hi - lo))); me.geometry = s.geo[clamp(Math.ceil((w * m * 1.14 + 0.03) * 4) - 1, 0, 3)]; me.position.set(x, a, z); me.updateMatrix(); me.matrixWorldNeedsUpdate = true; n++; }
+        let me = s.pool[n]; if (!me) { me = new THREE.Mesh(s.geo[3], s.mat); me.receiveShadow = true; me.matrixAutoUpdate = false; me.onBeforeRender = (_r, _s, c) => { const p = c as THREE.PerspectiveCamera; if (p.isPerspectiveCamera && !p.userData.mirror) { const z = 0.6 / Math.tan(p.fov * 0.00872665); want = z < 1.4 ? 1 : z < 2.2 ? 1.7 : z < 3.6 ? 2.7 : 4; } }; me.userData.noReflect = true; me.raycast = () => {}; group.add(me); s.pool.push(me); } me.visible = true; const lo = s.ring[2], hi = s.ring[3], w = near <= lo ? 1 : 1 - clamp((near - lo) / (hi - lo)) ** 2 * (3 - 2 * clamp((near - lo) / (hi - lo))); me.geometry = s.geo[clamp(Math.ceil((w * m * 1.14 + 0.03) * 4) - 1, 0, 3)]; me.position.set(x, a, z); me.updateMatrix(); me.matrixWorldNeedsUpdate = true; n++; }
       for (let k = n; k < s.pool.length; k++) s.pool[k].visible = false; s.n = n; } };
   // generous vertical bounds: shared geometry, tile y = lowest ground in the tile
   let span = 0; for (const s of sets) { let m = 0; for (let z = A.minZ; z < A.maxZ; z += s.tile) for (let x = A.minX; x < A.maxX; x += s.tile) { const [a, b, k] = cellY(x, z, s.tile); if (k > 0.02) m = Math.max(m, b - a); } span = m; const bb = new THREE.Box3(new THREE.Vector3(-0.5, -span * 0.4 - 0.3, -0.5), new THREE.Vector3(s.tile + 0.5, span + H * 2.2, s.tile + 0.5)); for (const g of s.geo) { g.boundingBox = bb; g.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); } }
   if (o.wind !== undefined) wind.uWind.value = o.wind;
-  return { object: group, update(dt, c) { clock(dt); uCam.value.copy(c); if (Math.abs(c.x - lx) + Math.abs(c.z - lz) + Math.abs(c.y - ly) > 0.5) { lx = c.x; lz = c.z; ly = c.y; place(c); } }, dispose() { sets.forEach(s => { s.geo.forEach(g => g.dispose()); s.mat.dispose(); }); tG.dispose(); group.removeFromParent(); } };
+  return { object: group, update(dt, c) { clock(dt); uCam.value.copy(c); if (want !== uZoom.value) { uZoom.value = want; lx = 1e9; for (const s of sets) { const far = s.base[3] > range * 0.8; s.ring = s.base.map((v, i) => v < 0 ? v : far && i > 1 ? v : Math.min(v * want, range * (i > 1 ? 0.98 : 0.93))); s.ringU.fromArray(s.ring); } } if (Math.abs(c.x - lx) + Math.abs(c.z - lz) + Math.abs(c.y - ly) > 0.5) { lx = c.x; lz = c.z; ly = c.y; place(c); } }, dispose() { sets.forEach(s => { s.geo.forEach(g => g.dispose()); s.mat.dispose(); }); tG.dispose(); group.removeFromParent(); } };
 }
 void WIND_GLSL;

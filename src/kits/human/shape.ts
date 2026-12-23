@@ -5,7 +5,7 @@ export type Field = (x: number, y: number, z: number) => number;
 export interface BodyParams { sex: 'm' | 'f'; build: number; child: boolean }
 const sq = (v: number) => v * v;
 export class Shape {
-  torso: Table; arm: Table; leg: Table; bust = 0; bustY = 1.262; glute = 0; shX: number; shY: number; shZ: number; fold: Field | null = null; ease = 0; kArm = 0.05; kLeg = 0.035; armOn = true; legOn = true; torsoOn = true; bustSag = 0;
+  torso: Table; arm: Table; leg: Table; bust = 0; bustY = 1.262; glute = 0; shX: number; shY: number; shZ: number; fold: Field | null = null; ease = 0; kArm = 0.05; kLeg = 0.035; armOn = true; legOn = true; torsoOn = true; /** when set, the arm is cut by the armhole plane at this distance from the shoulder */ armCap: number | null = null;
   constructor(public rig: Rig, public bp: BodyParams, t?: { torso: Table; arm: Table; leg: Table }) {
     const s = rig.bind[arm(1, UP)]; this.shX = s[0]; this.shY = s[1]; this.shZ = s[2]; const f = bp.sex === 'f', b = bp.build, c = bp.child, w = (r: number[]) => r;
     // torso rows: y, half width, front depth, back depth, centre z, (superellipse exponent)
@@ -22,7 +22,7 @@ export class Shape {
     this.leg = t?.leg ?? new Table([[0.0, 0.036, 0.040, 0.044, 0.008, 0.018], [0.06, 0.035, 0.040, 0.046, 0.007, 0.018], [0.10, 0.034, 0.038, 0.045, 0.006, 0.018], [0.16, 0.036, 0.037, 0.047, 0.005, 0.014], [0.24, 0.046, 0.040, 0.062, 0.005, 0.010], [0.33, 0.056, 0.044, 0.075, 0.006, 0.006], [0.41, 0.053, 0.046, 0.064, 0.004, 0.002], [0.49, 0.052, 0.055, 0.052, 0.002, -0.004], [0.56, 0.058, 0.060, 0.058, 0.001, -0.002], [0.66, 0.069, 0.074, 0.072, 0, 0], [0.76, 0.079, 0.085, 0.084, -0.001, 0.003], [0.84, 0.085, 0.090, 0.094, -0.002, 0.005], [0.93, 0.082, 0.085, 0.095, -0.006, 0.005], [1.0, 0.06, 0.06, 0.07, -0.01, 0.005]].map(r => [r[0], r[1] * lm, r[2] * lm, r[3] * lm, r[4], r[5]]));
     this.bust = f && !c ? 0.052 + b * 0.02 : 0; this.glute = c ? 0 : f ? 0.078 : 0.07;
   }
-  clone(): Shape { const s = new Shape(this.rig, this.bp, { torso: this.torso, arm: this.arm, leg: this.leg }); Object.assign(s, { bust: this.bust, glute: this.glute, bustY: this.bustY, bustSag: this.bustSag, ease: this.ease }); return s; }
+  clone(): Shape { const s = new Shape(this.rig, this.bp, { torso: this.torso, arm: this.arm, leg: this.leg }); Object.assign(s, { bust: this.bust, glute: this.glute, bustY: this.bustY, ease: this.ease }); return s; }
   easeTorso(fn: (y: number) => number) { this.torso = this.torso.map(r => { const e = fn(r[0]); r[1] += e; r[2] += e; r[3] += e; return r; }); return this; }
   /** hang from the widest point above (cloth drapes instead of clinging) */
   drape(yTop: number, k: number, kBack = k, kSide = k) { const T = this.torso; const w = T.get(yTop, 0), f = T.get(yTop, 1), b = T.get(yTop, 2) ; this.torso = T.map(r => { if (r[0] < yTop) { const u = 1; r[1] = Math.max(r[1], lerp(r[1], w * u, kSide)); r[2] = Math.max(r[2], lerp(r[2], f + (r[4] - T.get(yTop, 3)), k)); r[3] = Math.max(r[3], lerp(r[3], b - (r[4] - T.get(yTop, 3)), kBack)); } return r; }); return this; }
@@ -37,7 +37,7 @@ export class Shape {
   dArm(ax: number, y: number, z: number) { const rx = ax - this.shX, ry = y - this.shY; const t = rx * ARM_D[0] + ry * ARM_D[1], A = this.arm, tt = clamp(t, A.x0, A.x1); const e = rx * ARM_E[0] + ry * ARM_E[1] - A.get(tt, 2), dz = z - this.shZ - A.get(tt, 3), ra = A.get(tt, 0), rb = A.get(tt, 1); let d = (Math.sqrt(sq(e / ra) + sq(dz / rb)) - 1) * Math.min(ra, rb); if (t !== tt) d = Math.max(d, 0) + Math.abs(t - tt); return d; }
   dLeg(ax: number, y: number, z: number) { const L = this.leg, yy = clamp(y, L.x0, L.x1); const dx = ax - this.rig.hipX - L.get(yy, 3), dz = z - L.get(yy, 4), rx = L.get(yy, 0), rz = dz < 0 ? L.get(yy, 1) : L.get(yy, 2); let d = (Math.sqrt(sq(dx / rx) + sq(dz / rz)) - 1) * Math.min(rx, rz); if (y !== yy) d = Math.max(d, 0) + Math.abs(y - yy); return d; }
   f: Field = (x, y, z) => {
-    const ax = Math.abs(x); let d = this.torsoOn ? this.dTorso(ax, y, z) : 9; if (this.legOn && y < 1.08) d = smin(d, this.dLeg(ax, y, z), this.kLeg); if (this.armOn && ax > 0.05 && y > 0.8) d = smin(d, this.dArm(ax, y, z), this.kArm); if (this.fold) d -= this.fold(x, y, z); return d;
+    const ax = Math.abs(x); let d = this.torsoOn ? this.dTorso(ax, y, z) : 9; if (this.legOn && y < 1.08) d = smin(d, this.dLeg(ax, y, z), this.kLeg); if (this.armOn && ax > 0.05 && y > 0.8) { let a = this.dArm(ax, y, z); if (this.armCap !== null) a = Math.max(a, (ax - this.shX) * ARM_D[0] + (y - this.shY) * ARM_D[1] - this.armCap); d = smin(d, a, this.kArm); } if (this.fold) d -= this.fold(x, y, z); return d;
   };
 }
 /** distance along (ox,oy,oz)+t*dir where the field leaves the body */

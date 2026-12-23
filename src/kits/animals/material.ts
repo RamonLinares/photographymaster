@@ -38,7 +38,8 @@ float lic(vec3 p, vec3 d, float s){ float a=0.; for(int i=-3;i<4;i++) a+=texture
 const F_COLOR = /* glsl */`
 gH=0.; gHair=vMisc.y; diffuseColor.rgb=vCol.rgb*uTint; float aoV=vCol.a; vec3 P=vBind; vec3 fl=normalize(vFlow+1e-4); float px=length(fwidth(P)); vec4 nA=texture(tN,P*.55+uP.w), nB=texture(tN,P*2.3+uP.w*1.7);
 #ifdef CARDS
- if(vMisc.z>1.5){ // feather
+ if(vMisc.z>2.5){ float an=vPat.x, r=vPat.y, kind=vPat.z; float vn=abs(fract(an)-.5)*2.; float aa=fwidth(an)*2.+.02; vec3 w=diffuseColor.rgb; if(vMisc.z<3.5){ float vein=smoothstep(1.-.16-aa,1.-.05,vn)*step(.12,r)+smoothstep(.09,.05,abs(r-.5+.06*sin(an*6.28)))*.8*kind; float mar=smoothstep(.76,.82,r+.03*sin(an*6.283)); w*=mix(1.25,.8,r); w=mix(w,uDark,clamp(max(vein,mar),0.,1.)); vec2 q=vec2((fract(an*2.)-.5)*.16*r,0.); float d1=length(vec2(q.x,r-.94)), d2=length(vec2(q.x,r-.86)); w=mix(w,uLight,(1.-smoothstep(.014,.022,d1))+(1.-smoothstep(.016,.026,d2))*step(.3,kind+.5)); diffuseColor.a=1.; } else { float vein=smoothstep(.8,.95,vn)+smoothstep(.95,.98,r); diffuseColor.a=mix(.36+.12*texture(tN,P*200.).g,1.,vein); w=mix(vec3(.55,.5,.4),vec3(.12,.08,.04),vein); } diffuseColor.rgb=w; gHair=.35;
+ } else if(vMisc.z>1.5){ // feather
   float s=abs(vCUv.x*2.-1.), t=vCUv.y; float w=min(1.,.55+t*1.6)*sqrt(max(0.,1.-pow(max(0.,(t-.62)/.38),2.2))); float barb=texture(tN,vec3(vCUv.y*3.+s*.9,vCUv.x*.4,vPat.x*3.7)*2.).g; float cut=w-(barb-.5)*.12; diffuseColor.a=smoothstep(-.02,.05,cut-s)*step(.001,w);
   float ra=1.-smoothstep(.02,.07,s); float line=sin((t*40.+s*14.)*3.1416); diffuseColor.rgb*=.9+.12*line*(1.-smoothstep(.002,.02,px*2.)); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.45+.04,ra*.7); diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.35,w-s)); gHair=.25;
  } else { vec4 h=texture2D(tHair,vec2(vCUv.x,vCUv.y*.98+.01)); diffuseColor.a=h.r*1.25; diffuseColor.rgb*=mix(.5,1.25,h.g); gHair=1.; }
@@ -101,16 +102,23 @@ const F_LIGHT = /* glsl */`
 #endif
  reflectedLight.indirectDiffuse*=(1.+fz*uQ.y)*mix(.35,1.,aoV); reflectedLight.indirectSpecular*=mix(.2,1.,aoV)*(1.-.75*gHair); reflectedLight.directSpecular*=1.-.55*gHair; }
 `;
+/** baked-pose skinning for InstancedMesh: aFrame = (frame A, frame B, blend, tint seed) */
+export function injectInstancing(s: { vertexShader: string; uniforms: any }, inst: { tex: THREE.DataTexture; width: number }) {
+  s.uniforms.tBake = { value: inst.tex }; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec4 aFrame; uniform highp sampler2D tBake; mat4 bakeM;
+mat4 bk(float f,float b){ int x=int(b)*3, y=int(f); vec4 a=texelFetch(tBake,ivec2(x,y),0),c=texelFetch(tBake,ivec2(x+1,y),0),d=texelFetch(tBake,ivec2(x+2,y),0); return mat4(a.x,c.x,d.x,0.,a.y,c.y,d.y,0.,a.z,c.z,d.z,0.,a.w,c.w,d.w,1.); }
+mat4 bkF(float f){ return bk(f,skinIndex.x)*skinWeight.x+bk(f,skinIndex.y)*skinWeight.y+bk(f,skinIndex.z)*skinWeight.z+bk(f,skinIndex.w)*skinWeight.w; }`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nbakeM=bkF(aFrame.x)*(1.-aFrame.z)+bkF(aFrame.y)*aFrame.z; objectNormal=mat3(bakeM)*objectNormal;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef BAKE_DEPTH\nbakeM=bkF(aFrame.x)*(1.-aFrame.z)+bkF(aFrame.y)*aFrame.z;\n#endif\ntransformed=(bakeM*vec4(transformed,1.)).xyz;');
+}
 const col = (h: number) => new THREE.Color(h);
-export function animalMaterial(o: CoatOpts, cards: boolean): THREE.MeshStandardMaterial {
+export function animalMaterial(o: CoatOpts, cards: boolean, inst?: { tex: THREE.DataTexture; width: number }): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: cards ? THREE.DoubleSide : THREE.FrontSide }); if (cards) { m.alphaTest = 0.35; m.alphaToCoverage = true; }
   const u = { tN: { value: noise3D() }, tHair: { value: strands() }, uHair: { value: new THREE.Vector4(o.hairScale ?? 9, o.hairLen ?? 0.006, o.hairBump ?? 1, 0.55) }, uDark: { value: col(o.dark ?? 0x1c1613) }, uLight: { value: col(o.light ?? 0xe8dcc4) }, uIris: { value: col(o.iris ?? 0x3a2212) }, uIrisEdge: { value: col(o.irisEdge ?? 0x120a06) }, uP: { value: new THREE.Vector4(o.cell ?? 4, o.pupil === 'bar' ? 1 : o.pupil === 'slit' ? 2 : 0, o.pupilSize ?? (o.pupil === 'dark' ? 0.6 : 0.34), 0) }, uQ: { value: new THREE.Vector4(o.rim ?? 1, o.sheen ?? 0.5, o.bump ?? 1, 0) }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
   const nk = cards ? 0 : o.inks?.length ?? 0; if (nk) Object.assign(u, { uInkA: { value: o.inks!.map(k => new THREE.Vector4(k[0][2] ?? 0, k[0][1], -k[0][0], k[2])) }, uInkB: { value: o.inks!.map(k => new THREE.Vector4(k[1][2] ?? 0, k[1][1], -k[1][0], k[5] ?? 0)) }, uInkC: { value: o.inks!.map(k => { const c = col(k[3]); return new THREE.Vector4(c.r, c.g, c.b, k[4] ?? 1); }) }, uInkS: { value: o.inks!.map(k => k[6] ?? k[2] * 0.5) } });
   m.userData.uniforms = u; const def = 'PAT_' + o.pattern.toUpperCase();
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + V_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol=aCol; vPat=aPat; vMisc=aMisc; vFlow=aFlow; vBind=position; vCUv=uv;');
+    Object.assign(s.uniforms, u); if (inst) injectInstancing(s, inst); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + V_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol=aCol; vPat=aPat; vMisc=aMisc; vFlow=aFlow; vBind=position; vCUv=uv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#define ${def}\n${nk ? `#define INKS ${nk}\n` : ''}${cards ? '#define CARDS\n' : ''}#include <common>\n` + F_PARS).replace('#include <color_fragment>', F_COLOR).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMisc.x,.04,1.);').replace('#include <normal_fragment_maps>', F_NORMAL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + F_LIGHT);
-  }; m.customProgramCacheKey = () => 'animal-' + def + nk + (cards ? '-c' : ''); return m;
+  }; m.customProgramCacheKey = () => 'animal-' + (inst ? 'i-' : '') + def + nk + (cards ? '-c' : ''); return m;
 }
 /** per-individual clone: same program, own seed + tint */
 export function cloneMaterial(m: THREE.MeshStandardMaterial, seed: number, tint = 0.06): THREE.MeshStandardMaterial {

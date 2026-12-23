@@ -1,9 +1,9 @@
 import * as THREE from 'three'; import { Rng } from '../core/rng';
 import { PROP_NAMES, type PropName } from './props/names'; import type { PropOpts, Defs } from './props/ctx';
-import { street } from './props/street'; import { personal } from './props/personal'; import { interior } from './props/interior'; import { festival } from './props/festival';
+import { street } from './props/street'; import { personal } from './props/personal'; import { interior } from './props/interior'; import { festival } from './props/festival'; import { news } from './props/news';
 export { PROP_NAMES, type PropName, type PropOpts };
 export { createCamera3D } from './props/camera3d';
-const defs: Defs = { ...street, ...personal, ...interior, ...festival };
+const defs: Defs = { ...street, ...personal, ...interior, ...festival, ...news };
 /** Build one prop. Base at y=0, front faces -Z. `userData`: lights[], setLit(on, group?), lightPos/lightColor/lightIntensity/lightDir, seat, ... */
 export function prop(name: PropName, rng?: Rng, o: PropOpts = {}): THREE.Group {
   const f = defs[name]; if (f) return f({ r: rng ?? new Rng(name), o });

@@ -73,7 +73,7 @@ export interface Block { /** cell size */ h: number; /** region [fMin,fMax,yMin,
 
 export class Sculpt {
   names: string[] = []; parent: number[] = []; bpos: number[][] = []; index = new Map<string, number>(); mir = new Int16Array(128); prims: Prim[] = [];
-  /** flat ground cut at y=0 */ floor = true;
+  /** flat ground cut at y=0 */ floor = true; /** >1 = coarser mesh + fewer cards (instanced herds/flocks) */ lod = 1; /** index count of the sculpted surface (cards are scattered only there) */ skinIdx = 0;
   /** default blend radius, weight softness; scale of the animal */ constructor(public k = 0.05, public s = 0.03, public size = 1) {}
   // ---- skeleton
   bone(name: string, parent: string | null, p: P3) {
@@ -118,8 +118,8 @@ export class Sculpt {
   // ---- polygonise
   mesh(blocks: Block[], out: MeshBuilder, paint: (v: VertexInfo) => void, ao = 0.12 * this.size) {
     let bx = 0, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of this.prims) if (!p.sub) { bx = Math.max(bx, p.max[0]); y0 = Math.min(y0, p.min[1]); y1 = Math.max(y1, p.max[1]); z0 = Math.min(z0, p.min[2]); z1 = Math.max(z1, p.max[2]); }
-    const bs = blocks.map(b => ({ h: b.h, x1: b.box?.[4] ?? bx, y0: b.box ? Math.max(b.box[2], y0) : y0, y1: b.box ? Math.min(b.box[3], y1) : y1, z0: b.box ? Math.max(-b.box[1], z0) : z0, z1: b.box ? Math.min(-b.box[0], z1) : z1, limited: !!b.box })).sort((a, b) => a.h - b.h);
-    bs.forEach((b, bi) => this.block(b, bs.slice(0, bi), out, paint, ao));
+    const bs = blocks.map(b => ({ h: b.h * this.lod, x1: b.box?.[4] ?? bx, y0: b.box ? Math.max(b.box[2], y0) : y0, y1: b.box ? Math.min(b.box[3], y1) : y1, z0: b.box ? Math.max(-b.box[1], z0) : z0, z1: b.box ? Math.min(-b.box[0], z1) : z1, limited: !!b.box })).sort((a, b) => a.h - b.h);
+    bs.forEach((b, bi) => this.block(b, bs.slice(0, bi), out, paint, ao)); this.skinIdx = out.idx.length;
   }
   private block(b: any, finer: any[], out: MeshBuilder, paint: (v: VertexInfo) => void, ao: number) {
     const h = b.h as number, nx = Math.ceil((b.x1 + h) / h) + 2, oy = b.y0 - 1.5 * h, oz = b.z0 - 1.5 * h, ny = Math.ceil((b.y1 - b.y0) / h) + 4, nz = Math.ceil((b.z1 - b.z0) / h) + 4, ox = -0.5 * h; const D = new Float32Array(nx * ny * nz).fill(1e3), sy = nx, sz = nx * ny;

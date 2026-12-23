@@ -1,7 +1,7 @@
 /** Architecture-only materials: interior-mapped windows, shop glass, sign atlas, baked-light interiors, ironwork, decals. */
 import * as THREE from 'three';
 import { Rng } from '../../core/rng';
-import { drawSign, heightToNormal, mat, makeTexture, materialTextures, type SignStyle } from '../materials';
+import { drawSign, heightToNormal, WET_REFLECT_MAIN, WET_REFLECT_PARS, wetReflection, mat, makeTexture, materialTextures, type SignStyle } from '../materials';
 import { drawInteriorAtlas, drawShopAtlas } from './atlases';
 import { macroTexture } from './texgen';
 
@@ -21,7 +21,7 @@ vec4 kOpposite(vec3 P,vec3 N,vec3 R,vec3 T,vec3 irr){
  float rn=dot(R,N);if(rn<.02)return vec4(0);float t=kStreet/rn;vec3 H=P+R*t;float u=dot(H,T),v=H.y;float b=floor(u/9.+.5*sin(floor(u/27.)));float h1=kh(vec2(b,3.)),h2=kh(vec2(b,9.));
  float H0=(9.+11.*h1)*kSkyline;float fw=max(fwidth(v),.01);float m=1.-smoothstep(H0-fw,H0+fw,v);if(m<=0.)return vec4(0);
  vec3 w=kpal(h2)*(.55+.45*h1);vec2 g=vec2(u/1.9,v/3.3);vec2 id=floor(g),f=fract(g);vec2 aa=max(fwidth(g),vec2(.001));vec2 e=smoothstep(vec2(.24,.20),vec2(.24,.20)+aa*1.5,f)*(1.-smoothstep(vec2(.76,.78),vec2(.76,.78)+aa*1.5,f));float win=e.x*e.y*(1.-smoothstep(.5,1.4,max(aa.x,aa.y)));
- vec3 c=w*irr*.36*(.8+.25*smoothstep(0.,6.,v));float hl=kh(id+b);vec3 wc=irr*.10+kNight*step(.58,hl)*vec3(1.1,.72,.36)*(.4+1.2*kh(id+7.));if(v<3.6)wc=irr*.12+kNight*step(.45,h2)*vec3(1.5,1.05,.6);c=mix(c,wc,win);
+ vec3 c=w*irr*.36*(.8+.25*smoothstep(0.,6.,v));float hl=kh(id+b);vec3 wc=irr*.10+kNight*step(.58,hl)*vec3(1.1,.72,.36)*(.4+1.2*kh(id+7.));wc*=.55+.9*fract(hl*13.)*smoothstep(1.,.3,f.y);if(v<3.6)wc=irr*.12+kNight*step(.45,h2)*vec3(1.1,.74,.40)*(.25+1.3*textureLod(kMac,vec2(u,v)*.21,2.).g)*smoothstep(3.6,1.2,v);c=mix(c,wc,win);
  float gr=smoothstep(fw,-fw,v);c=mix(c,irr*.10+kNight*vec3(.05,.035,.02),gr);return vec4(c,m);}
 `;
 const ROOM = /* glsl */`
@@ -39,15 +39,15 @@ vec3 kRoom(vec3 V,vec3 N,vec3 T,vec3 irr,out float cover){
  /* furniture cut-outs at mid depth */ {float zm=mix(.7,1.9,h2),tm=zm*inv.z;if(tm<t){vec3 m=p+d*tm;float sz=1.55;float x0=mix(.2,max(.25,W-sz-.2),h1);vec2 a=vec2((m.x-x0)/sz,m.y/sz);if(a.x>0.&&a.x<1.&&a.y>0.&&a.y<1.&&h5>.22){float ce=floor(fract(h5*7.7)*4.)+step(.5,vS.z)*4.;vec4 k=textureLod(kRooms,vec2((ce+clamp(a.x,.01,.99))/8.,clamp(a.y,.01,.99)*.5),1.);float em=.30+1.1/(1.+1.2*dot(L-m,L-m));c=mix(c,k.rgb*k.rgb*(irr*.30*exp(-zm*.5)+warm*lit*em),k.a);}}}
  /* curtains and blinds just behind the pane */
  cover=0.;{float ww=vS.w;float tc=.13*inv.z;vec2 a=vU+vec2(d.x*tc/ww,d.y*tc/(ww*1.7));float sh=1.;vec3 cc=vec3(0);
-  if(vS.z<.5){float op=h4<.22?0.:mix(.08,.42,fract(h4*9.3));float x=min(a.x,1.-a.x);if(fract(h4*31.)>.8)x=a.x<.5?a.x:9.;float f=sin(x*ww*46.+3.*sin(a.y*1.3+sd))*.5+.5;float edge=op+.02*sin(a.y*5.+sd*9.);cover=smoothstep(edge+.012,edge-.012,x);vec3 k=h3<.45?vec3(.80,.78,.73):h3<.6?vec3(.52,.36,.26):h3<.75?vec3(.36,.43,.47):h3<.88?vec3(.70,.63,.50):vec3(.44,.18,.15);cc=k*(.50+.50*f);if(h3<.45)cover*=.80+.15*f;
+  if(vS.z<.5){float op=h4<.22?0.:mix(.08,.42,fract(h4*9.3));float x=min(a.x,1.-a.x);if(fract(h4*31.)>.8)x=a.x<.5?a.x:9.;float f=mix(sin(x*ww*46.+3.*sin(a.y*1.3+sd))*.5+.5,.5,smoothstep(1.,3.,fwidth(x*ww*46.)));float edge=op+.02*sin(a.y*5.+sd*9.);cover=smoothstep(edge+.012,edge-.012,x);vec3 k=h3<.45?vec3(.80,.78,.73):h3<.6?vec3(.52,.36,.26):h3<.75?vec3(.36,.43,.47):h3<.88?vec3(.70,.63,.50):vec3(.44,.18,.15);cc=k*(.50+.50*f);if(h3<.45)cover*=.80+.15*f;
    if(cover<.01&&fract(h2*17.)>.72){float ln=1.-fract(h1*13.)*.55;if(a.y>ln){cover=.96;cc=vec3(.74,.69,.58)*(.9+.1*sin(a.y*3.));cc*=1.-.5*smoothstep(.02,.0,abs(a.y-ln-.01));}}}
-  else if(vS.z<1.5){float ln=mix(1.05,-.1,step(.30,h4)*fract(h4*5.7));if(a.y>ln&&a.y<1.02){float s=fract(a.y*ww*1.7/.045);cover=smoothstep(.0,.12,s)*.93;cc=vec3(.74,.735,.71)*(.55+.45*s);}}
-  c=mix(c,cc*(irr*.34+warm*lit*.55),cover);}
+  else if(vS.z<1.5){float ln=mix(1.05,-.1,step(.30,h4)*fract(h4*5.7));if(a.y>ln&&a.y<1.02){float sk=a.y*ww*1.7/.045,s=fract(sk),sf=smoothstep(.25,.9,fwidth(sk));s=mix(s,.5,sf);cover=mix(smoothstep(.0,.12,s),.92,sf)*.93;cc=vec3(.74,.735,.71)*(.55+.45*s);}}
+  c=mix(c,cc*(irr*.30+warm*warm*lit*.62),cover);}
  return c*kInterior;}
 `;
 const POST_LIGHTS = /* glsl */`
 { vec3 gN=normalize(vWN);vec3 V=normalize(vWP-cameraPosition);vec3 T=normalize(vec3(gN.z,0.,-gN.x));float sd=vR.x;
- vec3 wob=(texture2D(kMac,vec2(dot(vWP,T),vWP.y)*.13+sd).rgb-.5)*.055;vec2 pj=vec2(kh(vec2(floor(sd*91.),floor(vU.x*2.)+floor(vU.y*2.)*3.)),kh(vec2(floor(sd*57.),floor(vU.x*2.)-floor(vU.y*2.)*5.)))-.5;
+ vec3 wob=(textureLod(kMac,vec2(dot(vWP,T),vWP.y)*.16+sd,5.).rgb-.5)*WOB;vec2 pj=vec2(kh(vec2(floor(sd*91.),floor(vU.x*2.)+floor(vU.y*2.)*3.)),kh(vec2(floor(sd*57.),floor(vU.x*2.)-floor(vU.y*2.)*5.)))-.5;
  vec3 n2=normalize(gN+T*(wob.x+pj.x*.022)+vec3(0,1,0)*(wob.y+pj.y*.022));vec3 R=reflect(V,n2);vec3 irr=max(getIBLIrradiance(normalize((viewMatrix*vec4(gN,0.)).xyz))/PI,vec3(0.))*1.2;
  float ct=max(0.,-dot(V,n2));float F0=.085;
 #ifdef K_COAT
@@ -65,7 +65,7 @@ const POST_LIGHTS = /* glsl */`
 }`;
 function glassHook(m: THREE.MeshStandardMaterial, pane: boolean, coat: boolean, tint: string) {
   interiorTex ??= (() => { const t = makeTexture(2048, 1024, g => drawInteriorAtlas(g, new Rng(5)), { shared: true }); t.generateMipmaps = true; return t; })();
-  m.defines = { ...m.defines, GTINT: tint }; if (pane) m.defines.K_PANE = ''; if (coat) m.defines.K_COAT = '';
+  m.defines = { ...m.defines, GTINT: tint, WOB: pane ? '.028' : coat ? '.05' : '.10' }; if (pane) m.defines.K_PANE = ''; if (coat) m.defines.K_COAT = '';
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, archUniforms, { kRooms: { value: interiorTex }, kMac: { value: macroTexture() } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aR;attribute vec4 aS;varying vec3 vWP;varying vec3 vWN;varying vec2 vU;varying vec4 vR;varying vec4 vS;').replace('#include <project_vertex>', `#include <project_vertex>
@@ -77,7 +77,7 @@ function glassHook(m: THREE.MeshStandardMaterial, pane: boolean, coat: boolean, 
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${GLASS_PARS}\n${pane ? 'float kA=0.;' : ROOM}`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n#ifdef USE_ENVMAP\n${POST_LIGHTS}\n#endif`);
     if (pane) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor=vec4(outgoingLight,kA);').replace('#include <premultiplied_alpha_fragment>', '');
   };
-  const key = `aw4${pane}${coat}${tint}`; m.customProgramCacheKey = () => key; return m;
+  const key = `aw6${pane}${coat}${tint}`; m.customProgramCacheKey = () => key; return m;
 }
 export const SIGN_SIZE = 2048;
 interface Page { g: CanvasRenderingContext2D; tex: THREE.CanvasTexture; x: number; y: number; row: number; mat: THREE.MeshStandardMaterial; cut: THREE.MeshStandardMaterial }
@@ -107,21 +107,20 @@ export function archMat(key: string): THREE.Material {
     case 'curtainwall': return keep(key, () => glassHook(new THREE.MeshStandardMaterial({ color: 0, roughness: .06 }), false, true, 'vec3(.46,.58,.60)'));
     case 'pane': return keep(key, () => glassHook(new THREE.MeshStandardMaterial({ color: 0, roughness: .05, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.FrontSide }), true, false, 'vec3(1.)'));
     case 'interior': return keep(key, () => { shopTex ??= makeTexture(2048, 1024, g => drawShopAtlas(g, new Rng(9)), { shared: true }); return new THREE.MeshBasicMaterial({ map: shopTex, vertexColors: true }); });
-    case 'glow': return keep(key, () => new THREE.MeshBasicMaterial({ vertexColors: true }));
     case 'spill': return keep(key, () => { const t = makeTexture(64, 64, g => { const d = g.createImageData(64, 64); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = (x + .5) / 32 - 1, v = y / 63; const a = Math.pow(Math.max(0, 1 - Math.abs(u) ** 2.4), 1.5) * Math.pow(v, 1.8); const i = (y * 64 + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255 * a; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }, { shared: true }); return new THREE.MeshBasicMaterial({ map: t, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 }); });
     case 'iron': return keep(key, () => { const t = makeTexture(512, 512, drawIron, { repeat: true, shared: true }); return new THREE.MeshStandardMaterial({ map: t, vertexColors: true, alphaTest: .45, side: THREE.DoubleSide, roughness: .5, metalness: .2 }); });
-    case 'awning': return wall('canvas-awning', { side: THREE.DoubleSide }); case 'paint': return wall('metal-painted'); case 'steel': return wall('metal-brushed', { macro: .1 }); case 'stone': return wall('concrete', { scale: 2.4 }); case 'wood': return wall('wood-planks', { scale: 2.4 }); case 'woodfine': return wall('wood-dark', { scale: 1.6 });
+    case 'awning': return wall('canvas-awning', { side: THREE.DoubleSide }); case 'paint': return wall('metal-painted'); case 'steel': return wall('metal-brushed', { macro: .1 }); case 'stone': return wall('concrete', { scale: 2.4 }); case 'wood': return wall('wood-planks', { scale: 2.4 }); 
     case 'marking': return keep(key + wet, () => markingMat(wet)); case 'iron-cast': return keep(key + wet, () => castIron(wet));
-    case 'plastic': return wall('plastic');
     default: return wall(key as any);
   }
 }
 /** road paint / patches / stains: vertex colour rgb + alpha, worn by the asphalt relief */
 function markingMat(wet: number) {
-  const a = materialTextures('asphalt'); const m = new THREE.MeshStandardMaterial({ normalMap: a.normalMap, roughness: wet ? .32 : .72, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); m.normalScale.set(.6, .6);
-  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { kMac: { value: macroTexture() }, kOrm: { value: a.orm } }); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D kMac,kOrm;').replace('#include <color_fragment>', `#include <color_fragment>
-{ vec2 k=vNormalMapUv;float n1=texture2D(kMac,k*.45+.2).r,n2=texture2D(kMac,k*2.3).g;float hg=texture2D(kOrm,k).b;float w=smoothstep(.18,.62,vColor.a*1.25-(n1-.5)*.9-(n2-.5)*.55-(hg-.48)*.9);diffuseColor.a=w*min(1.,vColor.a*1.4)*.96;diffuseColor.rgb*=.82+.36*n2; }`); }; m.customProgramCacheKey = () => 'mark1'; return m;
+  const a = materialTextures('asphalt'); const m = new THREE.MeshStandardMaterial({ normalMap: a.normalMap, roughness: wet ? .17 : .72, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); m.normalScale.set(.6, .6);
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { kMac: { value: macroTexture() }, kOrm: { value: a.orm } }); if (wet) wetShader(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D kMac,kOrm;').replace('#include <color_fragment>', `#include <color_fragment>
+{ vec2 k=vNormalMapUv;float n1=texture2D(kMac,k*.45+.2).r,n2=texture2D(kMac,k*2.3).g;float hg=texture2D(kOrm,k).b;float w=smoothstep(.18,.62,vColor.a*1.25-(n1-.5)*.9-(n2-.5)*.55-(hg-.48)*.9);diffuseColor.a=w*min(1.,vColor.a*1.4)*.96;diffuseColor.rgb*=.82+.36*n2; }`); }; m.customProgramCacheKey = () => 'mark2' + (wet > 0); return m;
 }
+function wetShader(sh: any) { Object.assign(sh.uniforms, wetReflection); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW;').replace('#include <project_vertex>', '#include <project_vertex>\nvKW=(modelMatrix*vec4(transformed,1.)).xyz;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vKW;${WET_REFLECT_PARS}`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${WET_REFLECT_MAIN}`); }
 let ironTex: { map: THREE.Texture; n: THREE.Texture } | null = null;
 /** atlas 2x2: manhole, square cover, drain grate, tree grate */
 function castIron(wet: number) {
@@ -130,7 +129,7 @@ function castIron(wet: number) {
     g.fillStyle = '#8f8f8f'; g.fillRect(0, H, H, H); g.fillStyle = '#050505'; for (let i = 0; i < 9; i++) { g.beginPath(); g.roundRect(30, H + 30 + i * 51, H - 60, 28, 12); g.fill(); } g.fillStyle = '#9b9b9b'; g.fillRect(H / 2 - 9, H + 20, 18, H - 40);
     g.fillStyle = '#8f8f8f'; g.fillRect(H, H, H, H); g.fillStyle = '#050505'; for (let q = 0; q < 28; q++) for (let k = 0; k < 4; k++) { g.save(); g.translate(H * 1.5, H * 1.5); g.rotate(q / 28 * 6.2832); g.beginPath(); g.roundRect(96 + k * 38, -4 - k * 2, 27, 8 + k * 4, 4); g.fill(); g.restore(); } g.beginPath(); g.arc(H * 1.5, H * 1.5, 82, 0, 7); g.fill();
     const n = heightToNormal(c, S, S, 5, false); n.userData.shared = true; const map = makeTexture(S, S, q => { q.drawImage(c, 0, 0); q.globalCompositeOperation = 'multiply'; q.fillStyle = '#8b7f76'; q.fillRect(0, 0, S, S); q.globalCompositeOperation = 'source-over'; const r = new Rng(4); for (let i = 0; i < 500; i++) { q.globalAlpha = .1; q.fillStyle = r.chance(.5) ? '#5a3018' : '#111'; q.beginPath(); q.arc(r.range(0, S), r.range(0, S), r.range(2, 26), 0, 7); q.fill(); } }, { shared: true }); ironTex = { map, n }; }
-  const m = new THREE.MeshStandardMaterial({ map: ironTex.map, normalMap: ironTex.n, metalness: .55, roughness: wet ? .28 : .55, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); return m;
+  const m = new THREE.MeshStandardMaterial({ map: ironTex.map, normalMap: ironTex.n, metalness: .55, roughness: wet ? .28 : .55, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); if (wet) { m.onBeforeCompile = wetShader; m.customProgramCacheKey = () => 'castw'; } return m;
 }
 /** four wrought-iron panels stacked: v 0-.25 scrolls, .25-.5 diamonds, .5-.75 plain bars with rings, .75-1 mesh */
 function drawIron(g: CanvasRenderingContext2D) {

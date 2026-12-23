@@ -7,7 +7,7 @@ import { archMat, archUniforms, setMaterialNight } from './arch/mats';
 import type { Ctx } from './arch/parts';
 import type { ShopKind, ShopOpts } from './arch/shop';
 import { STYLES } from './arch/styles';
-export { batch, mergeGeometries, archUniforms }; export { createRoad, createSidewalk, createIntersection, type RoadOpts, type SidewalkOpts } from './arch/ground'; export { createSkyline, type SkylineOpts } from './arch/skyline'; export type { ShopKind, ShopOpts };
+export { WetReflections } from './arch/reflect'; export { batch, mergeGeometries, archUniforms }; export { createRoad, createSidewalk, createIntersection, type RoadOpts, type SidewalkOpts } from './arch/ground'; export { createSkyline, type SkylineOpts } from './arch/skyline'; export type { ShopKind, ShopOpts };
 
 export type BuildingStyle = 'brownstone' | 'haussmann' | 'glass-tower' | 'brick-loft' | 'modern' | 'civic' | 'japanese' | 'warehouse';
 export interface BuildingOpts { w: number; d: number; floors: number; style: BuildingStyle; shop?: ShopOpts; /** 0..1 share of lit windows (default .12 day, .5 night) */ lit?: number; night?: boolean; signs?: boolean;

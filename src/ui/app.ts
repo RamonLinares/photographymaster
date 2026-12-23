@@ -20,7 +20,7 @@ export class UI {
   save() { try { localStorage.setItem(LK, JSON.stringify(this.local)); } catch { /* private mode */ } }
   get reduced() { return this.game.store.data.settings.reducedMotion; }
   get inStage() { return !!this.game.stage; }
-  applySettings() { const s = this.game.store.data.settings, p = this.game.player; p.sens = s.sensitivity; p.invertY = s.invertY; this.game.audio?.setVolume(s.volume, s.music); document.documentElement.style.fontSize = `${16 * s.textScale}px`; document.documentElement.classList.toggle('reduced', s.reducedMotion); }
+  applySettings() { const s = this.game.store.data.settings, p = this.game.player; p.sens = s.sensitivity; p.invertY = s.invertY; this.game.audio?.setVolume(s.volume, s.music); document.documentElement.style.fontSize = `${16 * s.textScale}px`; document.documentElement.classList.toggle('reduced', s.reducedMotion); document.documentElement.classList.toggle('bigtext', s.textScale > 1.1); }
   sfx(id: 'click' | 'hover' | 'back' | 'dial' | 'success') { this.game.audio?.ui(id); }
   /** open a screen; reset = forget where we came from */
   go(name: ScreenName, p: any = {}, reset = false) {
