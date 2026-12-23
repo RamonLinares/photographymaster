@@ -38,17 +38,20 @@ Speeds m/s (walk / trot / run): elephant 0.95 / - / 2.9 (never gallops), lion 1.
 | groom, swim, fly, glide | `swim`: root.y = water surface |
 
 ## Costs
-- Hero: 2 draw calls (body + fur/feathers) + shadow pass. 12.6-15.2k triangles for mammals, 6.7-10.2k birds, 3.6-5.7k insects.
-- First build of a species 3-110 ms, later instances 0.1-0.3 ms. `update` about 0.01 ms.
+- Hero: 2 draw calls (body + fur/feathers) + shadow pass. 12.9-15.0k triangles for mammals, 6.7-10.2k birds, 3.6-5.7k insects.
+- First build of a species 2-115 ms, later instances 0.1-0.3 ms. `update` about 0.01 ms.
 - Flock or herd: about 2 draw calls + shadows; 2.1k (pigeon), 2.9k (flamingo), 3.5k (zebra) triangles each. Flock of 80: 0.02-0.04 ms.
 
 ## Tips
 - Pre-build at load: the first build of several species in one frame hitches.
 - Heroes within ~40 m, `createHerd`/`createFlock` behind them.
 - Pass different `seed`s: size, tint, pattern and timing vary.
+- Portraits: 3/4 view is the strongest angle for every mammal; frame the whole head. Cats look most feline from 3/4 or side.
 - Low, warm side or back light shows the fur rim and hide relief best.
 
 ## Known limits
+- Cat faces hold at head-and-shoulders size; with the face alone filling the frame, lioness and house cat look stylised (round eyes, smooth cheeks). Mane locks are visible as cards at that size.
+- Horn, tusk and ear outlines show slight facets in extreme close-ups.
 - Rabbit and squirrel hops: planted feet slip 4-9 % of a stride, toes dip 2-3 cm at full run.
 - Mouths of the other mammals only stretch slightly (chewing), so do not use `roar` close-up on them.
 - Standing on a slope, elephant and giraffe feet can hover up to 4 cm (giraffe grazing 8 cm).
