@@ -1,7 +1,7 @@
 /** The running order: chapters, the fade between them, boards that ask for a chapter, and the planner's voice. */
 import type { StageContext } from '../../core/types'; import type { Lights } from './light'; import type { World } from './world'; import type { People } from './people'; import { BOARDS, type Ch, CHAPTERS, PROGRAMME, STAY } from './plan';
 export interface Programme { ch: Ch; t: number; update(dt: number): void; jump(n: number, t?: number): void }
-export const PLANNER = { x: 2.9, z: 27.4 };
+export const PLANNER = { x: 2.5, z: 21.2 };
 export function createProgramme(ctx: StageContext, L: Lights, W: World, P: People): Programme {
   let i = 0, t = 0, next = -1, nextT = 0, fade = 0, warned = false, near = 0, cool = 0, hello = 2.5, asked = -1;
   const apply = (n: number, at = 0) => { i = n; t = at; G.ch = CHAPTERS[n]; G.t = t; L.set(G.ch); W.setChapter(G.ch); P.setChapter(n, at); warned = false; };
