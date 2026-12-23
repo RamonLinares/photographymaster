@@ -10,10 +10,10 @@ export const titleScreen: Factory = ui => {
 };
 const CONTROLS: [string, [string[], string][]][] = [
   ['Move', [[['W', 'A', 'S', 'D'], 'Walk'], [['Shift'], 'Run'], [['C'], 'Crouch'], [['Mouse'], 'Look around'], [['V'], 'First-person walking']]],
-  ['Shoot', [[['Right click', 'F'], 'Raise the camera'], [['Shift'], 'Half-press: lock focus'], [['Click', 'Enter'], 'Take the picture'], [['Space'], 'Hold your breath'], [['B'], 'Burst'], [['L'], 'Flash'], [['O'], 'Turn the camera upright']]],
+  ['Shoot', [[['Right click', 'F'], 'Raise or lower the camera'], [['Esc'], 'Lower the camera'], [['Shift'], 'Half-press: lock focus'], [['Click', 'Enter'], 'Take the picture'], [['Space'], 'Hold your breath'], [['B'], 'Burst'], [['L'], 'Flash'], [['O'], 'Turn the camera upright']]],
   ['Expose', [[['Q', 'E'], 'Aperture'], [['Z', 'X'], 'Shutter speed'], [['T', 'Y'], 'ISO'], [['I'], 'Auto ISO on or off'], [[',', '.'], 'Exposure compensation'], [['1', '2', '3', '4', '5'], 'Mode: Auto, P, A, S, M']]],
   ['Focus and lens', [[['Wheel'], 'Zoom, or focus with a prime in MF'], [['R', 'Wheel'], 'Turn the focus ring'], [['N'], 'AF-S, AF-C, manual'], [['[', ']'], 'Tilt the camera'], [['K'], 'Picture look'], [['U'], 'White balance']]],
-  ['Help and menus', [[['H'], 'Hint for the mission'], [['J'], 'Mission journal'], [['G'], 'Change gear'], [['P'], 'Review last photo'], [['Esc'], 'Pause']]],
+  ['Help and menus', [[['H'], 'Hint for the mission'], [['J'], 'Mission journal'], [['G'], 'Change gear'], [['P'], 'Review last photo'], [['Esc'], 'Pause (while walking)']]],
 ];
 export const controlsTable = (cls = '') => h('div', { class: `controls ${cls}` }, CONTROLS.map(([t, rows]) => h('section', null, h('h3', null, t), h('dl', null, rows.map(([k, d]) => h('div', null, h('dt', null, kbd(...k)), h('dd', null, d)))))));
 export const aboutScreen: Factory = ui => ({ el: h('main', { class: 'screen page about', 'aria-label': 'About' }, h('header', { class: 'page-h' }, h('button', { type: 'button', class: 'backbtn', 'aria-label': 'Back', onclick: () => ui.back() }, icon('back', 22)), h('div', { class: 'page-t' }, h('h1', null, 'About'))),

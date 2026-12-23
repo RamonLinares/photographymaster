@@ -7,11 +7,12 @@ export class Tour {
     const g = ui.game; this.el.hidden = true; g.on('photo', () => { this.shots++; }); const p = g.player, s = () => g.gear.settings; const has = (m: 'A' | 'S') => g.gear.body.modes.includes(m);
     this.steps = [
       { title: 'Take a walk', text: 'Look around with the mouse and walk a few metres.', touch: 'Drag on the left to walk and on the right to look.', keys: ['W', 'A', 'S', 'D'], enter: () => { this.d0 = g.store.data.stats.distance; this.y0 = p.yaw; }, done: () => g.store.data.stats.distance - this.d0 > 4 },
-      { title: 'Raise the camera', text: 'Hold the right mouse button, or press F to keep it up.', touch: 'Tap the camera button.', keys: ['Right click', 'F'], done: () => p.aiming && p.aimBlend > 0.9 },
+      { title: 'Raise the camera', text: 'Right click, or press F. Do it again to lower the camera.', touch: 'Tap the camera button.', keys: ['Right click', 'F'], done: () => p.aiming && p.aimBlend > 0.9 },
       { title: 'Half-press to focus', text: 'Put the brackets on something and hold Shift. Green means it will be sharp.', touch: 'Tap your subject in the frame. Green means it will be sharp.', keys: ['Shift'], done: () => p.aiming && g.view.focusOk && (g.view.half || ui.touch) },
       { title: 'Take the picture', text: 'Breathe out, then click.', touch: 'Press the shutter button.', keys: ['Click'], enter: () => { this.shots = 0; }, done: () => this.shots > 0 },
       { title: 'Open the aperture', text: 'Press Q a few times. A low f-number, in yellow, lets in more light and blurs the background.', touch: 'Tap the yellow number, then minus.', keys: ['Q'], enter: () => { if (has('A')) { g.setSetting('mode', 'A'); g.setSetting('aperture', 8); } this.a0 = s().aperture; }, done: () => !has('A') || Math.abs(Math.log2(s().aperture / this.a0)) > 0.25 && s().mode === 'A' || s().mode === 'M' && s().aperture !== this.a0 },
       { title: 'Change the shutter', text: 'Press Z or X. A fast shutter, in blue, freezes motion and a slow one draws it. ISO, in green, balances the light.', touch: 'Tap the blue number, then plus.', keys: ['Z', 'X'], enter: () => { this.s0 = s().shutter; }, done: () => !has('S') || Math.abs(Math.log2(s().shutter / this.s0)) > 0.25 && (s().mode === 'S' || s().mode === 'M') },
+      { title: 'Lower the camera', text: 'Press F or Esc, or right click, to go back to walking. This works at any time.', touch: 'Tap the camera button again.', keys: ['F', 'Esc'], done: () => !p.aiming && p.aimBlend < 0.2 },
       { title: 'You are ready', text: 'Three numbers, one exposure. Your first mission is up next, and a hint is one key away.', touch: 'Three numbers, one exposure. Your first mission is up next.', keys: ['H'], enter: () => { this.t = 0; }, done: () => this.t > 6 },
     ];
   }

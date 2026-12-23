@@ -42,7 +42,7 @@ Photos and progress stay in your browser. Nothing is uploaded.
 | Keys | Action |
 |---|---|
 | `W` `A` `S` `D`, mouse | Walk and look |
-| Right click or `F` | Raise the camera |
+| Right click or `F` | Raise or lower the camera (`Esc` also lowers it) |
 | Click | Take the picture |
 | `Q` `E` / `Z` `X` / `T` `Y` | Aperture / shutter speed / ISO |
 | Mouse wheel | Zoom |

@@ -50,3 +50,6 @@ body:not([data-screen=play]) .moments{display:none}
 /* an invisible viewfinder must never catch taps meant for the walking stick */
 .hud:not(.aiming) .vf,.hud:not(.aiming) .vf *{pointer-events:none!important}
 .vf-top .vt-wb{all:unset;cursor:pointer;pointer-events:auto;font:inherit;color:inherit;margin-right:14px}.vf-top .vt-wb:empty{display:none}.vf-top .vt-wb:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+
+.vf-exit{all:unset;position:absolute;right:1rem;bottom:calc(100% - var(--fy) + .55rem);display:flex;gap:.45rem;align-items:center;white-space:nowrap;font-size:.86rem;color:#d5d9d8;cursor:pointer;pointer-events:auto}.vf-exit:focus-visible{outline:2px solid currentColor;outline-offset:4px}.touch-ui .vf-exit{display:none}
+@media (max-aspect-ratio:95/100),(max-height:480px){.vf-exit{bottom:auto;top:.5rem}}

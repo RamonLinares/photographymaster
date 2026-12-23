@@ -14,5 +14,5 @@ export class Input {
   /** virtual input (touch / gamepad / tests) */ look(x: number, y: number) { this.lx += x; this.ly += y; } press(code: string) { this.hit.add(code); } hold(code: string, on: boolean) { if (on) this.keys.add(code); else this.keys.delete(code); } click() { this.hitL = true; }
   down(c: string) { return this.keys.has(c); } pressed(c: string) { return this.hit.has(c); } clicked() { return this.hitL; }
   axis(n: string, p: string, n2 = '', p2 = '') { return (this.down(p) || this.down(p2) ? 1 : 0) - (this.down(n) || this.down(n2) ? 1 : 0); }
-  takeLook() { const r = { x: this.lx, y: this.ly }; this.lx = this.ly = 0; return r; } takeWheel() { const w = this.wheel; this.wheel = 0; return w; } endFrame() { this.hit.clear(); this.hitL = false; } clear() { this.keys.clear(); this.hit.clear(); this.hitL = this.mouseL = this.mouseR = false; this.lx = this.ly = this.wheel = 0; }
+  takeLook() { const r = { x: this.lx, y: this.ly }; this.lx = this.ly = 0; return r; } takeWheel() { const w = this.wheel; this.wheel = 0; return w; } /** marks a key press as used */ eat(k: string) { this.hit.delete(k); } endFrame() { this.hit.clear(); this.hitL = false; } clear() { this.keys.clear(); this.hit.clear(); this.hitL = this.mouseL = this.mouseR = false; this.lx = this.ly = this.wheel = 0; }
 }

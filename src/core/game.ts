@@ -24,7 +24,7 @@ export class Game extends Emitter {
   optic: OpticState;
   constructor(public canvas: HTMLCanvasElement) {
     super(); this.quality = { ...QUALITY[this.store.data.settings.quality] }; const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false;
-    this.pipeline = new RenderPipeline(r, this.quality); this.input = new Input(canvas); this.input.onLockLost = () => { if (this.state === 'playing') this.setState('paused'); };
+    this.pipeline = new RenderPipeline(r, this.quality); this.input = new Input(canvas); this.input.onLockLost = () => { if (this.state !== 'playing' || performance.now() - this.escAt < 350) return; if (this.player.aiming) this.lowerCamera(); else this.setState('paused'); };
     const s = this.store.data; const body = cameraById(s.bodyId) ?? CAMERAS[0]; const lens = lensById(s.lensId) ?? LENSES[0]; this.gear = { body, lens, settings: { ...defaultSettings(), ...s.camera } }; this.applyGear();
     this.optic = { active: false, focal: 50, fNumber: 2.8, sensorH: 24, focusDistance: 5, blades: 9, distortion: 0, vignette: 0.2, ca: 0, swirl: 0, sharp: 1, flare: 0.2, exposure: 1, noise: 0, look: LOOKS[0], peaking: false, zebra: false, frame: 0.86, aspect: 1.5 };
     this.player.onStep = () => this.audio?.step(this.stage?.surface?.(this.player.position.x, this.player.position.z) ?? 'asphalt', this.player.crouch ? 0.3 : this.player.speed > 3 ? 1 : 0.6); addEventListener('resize', () => this.resize()); this.resize();
@@ -40,7 +40,7 @@ export class Game extends Emitter {
   private applyResScale() { this.quality.pixelRatio = QUALITY[this.quality.level].pixelRatio * this.resScale; this.resize(); }
   resize() { this.pipeline.setSize(innerWidth, innerHeight); }
   setQuality(l: Quality['level']) { Object.assign(this.quality, QUALITY[l]); this.resScale = 1; this.store.data.settings.quality = l; this.store.save(); this.resize(); this.emit('settings', undefined); }
-  setState(to: GameState) { const from = this.state; if (from === to) return; this.state = to; this.input.enabled = to === 'playing'; if (to !== 'playing') { this.input.clear(); this.input.unlock(); this.setAim(false); } this.emit('state', { from, to }); }
+  setState(to: GameState) { const from = this.state; if (from === to) return; this.state = to; this.input.enabled = to === 'playing'; if (to !== 'playing') { this.input.clear(); this.input.unlock(); this.toggleAim = this.rWas = false; this.setAim(false); } this.emit('state', { from, to }); }
   resume() { if (this.stage) { this.setState('playing'); this.input.lock(); } }
   // ---------- gear ----------
   setBody(b: CameraBody) { this.gear.body = b; if (b.fixedLens) this.gear.lens = lensById(b.fixedLens) ?? this.gear.lens; else if (!lensFits(this.gear.lens, b)) this.gear.lens = LENSES.find(l => lensFits(l, b) && l.cls === 'standard') ?? LENSES.find(l => lensFits(l, b))!; this.applyGear(); }
@@ -111,7 +111,9 @@ export class Game extends Emitter {
   }
   private hits(photo: boolean) { const { settings: s } = this.gear; const [sw, sh] = this.sensor(); const c = new THREE.PerspectiveCamera(this.fovV(s.focal, sh) * 57.29578, sw / sh, 0.05, 3000); c.position.copy(this.pipeline.camera.position); c.quaternion.copy(this.pipeline.camera.quaternion); c.updateProjectionMatrix(); return subjectHits(this.subjects, c, this.colliders, { focal: s.focal, fNumber: s.aperture, sensorH: sh, focusDistance: s.focusDistance, shutter: s.shutter, panVel: this.player.panVel, fish: fisheye(this.gear.lens.cls, s.focal, sw, sh).theta }); }
   private controls(dt: number) {
-    const i = this.input, s = this.gear.settings, v = this.view; if (i.pressed('KeyF') ) this.toggleAim = !this.toggleAim; const want = i.mouseR || this.toggleAim; this.setAim(want); const w = i.takeWheel(); if (i.pressed('KeyV')) this.player.firstPerson = !this.player.firstPerson;
+    const i = this.input, s = this.gear.settings, v = this.view; if (i.pressed('KeyF')) { if (this.player.aiming) this.lowerCamera(); else this.toggleAim = true; }
+    /* right button: hold to look, tap to keep the camera up, press again to lower it */ if (i.mouseR && !this.rWas) { this.rWas = true; this.rAt = performance.now(); if (this.toggleAim) this.lowerCamera(); } else if (!i.mouseR && this.rWas) { this.rWas = false; if (!this.rSkip && performance.now() - this.rAt < 260) this.toggleAim = true; this.rSkip = false; }
+    if (i.pressed('Escape') && (this.player.aiming || performance.now() - this.escAt < 350)) { if (this.player.aiming) this.lowerCamera(); i.eat('Escape'); } const want = (i.mouseR && !this.rSkip) || this.toggleAim; this.setAim(want); const w = i.takeWheel(); if (i.pressed('KeyV')) this.player.firstPerson = !this.player.firstPerson;
     if (this.player.aiming) { const hp = i.down('ShiftLeft') || i.down('ShiftRight'); if (hp && !v.half && v.focusOk) this.audio?.ui('focus'); v.half = hp;
       if (w) { if (s.focusMode === 'MF' && !i.down('AltLeft') && (this.gear.lens.fMin === this.gear.lens.fMax || i.down('KeyR'))) this.adjust('focus', -w); else if (i.down('KeyR')) this.adjust('focus', -w); else this.adjust('focal', -w * 1.5); }
       const st = (k: string, a: Parameters<Game['adjust']>[0], d: number) => { if (i.pressed(k)) this.adjust(a, d); }; st('KeyQ', 'aperture', -1); st('KeyE', 'aperture', 1); st('KeyZ', 'shutter', -1); st('KeyX', 'shutter', 1); st('KeyT', 'iso', -1); st('KeyY', 'iso', 1); st('Comma', 'ev', -1); st('Period', 'ev', 1);
@@ -123,7 +125,9 @@ export class Game extends Emitter {
     } else if (i.clicked()) { this.toggleAim = true; }
     if (i.pressed('KeyH') || i.pressed('Slash')) this.requestHelp(); for (const k of ['Tab', 'KeyG', 'KeyP', 'KeyJ', 'Escape', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6']) if (i.pressed(k)) this.emit('key', k);
   }
-  toggleAim = false;
+  toggleAim = false; private rWas = false; private rSkip = false; private rAt = 0; private escAt = -1e9;
+  /** back to walking, however the camera was raised */
+  lowerCamera() { this.toggleAim = false; this.rSkip = this.input.mouseR; this.escAt = performance.now(); this.setAim(false); }
   /** progressive help for the active mission */
   requestHelp() { const m = this.activeMission; if (!m) { this.emit('help', {}); return; } const n = this.hintLevel[m.id] ?? 0; this.hintLevel[m.id] = Math.min(3, n + 1); this.store.data.stats.hints++; this.emit('hint', { mission: m, level: Math.min(n, 2) + 1, text: m.hints[Math.min(n, 2)] }); }
   // ---------- shooting ----------
