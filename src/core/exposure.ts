@@ -12,9 +12,14 @@ export const snap = (list: number[], v: number) => list.reduce((a, b) => Math.ab
 export const stepIn = (list: number[], v: number, d: number, lo: number, hi: number) => { const s = snap(list, v), i = list.indexOf(s); const n = list[Math.max(0, Math.min(list.length - 1, i + d))]; return Math.max(lo, Math.min(hi, n)); };
 export function clampSettings(g: GearState) {
   const { body: b, lens: l, settings: s } = g; s.focal = Math.max(l.fMin, Math.min(l.fMax, s.focal)); s.aperture = Math.max(widest(l, s.focal), Math.min(l.apMin, s.aperture)); s.shutter = Math.max(b.shutterMax, Math.min(b.shutterMin, s.shutter)); s.iso = Math.max(b.isoMin, Math.min(b.isoMax, s.iso));
-  if (!b.modes.includes(s.mode)) s.mode = b.modes[0]; if (b.af === 'none') s.focusMode = 'MF'; s.focusDistance = Math.max(l.minFocus, s.focusDistance); if (b.film) s.look = b.film; if (LOCKED_LOOK[b.id]) s.look = LOCKED_LOOK[b.id]; s.aspect = b.sensorW / b.sensorH;
+  if (!b.modes.includes(s.mode)) s.mode = b.modes[0]; if (b.af === 'none') s.focusMode = 'MF'; s.focusDistance = Math.max(l.minFocus, s.focusDistance); if (b.film) { s.look = b.film; s.wb = 5500; } if (LOCKED_LOOK[b.id]) s.look = LOCKED_LOOK[b.id]; s.aspect = b.sensorW / b.sensorH;
 }
 /** automatic exposure: fills in the parameters the current mode controls so that the exposure matches targetEV (scene EV - compensation). */
+/** White balance presets. The number tells the camera the colour of the light; it answers with the opposite tint. */
+export const WHITE_BALANCE: { k: number; name: string }[] = [{ k: 5500, name: 'Daylight' }, { k: 6500, name: 'Cloudy' }, { k: 7500, name: 'Shade' }, { k: 2900, name: 'Candle' }, { k: 3400, name: 'Tungsten' }, { k: 4200, name: 'Fluorescent' }];
+const kelvin = (k: number): [number, number, number] => { const w = (l: number) => 1 / (Math.pow(l, 5) * (Math.exp(14388 / (l * k)) - 1)); return [w(0.61), w(0.55), w(0.465)]; };
+/** linear RGB gains, brightness kept; softened, as camera makers leave some warmth in warm light */
+export function wbGains(k = 5500): [number, number, number] { const a = kelvin(5500), b = kelvin(k), g = a.map((v, i) => Math.pow((v / a[1]) / (b[i] / b[1]), 0.88)); const y = g[0] * 0.2126 + g[1] * 0.7152 + g[2] * 0.0722; return [g[0] / y, g[1] / y, g[2] / y]; }
 /** Fisheye optics (equidistant: image radius = f * angle). The scene is rendered with a wider straight-line view and bent in the final pass.
  *  theta = angle at the frame corner, wide = how much wider than the plain lens the straight-line view must be. */
 export function fisheye(cls: string, focal: number, sw: number, sh: number): { theta: number; wide: number } {
@@ -31,4 +36,4 @@ export function autoExpose(g: GearState, sceneEV: number, /** people or animals 
 const cl = (iso: number, b: CameraBody) => Math.max(b.isoMin, Math.min(Math.min(b.isoMax, 51200), iso));
 /** visible noise strength for the shader (≈0 clean .. 1.5 very noisy) */
 export const noiseAmount = (b: CameraBody, iso: number) => b.film ? 0.02 : Math.min(1.6, 0.16 * b.noise * Math.pow(iso / 1600, 0.62));
-export const defaultSettings = (): CameraSettings => ({ mode: 'A', focusMode: 'AF-C', focal: 50, aperture: 2.8, shutter: 1 / 250, iso: 200, autoIso: true, ev: 0, focusDistance: 5, look: 'neutral', orientation: 'landscape', burst: false, grid: true, histogram: true, peaking: false, level: true, flash: false, aspect: 1.5 });
+export const defaultSettings = (): CameraSettings => ({ mode: 'A', focusMode: 'AF-C', focal: 50, aperture: 2.8, shutter: 1 / 250, iso: 200, autoIso: true, ev: 0, focusDistance: 5, look: 'neutral', orientation: 'landscape', burst: false, grid: true, histogram: true, peaking: false, level: true, flash: false, wb: 5500, aspect: 1.5 });

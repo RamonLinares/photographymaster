@@ -47,6 +47,7 @@ export interface CameraSettings {
   focusDistance: number;                       // metres
   look: string;                                // film/picture look id (see data/looks.ts)
   orientation: 'landscape' | 'portrait'; burst: boolean; grid: boolean; histogram: boolean; peaking: boolean; level: boolean;
+  /** white balance in kelvin; 5500 = daylight = untouched colours */ wb?: number;
   flash: boolean; aspect: number;              // w/h of the final frame in landscape orientation
 }
 export interface GearState { body: CameraBody; lens: Lens; settings: CameraSettings }
@@ -85,7 +86,7 @@ export interface PhotoScore { total: number; stars: number; parts: ScorePart[]; 
 export interface PhotoMeta {
   id: string; stage: StageId; takenAt: number; bodyId: string; lensId: string;
   bodyName: string; lensName: string; focal: number; focalEq: number; aperture: number; shutter: number; iso: number; ev: number;
-  mode: ExposureMode; look: string; w: number; h: number; focusDistance: number;
+  mode: ExposureMode; look: string; /** kelvin */ wb?: number; w: number; h: number; focusDistance: number;
   /** stops over(+)/under(-) versus a correct exposure */ exposureError: number;
   clippedHigh: number; clippedLow: number; meanLuma: number; contrast: number; tilt: number; shakePx: number; /** camera pan during the exposure, px on a 1000px-high frame */ panPx?: number;
   hits: SubjectHit[];

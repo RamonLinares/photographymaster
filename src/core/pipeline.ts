@@ -15,6 +15,7 @@ export interface OpticState {
   look: Look; peaking: boolean; zebra: boolean;
   /** crop ratio: frame height as fraction of the viewport height (viewport shows a surround) */ frame: number; aspect: number;
   /** fisheye: angle at the frame corner (0 = straight lens) and widening of the rendered view */ fish?: number; wide?: number;
+  /** white balance gains */ wb?: [number, number, number];
 }
 export interface CaptureOptions {
   width: number; height: number; samples: number; optic: OpticState; shutter: number;
@@ -72,7 +73,7 @@ export class RenderPipeline {
       down: mk(DOWN_FRAG, { t: U(), texel: V2(), first: U(0) }),
       up: mk(UP_FRAG, { t: U(), texel: V2(), radius: U(1) }, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true }),
       star: mk(STAR_FRAG, { t: U(), texel: V2(), stage: U(0), exposure: U(1), axes: U(7), span: U(40), rot: U(0.35) }),
-      final: mk(FINAL_FRAG, { tStar: U(), star: U(0), tColor: U(), tBloom: U(), tDepth: U(), near: U(0.1), far: U(100), res: V2(), bloom: U(0.06), exposure: U(1), distortion: U(0), vignette: U(0.2), ca: U(0), noise: U(0), time: U(0), flare: U(0), sharp: U(0.5), flip: U(0),
+      final: mk(FINAL_FRAG, { tStar: U(), star: U(0), wb: U(new THREE.Vector3(1, 1, 1)), tColor: U(), tBloom: U(), tDepth: U(), near: U(0.1), far: U(100), res: V2(), bloom: U(0.06), exposure: U(1), distortion: U(0), vignette: U(0.2), ca: U(0), noise: U(0), time: U(0), flare: U(0), sharp: U(0.5), flip: U(0),
         contrast: U(1), saturation: U(1), temp: U(0), tint: U(0), lift: U(new THREE.Vector3()), gainC: U(new THREE.Vector3(1, 1, 1)), shadowTint: U(new THREE.Vector3()), highTint: U(new THREE.Vector3()), fade: U(0), mono: U(0), grain: U(0), halation: U(0), monoMix: U(new THREE.Vector3(0.3, 0.59, 0.11)),
         peaking: U(0), zebra: U(0), focus: U(5), cocScale: U(0), frame: U(1), aspect: U(1.5), surround: U(0), fish: U(0) }),
       probe: mk(PROBE_FRAG, { tDepth: U(), uvp: U(this.probeUv), near: U(0.1), far: U(100) }),
@@ -101,7 +102,7 @@ export class RenderPipeline {
   }
   private setFinal(o: OpticState, color: THREE.Texture, bloom: THREE.Texture, depth: THREE.Texture | null, T: Targets, photo: boolean) {
     const u = this.m.final.uniforms, L = o.look, w = T.w, h = T.h; u.tColor.value = color; u.tBloom.value = bloom; u.tDepth.value = depth; u.near.value = this.camera.near; u.far.value = this.camera.far; u.res.value.set(w, h); u.flip.value = photo ? 1 : 0;
-    u.bloom.value = this.bloomStrength / Math.max(1, T.mips.length * 0.5); u.exposure.value = o.exposure; u.distortion.value = o.active ? o.distortion : 0; u.fish.value = o.active ? o.fish ?? 0 : 0; u.vignette.value = o.active ? o.vignette : 0.18; u.ca.value = o.active ? o.ca : 0.05; u.noise.value = o.noise; u.time.value = this.time; u.flare.value = o.active ? o.flare : 0.2; u.sharp.value = o.active ? o.sharp : 0.5;
+    u.bloom.value = this.bloomStrength / Math.max(1, T.mips.length * 0.5); u.exposure.value = o.exposure; u.distortion.value = o.active ? o.distortion : 0; if (o.active && o.wb) u.wb.value.fromArray(o.wb); else u.wb.value.set(1, 1, 1); u.fish.value = o.active ? o.fish ?? 0 : 0; u.vignette.value = o.active ? o.vignette : 0.18; u.ca.value = o.active ? o.ca : 0.05; u.noise.value = o.noise; u.time.value = this.time; u.flare.value = o.active ? o.flare : 0.2; u.sharp.value = o.active ? o.sharp : 0.5;
     u.contrast.value = L.contrast; u.saturation.value = L.saturation; u.temp.value = L.temp; u.tint.value = L.tint; u.lift.value.fromArray(L.lift); u.gainC.value.fromArray(L.gain); u.shadowTint.value.fromArray(L.shadowTint); u.highTint.value.fromArray(L.highTint); u.fade.value = L.fade; u.mono.value = L.mono ? 1 : 0; u.monoMix.value.fromArray(L.monoMix ?? [0.3, 0.59, 0.11]); u.grain.value = L.grain; u.halation.value = L.halation;
     u.peaking.value = !photo && o.active && o.peaking ? 1 : 0; u.zebra.value = !photo && o.active && o.zebra ? 1 : 0; u.focus.value = o.focusDistance; u.cocScale.value = RenderPipeline.cocScale(o, h * (photo ? 1 : o.frame)); u.frame.value = photo ? 1 : o.frame; u.aspect.value = photo ? w / h : o.aspect; u.surround.value = !photo && o.active ? 1 : 0;
   }

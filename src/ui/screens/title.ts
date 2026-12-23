@@ -12,7 +12,7 @@ const CONTROLS: [string, [string[], string][]][] = [
   ['Move', [[['W', 'A', 'S', 'D'], 'Walk'], [['Shift'], 'Run'], [['C'], 'Crouch'], [['Mouse'], 'Look around'], [['V'], 'First-person walking']]],
   ['Shoot', [[['Right click', 'F'], 'Raise the camera'], [['Shift'], 'Half-press: lock focus'], [['Click', 'Enter'], 'Take the picture'], [['Space'], 'Hold your breath'], [['B'], 'Burst'], [['L'], 'Flash'], [['O'], 'Turn the camera upright']]],
   ['Expose', [[['Q', 'E'], 'Aperture'], [['Z', 'X'], 'Shutter speed'], [['T', 'Y'], 'ISO'], [['I'], 'Auto ISO on or off'], [[',', '.'], 'Exposure compensation'], [['1', '2', '3', '4', '5'], 'Mode: Auto, P, A, S, M']]],
-  ['Focus and lens', [[['Wheel'], 'Zoom, or focus with a prime in MF'], [['R', 'Wheel'], 'Turn the focus ring'], [['N'], 'AF-S, AF-C, manual'], [['[', ']'], 'Tilt the camera'], [['K'], 'Picture look']]],
+  ['Focus and lens', [[['Wheel'], 'Zoom, or focus with a prime in MF'], [['R', 'Wheel'], 'Turn the focus ring'], [['N'], 'AF-S, AF-C, manual'], [['[', ']'], 'Tilt the camera'], [['K'], 'Picture look'], [['U'], 'White balance']]],
   ['Help and menus', [[['H'], 'Hint for the mission'], [['J'], 'Mission journal'], [['G'], 'Change gear'], [['P'], 'Review last photo'], [['Esc'], 'Pause']]],
 ];
 export const controlsTable = (cls = '') => h('div', { class: `controls ${cls}` }, CONTROLS.map(([t, rows]) => h('section', null, h('h3', null, t), h('dl', null, rows.map(([k, d]) => h('div', null, h('dt', null, kbd(...k)), h('dd', null, d)))))));
