@@ -16,7 +16,7 @@ export class Burst {
       ${o.kind === 0 ? `float r1=a*(3.+s.y*7.)+s.x*6.3,r2=a*(2.+s.z*5.)+s.y*6.3; if(rest>.5){r1=1.5708;r2=s.x*6.3;} vec3 q=vec3(position.xy*size*s.w,0.); q.yz=vec2(q.y*cos(r1),q.y*sin(r1)); q.xz=mat2(cos(r2),-sin(r2),sin(r2),cos(r2))*q.xz; vC*=.72+.28*abs(cos(r1)); mv=viewMatrix*vec4(p+q*vA,1.);`
         : o.kind === 1 ? `vec3 d=p-at(max(a-.018,0.)); vec4 h=viewMatrix*vec4(p,1.); vec3 dv=(viewMatrix*vec4(d,0.)).xyz; vec2 ax=length(dv.xy)>1e-5?normalize(dv.xy):vec2(0,1); float len=length(dv.xy)+size.y; h.xy+=ax*position.y*len+vec2(-ax.y,ax.x)*position.x*size.x; mv=h; vA*=(1.-vS)*(1.-rest);`
         : 'mv=viewMatrix*vec4(p,1.); mv.xy+=position.xy*size*s.w*(1.+vS); vA*=(1.-vS);'}
-      gl_Position=projectionMatrix*mv; if(vA<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
+      gl_Position=projectionMatrix*mv; if(vA<=0.) gl_Position=vec4(2.,2.,0.,1.); }`,
       fragmentShader: `uniform vec3 light; uniform float glow; varying vec3 vC; varying vec2 vU; varying float vA,vS; void main(){ ${o.kind === 0 ? 'vec2 q=(vU-.5)*2.; ' + (o.flutter ? 'if(dot(q,q)>1.) discard; ' : '') + 'gl_FragColor=vec4(vC*(light+glow),1.);' : `vec2 q=(vU-.5)*2.; float f=${o.kind === 1 ? '(1.-q.x*q.x)*(1.-q.y*q.y)' : 'max(0.,1.-dot(q,q))'}*vA; gl_FragColor=vec4(vC*(light+glow)*f,${o.additive ? '0.' : 'f*.5'});`} }` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.userData.noReflect = true; this.mesh.renderOrder = 8;
   }
