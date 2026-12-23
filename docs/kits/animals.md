@@ -44,8 +44,11 @@ After `setClip('swim')` the animal is afloat: `root.position.y` is the water sur
 Automatic. Each camera that draws an animal reports its size on screen (focal length counts) and the next `update()` picks the mesh: hero above 17 % of the picture height, mid down to 6.5 %, far below. Same skeleton and draw calls. Animals nobody draws keep their level. `InstancedAnimals`, `createHerd` and `createFlock` switch as a group, by their nearest member, below 8.5 %. Force one with `setLod`.
 `createAnimal('lioness', { scale })` below 0.62 uses the `lion-cub` mesh (bigger head, short muzzle); `species` stays `lioness`.
 
+## Light on coats
+The coat shader lights rims from both `SunLight` (the sky kit) and `DirectionalLight`. Bare hides get a warm edge when they stand against the sun; `BACKLIGHT.value` (default 1.6) sets its strength for all animals. A stage that adds its own rim must set `material.userData.rimmed = true` before the first render; the kit's hide rim then stays out. Vertices with roughness 1 (`v.rough = 1`) are matt: no sun glare and no rim.
+
 ## Costs
-- Hero: 2 draw calls (body + fur/feathers) + shadow pass. 12.8-15.0k triangles for mammals (mid 5.2-6.8k, far 2.8-3.9k), 6.7-10.2k birds (mid 2.8-4.6k, far 1.8-2.6k), 3.6-5.7k insects.
+- Hero: 2 draw calls (body + fur/feathers) + shadow pass. 12.8-15.0k triangles for mammals (lion 14.4k) (mid 5.2-6.8k, far 2.8-3.9k), 6.7-10.2k birds (mid 2.8-4.6k, far 1.8-2.6k), 3.6-5.7k insects.
 - First build of a species, all three levels: 10-120 ms, later instances 0.1-0.3 ms. `update` about 0.01 ms.
 - Flock or herd: about 2 draw calls + shadows; 2.1k (pigeon), 2.9k (flamingo), 3.5k (zebra) triangles each. Flock of 80: 0.02-0.04 ms.
 
