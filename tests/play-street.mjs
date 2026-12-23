@@ -5,13 +5,13 @@ import puppeteer from 'puppeteer-core'; import fs from 'node:fs'; import path fr
 /* on: subject to aim at; stand: [x, z, y?]; wait: {id,name,min} or until: js; frames: 1/60 s steps spent framing after the wait */
 const SPEC = {
   good: [
-    { name: 'm1-candid', id: 'street-candid', stand: [-27.3, 28], on: 'cook', wait: { id: 'cook', name: 'wok_toss', min: .5 }, lens: 'brevik-35', ap: 6.3, sh: 1 / 60, mf: 3 },
+    { name: 'm1-candid', id: 'street-candid', stand: [-29.5, 27.75], on: 'cook', wait: { id: 'cook', name: 'wok_toss', min: .5 }, lens: 'brevik-35', ap: 6.3, sh: 1 / 60, mf: 2.9 },
     { name: 'm2-layers', id: 'street-layers', stand: [7.3, 6], at: [-2, 1.5, -2], until: "(l => l.length >= 6 && Math.min(...l) < 5.5 && Math.max(...l) > 12)(g.subjects.filter(s => s.tags.includes('crossing')).map(s => [s.root.position.x - 7.3, s.root.position.z - 6]).filter(([x, z]) => (-9.3 * x - 8 * z) / 12.27 > .88 * Math.hypot(x, z)).map(([x, z]) => Math.hypot(x, z)))", frames: 4, lens: 'brevik-28', ap: 5.6, sh: 1 / 125 },
     { name: 'm3-puddle', id: 'street-puddle', stand: [-51.4, 20.9], at: [-50.2, .6, 8], crouch: true, frames: 50, lens: 'brevik-35', ap: 5.6 },
     { name: 'm4-silhouette', id: 'street-silhouette', stand: [-49.5, 28.4], on: 'umbrella-a', wait: { id: 'umbrella-a', name: 'pause_in_the_light', min: .95 }, lens: 'velmora-50', ap: 4, sh: 1 / 125, ev: -2, settle: 9 },
     { name: 'm5-neon', id: 'street-neon', stand: [-22.6, 28.1], on: 'reader', wait: { id: 'reader', name: 'glance_up', min: .5 }, frames: 30, lens: 'velmora-50', ap: 1.8, sh: 1 / 125, portrait: true },
     { name: 'm6-geometry', id: 'street-geometry', stand: [14.6, 52], at: [14.2, 2.2, 40], wait: { id: 'figure', name: 'step_into_the_light', min: .8 }, frames: 12, lens: 'brevik-35', ap: 4, sh: 1 / 125, ev: -1 },
-    { name: 'm7-pan', id: 'street-pan', stand: [-7.6, 31], on: 'cyclist311', until: "Math.abs(find('cyclist311').focus(g.player.position.clone()).z - 40) < 1 && find('cyclist311').action()?.intensity > .8", frames: 60, lens: 'velmora-50', sh: 1 / 30 },
+    { name: 'm7-pan', id: 'street-pan', stand: [7.6, 66], on: 'cyclist322', until: "Math.abs(find('cyclist322').focus(g.player.position.clone()).z - 58) < 1 && find('cyclist322').action()?.intensity > .8", frames: 60, lens: 'velmora-50', sh: 1 / 30 },
     { name: 'm8-trails', id: 'street-trails', stand: [0, -34.95, 5.4], at: [0, 1.4, -8], until: "g.subjects.filter(s => s.tags.includes('traffic') && s.root.position.x > -7 && s.root.position.x < 7 && s.root.position.z > -30 && s.root.position.z < 22 && s.action()?.intensity > .4).length >= 3", hold: true, frames: 40, lens: 'brevik-28', sh: 1.6, ap: 11 },
     { name: 'm9-jump', id: 'street-jump', stand: [-51.2, 22], on: 'child', wait: { id: 'child', name: 'run_up', min: .4 }, frames: 1, jump: true, lens: 'brevik-35', ap: 1.4, sh: 1 / 640 },
   ],

@@ -126,7 +126,7 @@
    "sh": 0.00125,
    "track": "h(I.actors.scorer)",
    "dy": -0.3,
-   "ev": -0.3
+   "ev": 0
   },
   {
    "name": "m-reaction",
