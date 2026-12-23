@@ -71,6 +71,7 @@ export function installShaderPatches() {
 			SunLightShadow s, int shadowIndex ) {
 			float viewDepth = vSunShadowWorldPosition.w; int o = shadowIndex * SUN_LIGHT_CASCADES; float shadow = 1.0;
 			for ( int i = SUN_LIGHT_CASCADES - 1; i >= 0; i -- ) {
+				if ( i > 0 && viewDepth >= sunShadowCascade[ o ].x && viewDepth < sunShadowCascade[ o ].z ) continue; // near cascade fully covers this pixel
 				vec4 cs = sunShadowCascade[ o + i ]; // begin, end, fade start, world size of a texel
 				if ( viewDepth >= cs.x && viewDepth < cs.y ) {
 					vec4 p = sunShadowMatrix[ o + i ] * vec4( vSunShadowWorldPosition.xyz + vSunShadowWorldNormal * cs.w * s.shadowNormalBias, 1.0 );

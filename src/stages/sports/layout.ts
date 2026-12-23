@@ -14,9 +14,9 @@ export interface Station { x: number; z: number; nx: number; nz: number; /** arc
 /** stations around the inner rounded rectangle, counter-clockwise seen from above starting at the middle of the main stand */
 export function stations(step = 2, arcN = 10): Station[] {
   const o: Station[] = []; const ax = IX - IR, az = IZ - IR; let s = 0;
-  const line = (x0: number, z0: number, x1: number, z1: number, nx: number, nz: number) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / step)); for (let i = 0; i < n; i++) o.push({ x: x0 + (x1 - x0) * i / n, z: z0 + (z1 - z0) * i / n, nx, nz, s: s + L * i / n, arc: false }); s += L; };
+  const line = (x0: number, z0: number, x1: number, z1: number, nx: number, nz: number, cuts: number[] = []) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / step)); let f = Array.from({ length: n }, (_, i) => i / n); if (cuts.length) { const k = cuts.map(c => (c - x0) / (x1 - x0)); f = [...f.filter(q => q === 0 || k.every(c => Math.abs(c - q) * L > step * 0.4)), ...k].sort((p, q) => p - q); } for (const q of f) o.push({ x: x0 + (x1 - x0) * q, z: z0 + (z1 - z0) * q, nx, nz, s: s + L * q, arc: false }); s += L; };
   const arc = (cx: number, cz: number, a0: number) => { for (let i = 0; i < arcN; i++) { const a = a0 - (i / arcN) * Math.PI / 2, nx = Math.cos(a), nz = Math.sin(a); o.push({ x: cx + nx * IR, z: cz + nz * IR, nx, nz, s: s + IR * Math.PI / 2 * i / arcN, arc: true }); } s += IR * Math.PI / 2; };
-  line(0, IZ, ax, IZ, 0, 1); arc(ax, az, Math.PI / 2); line(IX, az, IX, -az, 1, 0); arc(ax, -az, 0); line(ax, -IZ, -ax, -IZ, 0, -1); arc(-ax, -az, -Math.PI / 2); line(-IX, -az, -IX, az, -1, 0); arc(-ax, az, -Math.PI); line(-ax, IZ, 0, IZ, 0, 1);
+  line(0, IZ, ax, IZ, 0, 1, [TUNNEL.hw + 0.4, GANTRY.x0, STAIR.x - STAIR.hw - 0.12, STAIR.x + STAIR.hw + 0.12, GANTRY.x1]); arc(ax, az, Math.PI / 2); line(IX, az, IX, -az, 1, 0); arc(ax, -az, 0); line(ax, -IZ, -ax, -IZ, 0, -1); arc(-ax, -az, -Math.PI / 2); line(-IX, -az, -IX, az, -1, 0); arc(-ax, az, -Math.PI); line(-ax, IZ, 0, IZ, 0, 1, [-TUNNEL.hw - 0.4]);
   o.push({ ...o[0], s }); return o;
 }
 /** signed distance outward from the inner face of the stands */
@@ -33,4 +33,6 @@ export function groundAt(x: number, z: number) {
 export const v2yaw = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a: number, b: number, t: number) => a + (b - a) * t, ss = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const gauss = (d: number, s: number) => Math.exp(-(d * d) / (2 * s * s));
+/** is this bit of the lower tier taken by the tunnel, the stairway or the camera gantry? (x at the main stand) */
+export function cutout(x: number, z: number, row: number) { if (z < 40) return false; if (Math.abs(x) < TUNNEL.hw + 0.4 && row < 7) return true; if (Math.abs(x - STAIR.x) < STAIR.hw + 0.12 && row <= GANTRY.row) return true; return x > GANTRY.x0 && x < GANTRY.x1 && row >= GANTRY.row && row < GANTRY.row + 5; }
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);

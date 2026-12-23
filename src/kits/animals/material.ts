@@ -69,7 +69,7 @@ else {
  #endif
  #if defined(PAT_ELEPHANT)||defined(PAT_HIDE)
   // folds: rings across the limb/trunk (phase aPat.x) + crazed skin + pores + dust
-  float cr1=texture(tN,P*uP.x*.5+(nB.rgb-.5)*.06).a, cr2=texture(tN,P*uP.x*1.7+nA.rgb*.1).a, pore=texture(tN,P*uP.x*4.1).g; float k1=1.-smoothstep(.0,.16,cr1), k2=1.-smoothstep(.0,.2,cr2); float ringP=vPat.x+(nB.r-.5)*.9+(nA.b-.5)*.9; float rg=abs(fract(ringP)-.5)*2.; float ring=pow(1.-rg,5.)*vPat.y; float f2=1.-smoothstep(.004,.012,px);
+  vec4 vh=voro(P*uP.x*2.6+(nB.rgb-.5)*.5+(nA.rgb-.5)*.6); float cr1=vh.y-vh.x, cr2=texture(tN,P*uP.x*1.7+nA.rgb*.1).a, pore=texture(tN,P*uP.x*4.1).g; float k1=(1.-smoothstep(.0,.10+px*uP.x*4.,cr1))*mix(.35,1.,nB.r), k2=1.-smoothstep(.0,.26,cr2); float ringP=vPat.x+(nB.r-.5)*.9+(nA.b-.5)*.9; float rg=abs(fract(ringP)-.5)*2.; float ring=pow(1.-rg,5.)*vPat.y; float f2=1.-smoothstep(.004,.012,px);
   float fold=ring*(.6+.8*nB.b)+k1*.5*vPat.z+k2*.22*f2*vPat.z; gH-= fold*.012*uQ.z*(1.-smoothstep(.006,.02,px)); gH+=(pore-.5)*.0012*f2*uQ.z; diffuseColor.rgb*=1.-clamp(fold,0.,1.)*.42; diffuseColor.rgb*=.86+.28*nB.r; float du=smoothstep(.42,.7,nA.r*.6+nB.b*.4)*str; diffuseColor.rgb=mix(diffuseColor.rgb,uLight,du*.38*(1.-clamp(fold,0.,1.)*.7));
  #else
   float f=clamp(1.-px*uHair.x*3.2,0.,1.); float coarse=lic(P,fl,uHair.x*.28); float m=(rag-.5)*2.*f+(coarse-.5)*1.3; diffuseColor.rgb*=1.+m*uHair.w*gHair; gH+=m*.0016*uHair.z*gHair; diffuseColor.rgb*=.93+.14*nB.r;

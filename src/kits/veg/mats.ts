@@ -44,6 +44,7 @@ export function patchLeaf(m: THREE.MeshStandardMaterial, o: LeafMatOpts, leaf = 
     if (o.fragPars) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${o.fragPars}`);
     if (o.frag) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${o.frag}`); else if (leaf) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n gTrans=diffuseColor.rgb;');
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normalize( vNormal )', 'normalize( vNormal + vec3( 0.0, 1e-4, 1e-4 ) )')); // opposite petal normals can cancel out: never normalise zero
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'if(!(dot(outgoingLight,vec3(1.))<1e5)) outgoingLight=diffuseColor.rgb; outgoingLight=max(outgoingLight,vec3(0.));\n#include <opaque_fragment>'); // one invalid pixel would become a black disc in a bokeh pass
     s.fragmentShader = fastShadow(s.fragmentShader, o.taps ?? (leaf ? 3 : 5));
     if (o.bent) s.fragmentShader = s.fragmentShader.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;');
   };

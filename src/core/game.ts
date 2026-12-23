@@ -29,9 +29,16 @@ export class Game extends Emitter {
     this.optic = { active: false, focal: 50, fNumber: 2.8, sensorH: 24, focusDistance: 5, blades: 9, distortion: 0, vignette: 0.2, ca: 0, swirl: 0, sharp: 1, flare: 0.2, exposure: 1, noise: 0, look: LOOKS[0], peaking: false, zebra: false, frame: 0.86, aspect: 1.5 };
     this.player.onStep = () => this.audio?.step(this.stage?.surface?.(this.player.position.x, this.player.position.z) ?? 'asphalt', this.player.crouch ? 0.3 : this.player.speed > 3 ? 1 : 0.6); addEventListener('resize', () => this.resize()); this.resize();
   }
-  start() { const loop = (t: number) => { this.raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (t - this.last) / 1000 || 0.016); this.last = t; if (!(window as any).__manual) this.tick(dt); }; this.raf = requestAnimationFrame(loop); }
+  start() { const loop = (t: number) => { this.raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (t - this.last) / 1000 || 0.016); const raw = t - this.last; this.last = t; if (!(window as any).__manual) { this.tick(dt); this.autoResolution(raw); } }; this.raf = requestAnimationFrame(loop); }
+  /** keeps play smooth: lowers the live render resolution (never the photo) when frames run long for ~1.5 s */
+  private slowMs = 0; private slowN = 0; resScale = 1;
+  private autoResolution(ms: number) {
+    if (this.state !== 'playing' || this.capturing || ms > 250 || ms <= 0) return; this.slowMs += ms; if (++this.slowN < 80) return; const avg = this.slowMs / this.slowN; this.slowMs = this.slowN = 0;
+    if (avg > 21.5 && this.resScale > 0.56) { this.resScale = Math.max(0.55, this.resScale * (avg > 32 ? 0.78 : 0.88)); this.applyResScale(); }
+  }
+  private applyResScale() { this.quality.pixelRatio = QUALITY[this.quality.level].pixelRatio * this.resScale; this.resize(); }
   resize() { this.pipeline.setSize(innerWidth, innerHeight); }
-  setQuality(l: Quality['level']) { Object.assign(this.quality, QUALITY[l]); this.store.data.settings.quality = l; this.store.save(); this.resize(); this.emit('settings', undefined); }
+  setQuality(l: Quality['level']) { Object.assign(this.quality, QUALITY[l]); this.resScale = 1; this.store.data.settings.quality = l; this.store.save(); this.resize(); this.emit('settings', undefined); }
   setState(to: GameState) { const from = this.state; if (from === to) return; this.state = to; this.input.enabled = to === 'playing'; if (to !== 'playing') { this.input.clear(); this.input.unlock(); this.setAim(false); } this.emit('state', { from, to }); }
   resume() { if (this.stage) { this.setState('playing'); this.input.lock(); } }
   // ---------- gear ----------
@@ -49,7 +56,7 @@ export class Game extends Emitter {
   }
   // ---------- stage ----------
   async loadStage(id: StageId) {
-    const entry = STAGES.find(s => s.id === id)!; this.setState('loading'); this.unloadStage(); this.emit('loading', { p: 0.02, label: 'Packing the bag' }); const def = await entry.load(); this.stageDef = def;
+    const entry = STAGES.find(s => s.id === id)!; this.setState('loading'); this.unloadStage(); this.resScale = 1; this.applyResScale(); this.emit('loading', { p: 0.02, label: 'Packing the bag' }); const def = await entry.load(); this.stageDef = def;
     const scene = new THREE.Scene(); this.scene = scene; this.colliders = new Colliders(); this.subjects = []; this.updaters = []; this.time = 0; const loops: { stop(): void }[] = []; this.stageLoops = loops;
     const ctx: StageContext = { scene, renderer: this.renderer, camera: this.pipeline.camera, rng: new Rng(id), colliders: this.colliders, quality: this.quality, addSubject: s => this.subjects.push(s), onUpdate: f => this.updaters.push(f), player: this.player,
       progress: async (p, label) => { this.emit('loading', { p: 0.05 + p * 0.85, label }); await new Promise(r => setTimeout(r, 0)); }, sound: (sid, pos, o) => { const h = this.audio?.play(sid, pos, o) ?? { stop() {}, move() {} }; if (o?.loop) loops.push(h); return h; }, toast: msg => this.emit('toast', { msg }) };
