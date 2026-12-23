@@ -12,7 +12,7 @@ export const REST = { x0: -8.4, x1: 7.9, z0: -53, z1: -40, h: 3.7, split: -1.9 }
 export const STUDIO = { flat: V(-4.86, .5, -44.6), hero: V(-5.35, .78, -47.7), tall: V(-5.25, .78, -50.2), macro: V(-4.6, 1.2, -51.85), window: V(-8.1, 1.95, -47.6), ww: 6.6, wh: 2.5 };
 export const CHEF = { x: 2.6, z: -45.98, top: 1.026, front: -44.75 };
 export const TABLES: { x: number; z: number; len: number }[] = [{ x: 3.1, z: 6.4, len: 4.6 }, { x: 3.1, z: -5.9, len: 4.6 }];
-export const RAIL_DRINK = V(7.78, 1.27, -22.1);
+export const RAIL_DRINK = V(7.78, 1.4, -22.1);
 export type StallKind = 'skewers' | 'fruit' | 'dumplings' | 'taco' | 'wok' | 'noodles' | 'ramen' | 'pizza' | 'tea' | 'sweets' | 'icecream' | 'bar' | 'lanterns' | 'spice';
 export interface StallAt { k: StallKind; side: -1 | 1; z: number; w: number; name: string; c: number; c2: number; fg: string }
 export const STALLS: StallAt[] = [

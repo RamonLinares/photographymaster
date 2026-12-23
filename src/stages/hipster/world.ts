@@ -1,7 +1,7 @@
 /** Everything outdoors: ground, brick row, kiln terrace, mural, canal quay, gantry crane, long tables, flea market, skate slab. */
 import * as THREE from 'three'; import type { StageContext } from '../../core/types'; import { Rng } from '../../core/rng';
 import { addBuildingColliders, batch, createBuilding, createSkyline, type BuildingOpts } from '../../kits/architecture'; import { signTexture } from '../../kits/materials'; import { prop } from '../../kits/props'; import { createVehicle } from '../../kits/vehicles'; import { createIvy, scatter, scatterBushes } from '../../kits/vegetation'; import { createWater } from '../../kits/water'; import { cyl, lathe, rod, tube, quad } from '../../kits/props/lib';
-import { alleyArt, mural, poster, wallWord } from './art'; import { DECK, FX, KILN, MURAL, PLAIN, QUAY, ROAST, ROOF, SKATE, STAIR, V, VINYL, WATER, Y0, YARD } from './plan'; import { at, Builder, Culler, Kit, PM, rbox, type Hole } from './util';
+import { alleyArt, mural, poster, wallWord } from './art'; import { DECK, FX, KILN, MURAL, PLAIN, QUAY, ROAST, ROOF, SKATE, STAIR, V, VINYL, WATER, Y0, YARD } from './plan'; import { at, Builder, Culler, Kit, noGlassShadow, PM, rbox, type Hole } from './util';
 export interface World { update(dt: number, cam: THREE.Vector3): void; box: Record<string, THREE.Box3>; roots: Record<string, THREE.Object3D> }
 const H = Math.PI / 2;
 
@@ -125,7 +125,7 @@ export async function buildWorld(ctx: StageContext): Promise<World> {
   const tr = scatter('plane', [{ x: 5.9, y: Y0, z: 20.5, yaw: 1, scale: .92 }, { x: 29.6, y: Y0, z: 38.6, yaw: 2, scale: 1 }, { x: 9, y: Y0, z: 40.6, yaw: 4, scale: .85 }, { x: 36.6, y: Y0, z: 13, yaw: 3, scale: .8 }, { x: 37, y: Y0, z: -14, yaw: 5, scale: .85 }], { seed: 4, height: 9.5, leafColors: [0x7f8f35, 0xa39a38, 0xc08a30], shadowRange: 55 } as never); scene.add(tr.object); ups.push((dt, c) => tr.update(dt, c)); for (const [x, z] of [[5.9, 20.5], [29.6, 38.6], [9, 40.6], [36.6, 13], [37, -14]]) col.circle(x, z, .28, 0, 6);
   const bs = scatterBushes(hedge, { kind: 'boxwood', seed: 3, height: 1.1, width: 1.3 } as never) as unknown as { object: THREE.Object3D; update?(dt: number, c: THREE.Vector3): void }; scene.add(bs.object); ups.push((dt, c) => bs.update?.(dt, c));
   const tf = scatter('birch', [{ x: 12, y: 0, z: -66, scale: 1 }, { x: 22, y: 0, z: -70, scale: 1.1 }, { x: 31, y: 0, z: -65, scale: .9 }, { x: 80, y: .4, z: 16, scale: 1 }, { x: 81, y: .4, z: -36, scale: 1.1 }], { seed: 9, height: 8, leafColors: [0xb8972e, 0xd0a83a], lodBias: .5 } as never); scene.add(tf.object); ups.push((dt, c) => tf.update(dt, c));
-  await ctx.progress(.6, 'Tidying up'); batch(K.g, { cell: 60 }); batch(K.d, { cell: 20 }); scene.add(K.g, K.d); const cull = new Culler({ g: K.g, see: 400, cast: 26 }, { g: K.d, see: 44 * quality.density + 4, cast: 13 }); ups.push((_dt, c) => cull.update(c));
+  await ctx.progress(.6, 'Tidying up'); batch(K.g, { cell: 60 }); batch(K.d, { cell: 20 }); noGlassShadow(K.g); noGlassShadow(K.d); scene.add(K.g, K.d); const cull = new Culler({ g: K.g, see: 400, cast: 26 }, { g: K.d, see: 44 * quality.density + 4, cast: 13 }); ups.push((_dt, c) => cull.update(c));
   return { update(dt, cam) { for (const u of ups) u(dt, cam); }, box, roots };
 }
 /** flea market stall: four poles, a pitched striped cloth with a scalloped edge, a cloth over the table front */

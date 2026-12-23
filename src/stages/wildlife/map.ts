@@ -46,7 +46,7 @@ export function farHeight(x: number, z: number): number {
 export function grassMask(x: number, z: number): number {
   const d = waterD(x, z); let m = sstep(1.12, 1.75, d); m *= sstep(0.5, 1.7, trackDist(x, z)); m *= 1 - sstep(0.15, 0.5, riverAt(x, z)); m *= 1 - sstep(0.12, 0.35, kopje(x, z)); m *= 1 - 0.95 * Math.exp(-(((x - P.dustbath.x) ** 2 + (z - P.dustbath.z) ** 2) / 45)) ; m *= sstep(2.8, 5, Math.hypot(x - P.hide.x, z - P.hide.z)) * sstep(1.5, 5, Math.hypot(x - P.meerkats.x, z - P.meerkats.z)) * sstep(2.5, 5, Math.hypot(x - P.wallow.x, z - P.wallow.z)) * sstep(1.6, 4, Math.hypot(x - P.mound.x, z - P.mound.z));
   /* the grazed lawn the hunt crosses, open towards the cover mound */ const lawn = lawnK(x, z); m *= lerp(0.24, 1, sstep(0.75, 1.35, lawn + fbm(x * 0.06, z * 0.06, 2, 51) * 0.5));
-  return m * lerp(0.35, 1, sstep(-0.22, 0.16, fbm(x * 0.035, z * 0.035, 3, 21)));
+  return m * lerp(0.55, 1, sstep(-0.22, 0.16, fbm(x * 0.035, z * 0.035, 3, 21)));
 }
 export const bare = (x: number, z: number) => 1 - sstep(0.12, 0.45, grassMask(x, z));
 export const rnd = (i: number, s: number) => h2(i, s, 77);

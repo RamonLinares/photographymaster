@@ -1,5 +1,5 @@
 { "good": [
- {"name": "1-window", "id": "hipster-window", "stand": [-10.0, 21.3], "on": "window", "dy": -0.12, "lens": "aurelle-85", "ap": 1.8, "portrait": true, "wait": {"id": "window", "name": "glance", "min": 0.5}},
+ {"name": "1-window", "id": "hipster-window", "stand": [-10.3, 17.75], "on": "window", "dy": -0.1, "lens": "aurelle-85", "ap": 1.8, "portrait": true, "wait": {"id": "window", "name": "glance", "min": 0.5}},
  {"name": "2-latte", "id": "hipster-latte", "stand": [-12.45, 24.1], "on": "latte", "focal": 35, "ap": 4, "run": 1},
  {"name": "3-colour", "id": "hipster-colour", "stand": [-0.6, -23.8], "on": "model", "dy": -0.3, "focal": 50, "ap": 4, "wait": {"id": "model", "name": "posing", "min": 0.4}},
  {"name": "4-hair", "id": "hipster-hair", "stand": [38.1, 25.6], "on": "quay", "dy": -0.12, "lens": "aurelle-85", "ap": 2, "ev": 0.7, "portrait": true, "wait": {"id": "quay", "name": "hair-flick", "min": 0.4}},
@@ -12,7 +12,7 @@
  {"name": "8b-filmbody", "id": "hipster-film", "stand": [-4.9, -21.2], "on": "filmguy", "dy": -0.12, "body": "velmora-courier", "lens": "velmora-50", "ap": 5.6, "mf": 2.9, "wait": {"id": "filmguy", "name": "photograph", "min": 0.9}},
  {"name": "9-laugh", "id": "hipster-laugh", "stand": [7.6, 17.0], "on": "friend2", "mix": "friend1", "dy": -0.15, "focal": 100, "lens": "aurelle-70-200", "ap": 4, "pre": 5, "wait": {"id": "friend1", "name": "laugh", "min": 0.55}}],
 "careless": [
- {"name": "x1-window", "id": "hipster-window", "stand": [-10.0, 21.3], "on": "window", "focal": 70, "ap": 5.6},
+ {"name": "x1-window", "id": "hipster-window", "stand": [-10.3, 17.75], "on": "window", "focal": 70, "ap": 5.6},
  {"name": "x2-latte", "id": "hipster-latte", "stand": [-12.4, 25.0], "on": "latte", "focal": 70, "ap": 4},
  {"name": "x3-colour", "id": "hipster-colour", "stand": [-5, -17], "on": "model", "focal": 50, "ap": 4},
  {"name": "x4-hair", "id": "hipster-hair", "stand": [37.6, 20.6], "on": "quay", "lens": "aurelle-85", "ap": 2},

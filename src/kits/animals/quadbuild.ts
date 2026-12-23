@@ -4,10 +4,10 @@ export type R4 = [number, number, number, number]; export type R5 = [number, num
 export interface QuadSpec {
   j: Joints; /** [f, top, bottom, halfWidth] front->back */ torso: R4[]; /** head->chest [f,y,rx,rUp,rDown] */ neck: R5[]; /** nose->occiput [f,y,rx,rUp,rDown] */ head: R5[]; /** chin->angle */ jaw?: R5[];
   /** [joint, rx, rBack, rFront, offF?, offX?] */ front: [number, number, number, number, number?, number?][]; hind: [number, number, number, number, number?, number?][]; tail?: [number, number, number][] /* radius side, up, down per joint + tip */; tailTip?: P3; /** thick bushy tail stays in the sculpt */ tailSdf?: boolean;
-  k: number; extra?: (S: Sculpt) => void; blocks: Block[]; paint: (v: VertexInfo) => void; ao?: number; neckK?: number; headK?: number; scap?: number; /** rad the mouth is open in the bind pose */ jawOpen?: number; /** [f1, f2, d] shorten the trunk: see Sculpt.rear */ rear?: [number, number, number];
+  k: number; extra?: (S: Sculpt) => void; blocks: Block[]; paint: (v: VertexInfo) => void; ao?: number; neckK?: number; headK?: number; scap?: number; /** rad the mouth is open in the bind pose */ jawOpen?: number; jawShut?: number; /** [f1, f2, d] shorten the trunk: see Sculpt.rear */ rear?: [number, number, number];
 }
 export function buildQuad(S: Sculpt, B: MeshBuilder, q: QuadSpec) {
-  S.rear = q.rear ?? null; const j = q.j; if (q.jawOpen && j.jaw) S.jawOpen = { f: j.jaw[0], y: j.jaw[1], th: q.jawOpen }; skeleton(S, j); const hf = j.hips[0], cf = j.chest[0]; const k = q.k;
+  S.rear = q.rear ?? null; const j = q.j; if (q.jawOpen && j.jaw) S.jawOpen = { f: j.jaw[0], y: j.jaw[1], th: q.jawOpen }; if (q.jawShut !== undefined) S.jawShut = q.jawShut; skeleton(S, j); const hf = j.hips[0], cf = j.chest[0]; const k = q.k;
   const tb = (f: number) => { const t = (f - hf) / (cf - hf), c = sstep(0.4, 1.0, t), h = 1 - sstep(0.0, 0.6, t), m = Math.max(0, 1 - c - h); return ['chest', c + 1e-4, 'hips', h, 'belly', m]; };
   S.torso(q.torso.map(r => [r[0], r[1], r[2], r[3], tb(r[0])] as any), { k });
   const n = j.neck.length, seq = [...Array.from({ length: n }, (_, i) => 'neck' + (n - 1 - i)), 'chest']; S.tube(q.neck.map((r, i) => { const u = (i / (q.neck.length - 1)) * (seq.length - 1), a = Math.min(seq.length - 2, Math.floor(u)), t = u - a; return [r[0], r[1], 0, r[2], r[3], r[4], [seq[a], 1 - t + 1e-4, seq[a + 1], t]] as any; }), { k: q.neckK ?? k * 1.3, tag: 'neck' });

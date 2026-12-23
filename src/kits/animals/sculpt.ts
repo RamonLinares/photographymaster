@@ -78,7 +78,7 @@ export class Sculpt {
   /** body shortening: everything behind f1 slides forward, by up to d behind f2. Authoring + paint keep the unsquashed coordinate. */ rear: [number, number, number] | null = null;
   sq(f: number) { const r = this.rear; return !r || f >= r[0] ? f : f <= r[1] ? f + r[2] : f + (r[2] * (r[0] - f)) / (r[0] - r[1]); }
   unsq(f: number) { const r = this.rear; return !r || f >= r[0] ? f : f <= r[1] + r[2] ? f - r[2] : r[0] - (r[0] - f) / (1 - r[2] / (r[0] - r[1])); }
-  /** jaws are modelled OPEN by `th` rad about [f,y] (gives a real mouth cavity); the rig closes them. */ jawOpen: { f: number; y: number; th: number } | null = null;
+  /** jaws are modelled OPEN by `th` rad about [f,y] (gives a real mouth cavity); the rig closes them. */ jawOpen: { f: number; y: number; th: number } | null = null; /** extra closing angle at rest */ jawShut = 0.17;
   jw<T extends ArrayLike<number>>(p: T): T { const j = this.jawOpen; if (!j) return p; const c = Math.cos(j.th), s = Math.sin(j.th), a = p[0] - j.f, b = p[1] - j.y, q: any = Array.from(p as any); q[0] = j.f + a * c + b * s; q[1] = j.y - a * s + b * c; return q; }
   /** authoring point -> world (side = +1 right, -1 left) */ W(p: P3 | number[], side = 1): [number, number, number] { return [(p[2] ?? 0) * side, p[1] as number, -this.sq(p[0] as number)]; }
   // ---- skeleton

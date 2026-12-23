@@ -1,5 +1,5 @@
 /** Skeleton definition in the reference body (1.75 m tall, facing -Z, right hand on +X, arms 56 deg down). */
-import { clamp, ss, type V3 } from './math';
+import { lerp, clamp, ss, type V3 } from './math';
 export const REF_H = 1.751;
 export const HIPS = 0, SP1 = 1, SP2 = 2, CHEST = 3, NECK = 4, HEAD = 5, EYEL = 6, EYER = 7, HAIR = 8;
 export const ARM0 = 9, ARMN = 16; // per side: clav, up, up2, fore, fore2, hand, th1, th2, i1, i2, m1, m2, r1, r2, p1, p2
@@ -40,7 +40,7 @@ export type Region = 'body' | 'skirt' | 'coat' | 'arm';
 export function weights(rig: Rig, p: V3, region: Region = 'body'): Infl {
   const x = p[0], y = p[1], z = p[2], s = x >= 0 ? 1 : 0, ax = Math.abs(x); const sh = rig.bind[arm(1, UP)];
   const rx = ax - sh[0], ry = y - sh[1], rz = z - sh[2]; const t = rx * ARM_D[0] + ry * ARM_D[1], e = rx * ARM_E[0] + ry * ARM_E[1]; const rad = Math.hypot(e, rz);
-  let wa = ss(-0.075, 0.055, t) * (1 - ss(0.085, 0.15, rad)); if (region === 'arm') { if (t > 0.12) wa = Math.max(wa, ss(0.12, 0.17, t)); } else wa *= 1 - ss(0.17, 0.24, t);
+  const rl = region === 'arm' || e > 0 ? 1 : lerp(1, 0.66, ss(0.02, 0.09, t) * ss(0, -0.05, e)); /* the flank stays with the ribs when the arm goes up */ let wa = ss(-0.075, 0.055, t) * (1 - ss(0.085 * rl, 0.15 * rl, rad)); if (region === 'arm') { if (t > 0.12) wa = Math.max(wa, ss(0.12, 0.17, t)); } else wa *= 1 - ss(0.17, 0.24, t);
   if (wa > 0) {
     const w = L_UP + L_FORE, a = (b: number) => arm(s, b); const up2 = ss(0.05, L_UP * 0.8, t), fo = ss(L_UP - 0.042, L_UP + 0.042, t), fo2 = ss(L_UP + 0.04, w - 0.02, t), ha = ss(w - 0.016, w + 0.014, t);
     acc[a(UP)] += wa * (1 - up2); acc[a(UP2)] += wa * up2 * (1 - fo); acc[a(FORE)] += wa * fo * (1 - fo2); acc[a(FORE2)] += wa * fo * fo2 * (1 - ha); acc[a(HAND)] += wa * ha; if (wa >= 0.999) return pack();

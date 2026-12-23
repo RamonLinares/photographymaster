@@ -9,7 +9,7 @@ export function patchPeaks(mesh: THREE.Object3D, d: Dawn['alpine']) {
     const key = m.customProgramCacheKey(); m.customProgramCacheKey = () => key + 'peaks'; m.needsUpdate = true; });
 }
 export function createDawn(ctx: StageContext): Dawn {
-  const { scene, renderer } = ctx; const AZ = 118; const common = { sunAzimuth: AZ, clouds: 0.4, cloudType: 'cirrus' as const, seed: 7, fogDensity: 0.0026, fogHeight: 34, fogBase: 0, wind: 0.02 };
+  const { scene, renderer } = ctx; const AZ = 118; const common = { sunAzimuth: AZ, clouds: 0.4, cloudType: 'cirrus' as const, seed: 7, fogDensity: 0.0026, fogHeight: 34, fogBase: 0, wind: 0.02, shadowRange: 60 };
   const grab = (r: LightRig) => ({ r, a: FOG_A.slice(), fog: r.fogColor.clone(), col: r.sun.color.clone(), int: r.sun.intensity, env: r.env });
   const A = grab(createSky(ctx, { ...common, sunElevation: -1, turbidity: 2.6, fogColor: 0x8f9fc0, fogSun: 0.55 })); scene.remove(A.r.sky, A.r.sun);
   const B = grab(createSky(ctx, { ...common, sunElevation: 4.6, turbidity: 3.2, fogColor: 0xcdbfbb, fogSun: 0.8 })); const sun = B.r.sun; sun.castShadow = true;

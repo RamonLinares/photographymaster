@@ -12,8 +12,8 @@ export const MOODS: Record<Ch, Mood> = {
     points: [{ p: [0, 6.3, -19.5], c: W, i: 46, d: 26 }, { p: [-11, 4.1, -20], c: W, i: 26, d: 17 }, { p: [11, 4.1, -20], c: W, i: 26, d: 17 }, { p: [0, 3.7, -26.2], c: 0xffc283, i: 15, d: 14 }],
     spots: [{ p: [3.9, 6.6, -12.6], c: 0xffd2a0, i: 150, d: 24, to: [0, 1, -20], angle: 0.42, pen: 0.8 }, { p: [-4.4, 6, -27], c: 0xff9d5c, i: 90, d: 24, to: [0.5, 1.1, -18], angle: 0.5, pen: 0.9 }] },
   party: { sky: 'blue', ev: 7, env: 0.2, gain: 0.3, sun: 0.35, sunC: 0x7f9dff, fog: 0.007, fogC: 0x10142c, bulbs: 13, candles: 11,
-    points: [{ p: [43, 5.6, 8], c: 0xff3f9a, i: 60, d: 22 }, { p: [33, 6.5, 8], c: 0x4a5cff, i: 60, d: 26 }, { p: [0, 5, -19], c: W, i: 46, d: 30 }, { p: [0, 3, -3], c: 0xffc070, i: 10, d: 14 }],
-    spots: [{ p: [22, 7.2, 8], c: 0xfff0dc, i: 1500, d: 46, to: [42, 2.2, 8], angle: 0.075, pen: 0.35 }, { p: [48, 6.6, 5], c: 0x3f7bff, i: 260, d: 24, to: [41, 1.6, 8.6], angle: 0.5, pen: 0.8 }] },
+    points: [{ p: [43, 5.6, 8], c: 0xff3f9a, i: 60, d: 22 }, { p: [38.6, 6.2, 8], c: 0x4a5cff, i: 60, d: 26 }, { p: [0, 5, -19], c: W, i: 46, d: 30 }, { p: [0, 3, -3], c: 0xffc070, i: 10, d: 14 }],
+    spots: [{ p: [22, 7.2, 8], c: 0xfff0dc, i: 7000, d: 46, to: [42, 2.2, 8], angle: 0.075, pen: 0.35 }, { p: [48, 6.6, 5], c: 0x3f7bff, i: 260, d: 24, to: [41, 1.6, 8.6], angle: 0.5, pen: 0.8 }] },
 };
 export interface Lights { points: THREE.PointLight[]; spots: THREE.SpotLight[]; bulbs: THREE.MeshStandardMaterial; flames: THREE.MeshStandardMaterial; sunDir: THREE.Vector3; mood: Mood; /** 0 open .. 1 black */ veil: { value: number }; set(ch: Ch): void; update(dt: number): void; dispose(): void }
 export async function createLights(ctx: StageContext): Promise<Lights> {

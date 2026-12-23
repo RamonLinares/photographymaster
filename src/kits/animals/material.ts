@@ -2,7 +2,7 @@
 import * as THREE from 'three'; import { Rng } from '../../core/rng'; import { noise3 } from './builder';
 
 export type Pattern = 'plain' | 'zebra' | 'giraffe' | 'cheetah' | 'elephant' | 'hide' | 'feather' | 'spots' | 'tabby';
-export interface CoatOpts { pattern: Pattern; /** second colour of the pattern */ dark?: number; light?: number; /** hairs: detail frequency (1/m of the noise tile) */ hairScale?: number; hairLen?: number; hairBump?: number; /** pattern cells per metre */ cell?: number; iris?: number; irisEdge?: number; pupil?: 'round' | 'bar' | 'slit' | 'dark'; pupilSize?: number; rim?: number; sheen?: number; bump?: number; /** crisp per-pixel bind-space marks (mouth line, nostrils, tear marks): [a, b, radius, colour, strength, depth m, softness] ; mirrored in x */ inks?: Ink[] }
+export interface CoatOpts { pattern: Pattern; /** second colour of the pattern */ dark?: number; light?: number; /** hairs: detail frequency (1/m of the noise tile) */ hairScale?: number; hairLen?: number; hairBump?: number; /** pattern cells per metre */ cell?: number; iris?: number; irisEdge?: number; pupil?: 'round' | 'bar' | 'slit' | 'dark'; pupilSize?: number; rim?: number; sheen?: number; bump?: number; /** crisp per-pixel bind-space marks (mouth line, nostrils, tear marks): [a, b, radius, colour, strength, depth m, softness] ; mirrored in x */ inks?: Ink[]; /** head origin f, y and scale: enables nose folds while the mouth is open */ snarl?: [number, number, number] }
 export type Ink = [[number, number, number?], [number, number, number?], number, number, number?, number?, number?];
 
 let noiseTex: THREE.Data3DTexture | null = null, hairTex: THREE.DataTexture | null = null;
@@ -27,7 +27,7 @@ attribute vec4 aCol; attribute vec4 aPat; attribute vec3 aMisc; attribute vec3 a
 `;
 const F_PARS = /* glsl */`
 varying vec4 vCol; varying vec4 vPat; varying vec3 vMisc; varying vec3 vFlow; varying vec3 vBind; varying vec2 vCUv;
-uniform highp sampler3D tN; uniform sampler2D tHair; uniform vec4 uHair; /* scale, len, bump, contrast */ uniform vec3 uDark, uLight, uIris, uIrisEdge; uniform vec4 uP; /* cell, pupil type, pupil size, seed */ uniform vec4 uQ; /* rim, sheen, bump, fuzz */ uniform vec3 uTint; float gH; float gHair;
+uniform highp sampler3D tN; uniform sampler2D tHair; uniform vec4 uHair; /* scale, len, bump, contrast */ uniform vec3 uDark, uLight, uIris, uIrisEdge; uniform vec4 uP; /* cell, pupil type, pupil size, seed */ uniform vec4 uQ; /* rim, sheen, bump, fuzz */ uniform vec3 uTint; uniform vec4 uWr; float gH; float gHair;
 #ifdef INKS
 uniform vec4 uInkA[INKS]; uniform vec4 uInkB[INKS]; uniform vec4 uInkC[INKS]; uniform float uInkS[INKS]; uniform float uInkZ;
 #endif
@@ -41,7 +41,7 @@ gH=0.; gHair=vMisc.y; diffuseColor.rgb=vCol.rgb*uTint; float aoV=vCol.a; vec3 P=
 #ifdef CARDS
  if(vMisc.z>2.5){ float an=vPat.x, r=vPat.y, kind=vPat.z; float vn=abs(fract(an)-.5)*2.; float aa=fwidth(an)*2.+.02; vec3 w=diffuseColor.rgb; if(vMisc.z<3.5){ float vein=smoothstep(1.-.16-aa,1.-.05,vn)*step(.12,r)+smoothstep(.09,.05,abs(r-.5+.06*sin(an*6.28)))*.8*kind; float mar=smoothstep(.76,.82,r+.03*sin(an*6.283)); w*=mix(1.25,.8,r); w=mix(w,uDark,clamp(max(vein,mar),0.,1.)); vec2 q=vec2((fract(an*2.)-.5)*.16*r,0.); float d1=length(vec2(q.x,r-.94)), d2=length(vec2(q.x,r-.86)); w=mix(w,uLight,(1.-smoothstep(.014,.022,d1))+(1.-smoothstep(.016,.026,d2))*step(.3,kind+.5)); diffuseColor.a=1.; } else { float vein=smoothstep(.8,.95,vn)+smoothstep(.95,.98,r); diffuseColor.a=mix(.36+.12*texture(tN,P*200.).g,1.,vein); w=mix(vec3(.55,.5,.4),vec3(.12,.08,.04),vein); } diffuseColor.rgb=w; gHair=.35;
  } else if(vMisc.z>1.5){ // feather
-  float s=abs(vCUv.x*2.-1.), t=vCUv.y; float w=min(1.,.55+t*1.6)*sqrt(max(0.,1.-pow(max(0.,(t-.62)/.38),2.2))); float barb=texture(tN,vec3(vCUv.y*3.+s*.9,vCUv.x*.4,vPat.x*3.7)*2.).g; float cut=w-(barb-.5)*.12; diffuseColor.a=smoothstep(-.02,.05,cut-s)*step(.001,w);
+  float s=abs(vCUv.x*2.-1.), t=vCUv.y; float w=min(1.,.55+t*1.6)*sqrt(max(0.,1.-pow(max(0.,(t-.62)/.38),2.2))); { float tp=min(1.,.6+t*1.8)*mix(1.,.62,smoothstep(.34,.56,t))*sqrt(max(0.,1.-pow(max(0.,(t-.5)/.5),1.7))); w=mix(w,tp,clamp(vPat.y,0.,1.)); } float barb=texture(tN,vec3(vCUv.y*3.+s*.9,vCUv.x*.4,vPat.x*3.7)*2.).g; float cut=w-(barb-.5)*.12; diffuseColor.a=smoothstep(-.02,.05,cut-s)*step(.001,w);
   float ra=1.-smoothstep(.02,.07,s); float line=sin((t*40.+s*14.)*3.1416); diffuseColor.rgb*=.9+.12*line*(1.-smoothstep(.002,.02,px*2.)); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.45+.04,ra*.7); diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.35,w-s)); gHair=.25;
  } else { vec4 h=texture2D(tHair,vec2(vCUv.x,vCUv.y*.98+.01)); diffuseColor.a=h.r*1.25; diffuseColor.rgb*=mix(.5,1.25,h.g); gHair=1.; }
 #else
@@ -80,6 +80,7 @@ else { // small contour feathers on bird bodies: overlapping scallop rows along 
  vec2 g=vPat.xy; float row=floor(g.y); vec2 c=vec2(fract(g.x+mod(row,2.)*.5)-.5,fract(g.y)); float d=length(vec2(c.x*1.25,c.y-.05)); float f=clamp(1.-length(fwidth(g))*1.6,0.,1.); float rim_=smoothstep(.45,.75,d); float st=lic(P,fl,uHair.x); diffuseColor.rgb*=1.+f*vPat.w*((.12-.34*rim_)+(st-.5)*.7)+(1.-f)*0.+(nB.r-.5)*.12; gH+=f*vPat.w*(1.-rim_)*.0012*uHair.z+(st-.5)*.0008*f*uHair.z; gHair*=.7;
 }
 #endif
+if(uWr.w>.001&&vMisc.z<.5){ /* snarl: skin folds up both sides of the nose */ vec3 q=vec3(abs(P.x),P.y-uWr.y,-P.z-uWr.x)/uWr.z; float m=smoothstep(.13,.17,q.z)*smoothstep(.31,.27,q.z)*smoothstep(-.075,-.035,q.y)*uWr.w; float ph=(q.z*1.0-q.x*.9+q.y*.35)*46.+(nB.r-.5)*1.6; float rg=pow(.5+.5*cos(ph*3.1416),2.5); gH-=m*rg*.0042*uWr.z; diffuseColor.rgb*=1.-.45*m*rg; }
 #ifdef INKS
 if(vMisc.z<.5&&P.z<uInkZ){ vec3 q=vec3(abs(P.x),P.yz); for(int i=0;i<INKS;i++){ vec3 a=uInkA[i].xyz,b=uInkB[i].xyz-a; float t=clamp(dot(q-a,b)/max(dot(b,b),1e-8),0.,1.); float d=length(q-a-b*t), r=uInkA[i].w*(1.-.45*t); float s_=max(uInkS[i],px*.8); float m=(1.-smoothstep(r-s_,r+s_,d))*uInkC[i].w; diffuseColor.rgb=mix(diffuseColor.rgb,uInkC[i].rgb,m); gH-=m*uInkB[i].w; gHair*=1.-m*.6; } }
 #endif
@@ -113,7 +114,7 @@ mat4 bkF(float f){ return bk(f,skinIndex.x)*skinWeight.x+bk(f,skinIndex.y)*skinW
 const col = (h: number) => new THREE.Color(h);
 export function animalMaterial(o: CoatOpts, cards: boolean, inst?: { tex: THREE.DataTexture; width: number }): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: cards ? THREE.DoubleSide : THREE.FrontSide }); if (cards) { m.alphaTest = 0.35; m.alphaToCoverage = true; }
-  const u = { tN: { value: noise3D() }, tHair: { value: strands() }, uHair: { value: new THREE.Vector4(o.hairScale ?? 9, o.hairLen ?? 0.006, o.hairBump ?? 1, 0.55) }, uDark: { value: col(o.dark ?? 0x1c1613) }, uLight: { value: col(o.light ?? 0xe8dcc4) }, uIris: { value: col(o.iris ?? 0x3a2212) }, uIrisEdge: { value: col(o.irisEdge ?? 0x120a06) }, uP: { value: new THREE.Vector4(o.cell ?? 4, o.pupil === 'bar' ? 1 : o.pupil === 'slit' ? 2 : 0, o.pupilSize ?? (o.pupil === 'dark' ? 0.6 : 0.34), 0) }, uQ: { value: new THREE.Vector4(o.rim ?? 1, o.sheen ?? 0.5, o.bump ?? 1, 0) }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
+  const u = { tN: { value: noise3D() }, tHair: { value: strands() }, uHair: { value: new THREE.Vector4(o.hairScale ?? 9, o.hairLen ?? 0.006, o.hairBump ?? 1, 0.55) }, uDark: { value: col(o.dark ?? 0x1c1613) }, uLight: { value: col(o.light ?? 0xe8dcc4) }, uIris: { value: col(o.iris ?? 0x3a2212) }, uIrisEdge: { value: col(o.irisEdge ?? 0x120a06) }, uP: { value: new THREE.Vector4(o.cell ?? 4, o.pupil === 'bar' ? 1 : o.pupil === 'slit' ? 2 : 0, o.pupilSize ?? (o.pupil === 'dark' ? 0.6 : 0.34), 0) }, uQ: { value: new THREE.Vector4(o.rim ?? 1, o.sheen ?? 0.5, o.bump ?? 1, 0) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uWr: { value: new THREE.Vector4(...(o.snarl ?? [0, 0, 1]), 0) } };
   const nk = cards ? 0 : o.inks?.length ?? 0; if (nk) Object.assign(u, { uInkA: { value: o.inks!.map(k => new THREE.Vector4(k[0][2] ?? 0, k[0][1], -k[0][0], k[2])) }, uInkB: { value: o.inks!.map(k => new THREE.Vector4(k[1][2] ?? 0, k[1][1], -k[1][0], k[5] ?? 0)) }, uInkC: { value: o.inks!.map(k => { const c = col(k[3]); return new THREE.Vector4(c.r, c.g, c.b, k[4] ?? 1); }) }, uInkS: { value: o.inks!.map(k => k[6] ?? k[2] * 0.5) }, uInkZ: { value: Math.max(...o.inks!.map(k => -Math.min(k[0][0], k[1][0]) + k[2] * 3)) } });
   m.userData.uniforms = u; const def = 'PAT_' + o.pattern.toUpperCase();
   m.onBeforeCompile = s => {
@@ -123,7 +124,7 @@ export function animalMaterial(o: CoatOpts, cards: boolean, inst?: { tex: THREE.
 }
 /** per-individual clone: same program, own seed + tint */
 export function cloneMaterial(m: THREE.MeshStandardMaterial, seed: number, tint = 0.06): THREE.MeshStandardMaterial {
-  const c = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: m.side, alphaTest: m.alphaTest }); c.alphaToCoverage = m.alphaToCoverage; const r = new Rng(seed * 7919 + 13); const s = m.userData.uniforms, u: any = {}; for (const k in s) u[k] = { value: s[k].value }; u.uP = { value: s.uP.value.clone() }; u.uP.value.w = r.next(); const k = 1 + r.range(-tint, tint); u.uTint = { value: new THREE.Vector3(k * (1 + r.range(-tint, tint) * 0.3), k, k * (1 + r.range(-tint, tint) * 0.4)) };
+  const c = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: m.side, alphaTest: m.alphaTest }); c.alphaToCoverage = m.alphaToCoverage; const r = new Rng(seed * 7919 + 13); const s = m.userData.uniforms, u: any = {}; for (const k in s) u[k] = { value: s[k].value }; u.uP = { value: s.uP.value.clone() }; u.uWr = { value: s.uWr.value.clone() }; u.uP.value.w = r.next(); const k = 1 + r.range(-tint, tint); u.uTint = { value: new THREE.Vector3(k * (1 + r.range(-tint, tint) * 0.3), k, k * (1 + r.range(-tint, tint) * 0.4)) };
   c.userData = { uniforms: u }; const base = m.onBeforeCompile; c.onBeforeCompile = (sh, rd) => { base.call(m, sh, rd); Object.assign(sh.uniforms, u); }; c.customProgramCacheKey = m.customProgramCacheKey; return c;
 }
 export { noise3 };

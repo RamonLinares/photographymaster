@@ -12,6 +12,7 @@ export interface GrassOpts {
   /** 0..1 */ wind?: number; /** 0 none .. 1 full, scales density and height */ mask?: (x: number, z: number) => number;
   flowers?: { kind: MeadowFlower; /** per m² */ density: number; color?: number; /** patchiness 0..1 */ patch?: number; height?: number }[];
   /** visible radius, metres (default 110) */ range?: number; quality?: { density: number }; /** blade width in metres */ width?: number; seed?: number; /** 0 short lawn look .. 1 wild clumps */ clump?: number; /** accepted for compatibility, unused */ cards?: boolean;
+  /** keep only the nearest 1 or 2 of the 3 blade rings; the stage covers the distance itself (default 3) */ rings?: number;
 }
 const PARS = /* glsl */`
 attribute vec4 aB; 
@@ -105,7 +106,7 @@ export function createGrass(o: GrassOpts): { object: THREE.Group; update(dt: num
     const ringU = new THREE.Vector4(...(r as [number, number, number, number])); const mat = leafMaterial({ taps: 1, key: 'grass' + (fl ? 'F' : ''), bent: true, roughness: fl ? 0.7 : 0.55, vertexColors: false, transAmount: 1.25, vertPars: (fl ? 'attribute vec3 color;' : '') + PARS, vertNormal: NORMAL, vert: 'transformed=gP-modelMatrix[3].xyz;', fragPars: 'varying vec4 vG; varying vec3 vGN; varying vec3 vGC;', frag: FRAG,
       uniforms: { tMacro: { value: macroTexture() }, tG: { value: tG }, uGA, uCam, uZoom, uRing: { value: ringU }, uSz: { value: sz }, uCol: { value: uCol }, uTip: { value: uTip }, uDry: { value: uDry }, uMix: { value: new THREE.Vector4(o.dryness ?? 0.12, 0, clump, seed * 0.13) } } });
     mat.defines = { ...mat.defines, STANDARD: '', ...(fl ? { FLOWERS: '' } : {}) }; const s = { tile, ring: r, base: r.slice(), ringU, geo: variants(geo), mat, pool: [], tris: (geo.index!.count / 3) | 0, n: 0 }; sets.push(s); return s; };
-  rings.forEach((r, i) => mk(patchGeo(Math.max(16, Math.round(r.rho * r.tile * r.tile)), r.segs, seed + i), r.tile, r.r, new THREE.Vector4(r.tile, H, 0, r.w), false, o.clump ?? 1));
+  rings.slice(0, o.rings ?? 3).forEach((r, i) => mk(patchGeo(Math.max(16, Math.round(r.rho * r.tile * r.tile)), r.segs, seed + i), r.tile, r.r, new THREE.Vector4(r.tile, H, 0, r.w), false, o.clump ?? 1));
   const fls = (o.flowers ?? []).map((f, i) => { const hd = HEADS[f.kind]; return { kind: f.kind, d: f.density * qd, color: f.color ?? hd.color, stem: f.kind === 'seed' ? 0xb79c62 : 0x5b7034, h: f.height ?? H * hd.h, size: hd.size, salt: 3.1 * i + 1, patch: f.patch ?? 0.8 }; });
   if (fls.length) [{ t: 5, d: 1, k: 1, det: 2, r: [-2, -1, 7, 11] }, { t: 12, d: 0.6, k: 1.12, det: 1, r: [7, 10.5, 24, 36] }, { t: 30, d: 0.3, k: 1.35, det: 0, r: [23, 35, range * 0.55, range * 0.85] }].forEach((c, i) => mk(flowerPatch(fls.map(f => ({ ...f, n: Math.min(1500, Math.max(1, Math.round(f.d * c.d * c.t * c.t))), size: f.size * c.k })), c.det, seed + 40 + i * 9), c.t, c.r, new THREE.Vector4(c.t, H, 0, 0), true, 0));
   const clock = windClock(); let lx = 1e9, lz = 1e9, ly = 1e9; const cellY = (x: number, z: number, t: number) => { let a = 1e9, b = -1e9, m = 0; for (let j = 0; j <= 3; j++) for (let i = 0; i <= 3; i++) { const u = clamp(Math.floor((x + i / 3 * t - A.minX) / W * rx), 0, rx - 1), v = clamp(Math.floor((z + j / 3 * t - A.minZ) / D * rz), 0, rz - 1), k = (v * rx + u) * 2; a = Math.min(a, gd[k]); b = Math.max(b, gd[k]); m = Math.max(m, gd[k + 1]); } return [a, b, m]; };
