@@ -16,7 +16,7 @@ try {
   await p.evaluateOnNewDocument(() => { window.WebSocket = class { constructor() { this.readyState = 0; } addEventListener() {} removeEventListener() {} send() {} close() {} }; }); // no hot reload in the middle of a test
   const tl = Date.now(); await p.goto(`http://localhost:${PORT}/?stage=hipster&q=${opt("q") || "high"}&mute`, { waitUntil: 'load', timeout: 60000 }); await p.waitForFunction('window.__ready||window.__error', { timeout: 200000, polling: 200 }); const er = await p.evaluate('window.__error'); if (er) throw new Error('LOAD ' + er); console.log('load ms', Date.now() - tl);
   await p.evaluate(() => {
-    window.__manual = true; document.getElementById('ui').style.visibility = 'hidden'; const g = __game, P = g.player; const find = id => g.subjects.find(s => s.id === id), V = P.position.constructor; if (g.hero) g.hero.root.visible = false;
+    window.__manual = true; window.__game.store.data.settings.assist = 'off'; /* the script presses after a fixed number of steps; tests/react.mjs covers how time slows down for a person */ document.getElementById('ui').style.visibility = 'hidden'; const g = __game, P = g.player; const find = id => g.subjects.find(s => s.id === id), V = P.position.constructor; if (g.hero) g.hero.root.visible = false;
     window.R = {
       toasts: [], fov: 62, clock: 0,
       run(sec) { for (let i = 0; i < sec * 30; i++) { g.worldStep(1 / 30); this.clock += 1 / 30; } },

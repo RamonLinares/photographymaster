@@ -77,7 +77,7 @@ export interface SubjectHit {
   inFrame: number;                             // 0..1 fraction of the box inside the frame
   occlusion: number;                           // 0 visible .. 1 hidden
   cocPx: number;                               // blur at the subject, px on a 1000px-high frame
-  motionPx: number;                            // motion blur, same units
+  motionPx: number; /** speed across the view, rad/s to the right and up, before any camera swing */ rateX?: number; rateY?: number;                            // motion blur, same units
   facing: number;                              // -1 looking away .. 1 looking into the lens
   /** facing direction across the frame: -1 left .. 1 right */ lookX?: number;
   action: string | null; actionIntensity: number; /** above 0 the moment is still building, below 0 it is fading */ trend?: number; 

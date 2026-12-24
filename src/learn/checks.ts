@@ -64,13 +64,16 @@ export function depthOfField(m: PhotoMeta): { near: number; far: number; hyperfo
   const F = m.focal, c = 0.0015 * sensorHeight(m), H = F * F / (m.aperture * c) + F, s = Math.max(F * 1.05, m.focusDistance * 1000);
   return { near: s * (H - F) / (H + s - 2 * F) / 1000, far: s >= H ? Infinity : s * (H - F) / (H - s) / 1000, hyperfocal: H / 1000 };
 }
+/** how far the subject may smear and still read as sharp in a swing: a hand never matches the speed exactly */
+export const panSlack = (sweep = 0) => Math.max(9, Math.min(20, sweep * 0.2));
+export const STILL = 'The camera was not swinging, so the background stayed still. Tap Shift to lock on: the view then turns along by itself and you only have to press. Or keep swinging right up to the click.';
 /**
  * Estimated background sweep while the subject stayed sharp. Uses meta.panPx when core provides it, otherwise infers it from
  * other subjects streaking, or from a fast action that stayed sharp at a slow shutter.
  */
 export function panSweep(m: PhotoMeta, h: SubjectHit | undefined): number {
-  if (!h || m.shutter < 1 / 400 || m.shutter > 1) return 0; if (blurPx({ ...h, cocPx: 0 }) > 9) return 0;
-  const p = (m as MetaX).panPx; if (p != null) return p;
+  if (!h || m.shutter < 1 / 400 || m.shutter > 1) return 0; const p = (m as MetaX).panPx; if (blurPx({ ...h, cocPx: 0 }) > panSlack(p)) return 0;
+  if (p != null) return p;
   const o = m.hits.filter(x => x.id !== h.id && x.motionPx > 0).map(x => x.motionPx).sort((a, b) => a - b); if (o.length && o[o.length >> 1] >= 8) return o[o.length >> 1];
   if (h.action && FAST.test(h.action) && m.shutter >= 1 / 90 && Math.abs(h.facing) < 0.75) return Math.min(120, 14 * (m.shutter * 60) * (m.focalEq / 85)); return 0;
 }
@@ -121,10 +124,11 @@ export function action(m: PhotoMeta, name: string | string[] | RegExp, min = 0.6
 // ---------- technique ----------
 const mainOf = (m: PhotoMeta, tag?: Tag) => tag ? best(m, tag) : m.hits.find(h => h.occlusion < 0.7 && h.inFrame > 0.4) ?? m.hits[0];
 /** Subject sharp, background streaking. */
-export function panning(m: PhotoMeta, tag?: Tag, minSweep = 14): CheckResult {
+export function panning(m: PhotoMeta, tag?: Tag, minSweep = 12): CheckResult {
   const h = mainOf(m, tag); if (!h) return no('Panning needs a moving subject. Find one and follow it.'); if (m.shutter < 1 / 200) return no(`${fmtShutter(m.shutter)} freezes everything. For a pan, try 1/60 or 1/30 s and follow the subject.`); if (m.shutter > 0.6) return no(`${fmtShutter(m.shutter)} is too long to hold a pan. Try 1/30 s.`);
-  if (h.motionPx > 9) return no(`The ${noun(h.label)} smeared by ${Math.round(h.motionPx)} px. Match its speed with your turn and keep moving after the click.`);
-  return panSweep(m, h) >= minSweep ? ok('A proper pan: sharp subject, streaking background.') : no('The background is still. Swing the camera with the subject while the shutter is open.');
+  const sweep = m.panPx ?? panSweep(m, h); if (sweep < 5) return no(STILL);
+  if (h.motionPx > panSlack(sweep)) return no(`The ${noun(h.label)} smeared by ${Math.round(h.motionPx)} px. Tap Shift to lock on and let the view turn along, or match its speed and keep moving after the click.`);
+  return sweep >= minSweep ? ok('A proper pan: sharp subject, streaking background.') : no(`Good swing, but ${fmtShutter(m.shutter)} was too short to streak the background. Slow down to ${fmtShutter(Math.min(1 / 8, m.shutter * Math.max(1.6, minSweep * 1.2 / sweep)))}, or get closer.`);
 }
 /** Fast enough shutter AND the subject shows no motion. */
 export function frozen(m: PhotoMeta, slowest = 1 / 500, tag?: Tag): CheckResult {
