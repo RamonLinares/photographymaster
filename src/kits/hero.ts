@@ -26,7 +26,7 @@ export function createHero(g0: GearState): Hero {
     const fw = -(p.vel.x * Math.sin(p.bodyYaw) + p.vel.z * Math.cos(p.bodyYaw)), dir = fw < -0.15 ? -1 : 1; spd += (p.speed - spd) * (1 - Math.exp(-dt * 12)); const k = (r: number) => 1 - Math.exp(-dt * r);
     if (spd > 0.18) { const n: ClipName = spd < 1.12 ? 'stroll' : spd < 1.62 ? 'walk' : spd < 2.9 ? 'walk_brisk' : spd < 5.6 ? 'run' : 'sprint'; h.setClip(n, { speed: dir * clamp(spd / ((CLIPS[n].v ?? 1.35) * s), 0.35, 1.9), fade: moving ? 0.22 : 0.18 }); moving = true; } else if (moving) { h.setClip('idle', { fade: 0.3 }); moving = false; }
     still = spd < 0.1 && !p.crouch && p.aimBlend < 0.05 ? still + dt : 0; const cy = still % 14; const wantC = still > 5 && cy > 5 && cy < 10.5 ? 1 : 0; chimp += (wantC - chimp) * k(wantC ? 3.2 : 7); if (chimp < 0.002) chimp = 0; raise += (ss(0, 0.45, p.aimBlend) - raise) * k(18); crouch += ((p.crouch ? 1 : 0) - crouch) * k(9);
-    v.copy(p.forward).multiplyScalar(6).add(p.position); v.y += 1.6; h.lookAt(v, 0.7); h.update(dt);
+    v.copy(p.forward).multiplyScalar(6).add(p.position); v.y += 1.6; h.lookAt(v, 0.7); h.turnLeft = p.bodyTurn ?? null; h.update(dt);
     // camera: hand frame -> chest frame -> eye frame
     root.updateWorldMatrix(true, false); inv.copy(root.matrixWorld).invert(); rel(grip, pA, qA); cam.position.copy(CARRY_P).applyQuaternion(qA).add(pA); cam.quaternion.copy(qA).multiply(CARRY_Q);
     if (chimp > 0) { cam.position.lerp(pB.copy(CHIMP_P).multiplyScalar(s), ss(0, 1, chimp)); cam.quaternion.slerp(CHIMP_Q, ss(0, 1, chimp)); } if (raise > 0) { rel(headA, pB, qB); v.set(0, EYE_P.y - 1.632, EYE_P.z).multiplyScalar(s).applyQuaternion(qB).add(pB); cam.position.lerp(v, lerp(raise, 1, raise * 0.5)); cam.quaternion.slerp(qB, raise); }

@@ -33,6 +33,8 @@ export class Grasper {
   private end(i: number) { const s = this.side, y = fin(s, i, 2); return this.tip.copy(this.last[i]).multiplyScalar(this.c * 0.9).applyQuaternion(this.S.q[y]).add(this.S.p[y]); }
   /** moves the hand along `dir` until the palm just touches; returns the new wrist */
   seat(p: V, f: V, n: V, dir: V) { const B = handBasis(this.side), h = this.S.q[arm(this.side, HAND)]; for (let i = 0; i < 40; i++) { this.place(p, f, n); let m = 9; for (const t of [0.03, 0.055, 0.08]) for (const z of [-0.026, 0, 0.026]) { v1.copy(B.d).multiplyScalar(t * this.c).addScaledVector(B.e, -0.0165 * this.c); v1.z += z * this.c; m = Math.min(m, this.d(v1.applyQuaternion(h).add(p))); } if (m > -0.0004) break; p.addScaledVector(dir, Math.max(0.0008, -m)); } this.place(p, f, n); return p; }
+  /** fingers bent as given, thumb against the side of the index finger, and the hand as close to the solids (towards -Z of them) as `free` allows */
+  hover(p: V, f: V, n: V, bend: number[][], free: number) { const S = this.S, lift = (from: number) => { this.place(p, f, n); S.fingers(this.side, this.a); let m = 9; for (let i = from; i < 5; i++) m = Math.min(m, this.gap(i, 0)); p.z += m - free; this.place(p, f, n); S.fingers(this.side, this.a); }; bend.forEach((b, i) => this.a.set(b, i * 4)); lift(1); this.reach(0, vec().crossVectors(f, n).multiplyScalar(0.0185 * (this.side ? 1 : -1)).add(this.end(1)).addScaledVector(f, -0.004)); lift(0); return this; }
   /** closes the fingers from `from` on until they touch, starting with the middle joints bent by `pre`; joints that never touch stop at `max`, a finger that finds nothing copies its neighbour */
   close(from = 1, max: V3 = [1.15, 1.35, 0.8], pre = 0.06, spread = 0.04) { const a = this.a, S = this.S, s = this.side; for (let i = from; i < 5; i++) { const o = (i - 1) * 4; a[o] = ((i - 1) - 1.4) * spread; a[o + 1] = -0.25; a[o + 2] = pre; a[o + 3] = pre * 0.5; let hit = false; for (let j = 0; j < 3; j++) { const lim = max[j] * (1 + 0.05 * (i - 2)); for (let g = 0; g < 60; g++) { S.fingers(s, a); if (this.gap(i, j) < 0.0004) { hit = true; break; } if (a[o + 1 + j] >= lim) break; a[o + 1 + j] += 0.035; } } if (!hit && i > from) for (let j = 1; j < 4; j++) a[o + j] = a[o + j - 4]; } S.fingers(s, a); return this; }
   /** puts the tip of a digit on a point without entering the object */
@@ -44,11 +46,16 @@ export class Grasper {
 }
 const v1 = vec();
 /** neck of a guitar (props `guitar`, `bass-guitar`): along +Y from y0 to y1, strings towards -Z at z, bass side +X */
-export interface Neck { y0: number; y1: number; z: number }
+export interface Neck { y0: number; y1: number; z: number; /** where the strings are played, and how far they are from the neck face there */ pick: number; up: number; /** played with two fingers instead of strummed */ bass?: boolean }
 /** fretting hand (left): comes from below, palm behind the lower edge, thumb behind the neck, four fingertips side by side on the strings; at height 0 of the neck */
 export function fretNeck(rig: Rig, z: number, k: number): Grasp {
   const S: Solid[] = [{ c: [0, 0, z + 0.011], h: [0.023, 0.4, 0.015] }], f = vec(0.62, 0, -0.78).normalize(), n = vec(0.78, 0, 0.62).normalize(); const c = new Solver(rig).hand; const p = vec(-0.040, 0, z - 0.020).multiplyScalar(k).addScaledVector(f, -0.0885 * c); const G = new Grasper(rig, 0, S, k); G.seat(p, f, n, vec(-1, 0, 0)); G.close(1, undefined, 0.9);
   [0.003, -0.005, 0.007, -0.003].forEach((x, i) => G.reach(i + 1, vec(x, (1.5 - i) * 0.0205, z - 0.0145).multiplyScalar(k))); G.reach(0, vec(-0.002, 0.016, z + 0.037).multiplyScalar(k)); return { p, f, n, a: G.angles };
+}
+/** strumming hand (right): comes over the upper edge of the body, loose fist, thumb against the index finger, tips just in front of the strings; for the point where the hand meets the middle string */
+export function strumStrings(rig: Rig, zs: number, k: number, bass: boolean): Grasp {
+  const f = vec(-0.66, 0.72, 0.3).normalize(), n = vec(-0.16, -0.14, 1); n.addScaledVector(f, -n.dot(f)).normalize(); const c = new Solver(rig).hand, S: Solid[] = [{ c: [0, 0, zs + 0.2], h: [1, 1, 0.2] }], G = new Grasper(rig, 1, S, k);
+  const p = vec(0, 0, zs * k).addScaledVector(f, -(bass ? 0.125 : 0.112) * c); G.hover(p, f, n, bass ? [[0.04, 0.42, 0.55, 0.3], [0, 0.5, 0.55, 0.3], [-0.04, 0.8, 0.8, 0.4], [-0.08, 0.95, 0.85, 0.4]] : [[0.02, 0.62, 0.85, 0.4], [0, 0.78, 0.92, 0.42], [-0.03, 0.9, 0.98, 0.45], [-0.06, 1, 1, 0.45]], -0.001 * k); return { p, f, n, a: G.angles };
 }
 /** both hands on a camera at the eye: right hand round the grip with the index on the button, left palm under the lens */
 export function holdCamera(rig: Rig, h: CameraHold, scale: number): [Grasp, Grasp] {

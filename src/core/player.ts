@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Colliders } from './colliders'; import type { PlayerView, StageInstance } from './types'; import type { Input } from './input';
 export class Player implements PlayerView {
   position = new THREE.Vector3(); forward = new THREE.Vector3(0, 0, -1); yaw = 0; pitch = 0; aiming = false; crouch = false; speed = 0; noise = 0;
-  /** 0 = third person, 1 = in the viewfinder */ aimBlend = 0; firstPerson = false; eye = 1.66; bodyYaw = 0; vel = new THREE.Vector3(); weight = 1200; steady = 0; breath = 1;
+  /** 0 = third person, 1 = in the viewfinder */ aimBlend = 0; firstPerson = false; eye = 1.66; bodyYaw = 0; /** angle the body still has to turn */ bodyTurn = 0; vel = new THREE.Vector3(); weight = 1200; steady = 0; breath = 1;
   panVel = new THREE.Vector2(); tilt = 0; /** the camera stands on a tripod while it is raised */ tripod = false; private arrow = new THREE.Vector2(); private combo = 0; /** angle the view still has to swing */ private turn = 0; private turnV = 0; private bodyV = 0; private sway = 0; private boom = 3.1; private py = 0; private pp = 0; private stepDist = 0; onStep: (() => void) | null = null; /** sensitivity multiplier from settings */ sens = 1; invertY = false;
   update(dt: number, input: Input, stage: StageInstance, col: Colliders, cam: THREE.PerspectiveCamera, fovAim: number, fovWalk: number) {
     const zoomK = this.aimBlend > 0.5 ? Math.min(1, fovAim / 60) : 1; input.swipeLook = !this.aiming; const lk = input.takeLook(dt);
@@ -18,6 +18,10 @@ export class Player implements PlayerView {
     if (combo !== this.combo) { this.combo = combo; this.turn = combo ? Math.atan2(-kx, -kz) : 0; this.turnV = 0; }
     if (this.turn) { this.turnV = Math.min(this.turnV + dt * 14, 3.4, 0.15 + Math.abs(this.turn) * 5); const d = Math.sign(this.turn) * Math.min(Math.abs(this.turn), this.turnV * dt); this.yaw += d; this.turn -= d; } else if (follow && stick) this.yaw -= Math.max(-1, Math.min(1, mx)) * 1.7 * dt;
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let tx = 0, tz = 0; if (len > 0.01) { const k = Math.min(1, len) / len * max; if (combo) { const h = this.yaw + this.turn; tx = -Math.sin(h) * max; tz = -Math.cos(h) * max; } else { tx = (mx * c + mz * s) * k; tz = (-mx * s + mz * c) * k; } }
+    if (!follow) { this.bodyYaw = this.yaw; this.bodyV = this.bodyTurn = 0; } else if (len > 0.01) { // the body comes round in a couple of steps and always walks where it faces: no sidestepping, slower in a sharp turn
+      const wrap = (q: number) => Math.atan2(Math.sin(q), Math.cos(q)); let e = wrap(Math.atan2(-tx, -tz) - this.bodyYaw); if (Math.abs(e) > 2.6 && e * this.bodyV < 0) e -= Math.sign(e) * Math.PI * 2; /* half way round: keep turning the same way */
+      const w = Math.sign(e) * Math.min(run ? 4.2 : 4.8, Math.abs(e) * 6.5); this.bodyV += Math.max(-dt * 30, Math.min(dt * 30, w - this.bodyV)); let d = this.bodyV * dt; if (Math.abs(d) > Math.abs(e) && d * e > 0) d = e; this.bodyYaw += d; this.bodyTurn = e - d;
+      const q = Math.max(0, Math.min(1, (Math.abs(e) - 0.35) / 1.9)), v = Math.hypot(tx, tz) * (1 - 0.68 * q * (2 - q)); tx = -Math.sin(this.bodyYaw) * v; tz = -Math.cos(this.bodyYaw) * v; const cd = Math.cos(d), sd = Math.sin(d), vx = this.vel.x; this.vel.x = vx * cd + this.vel.z * sd; this.vel.z = this.vel.z * cd - vx * sd; } else { this.bodyV *= Math.exp(-dt * 12); this.bodyTurn = 0; }
     const a = 1 - Math.exp(-dt * (len > 0.01 ? 9 : 12)); this.vel.x += (tx - this.vel.x) * a; this.vel.z += (tz - this.vel.z) * a;
     const p = { x: this.position.x + this.vel.x * dt, z: this.position.z + this.vel.z * dt }; const b = stage.bounds; p.x = Math.max(b.minX, Math.min(b.maxX, p.x)); p.z = Math.max(b.minZ, Math.min(b.maxZ, p.z));
     col.resolve(p, 0.32, this.position.y, this.position.y + 1.7); const g0 = stage.groundHeight(p.x, p.z), rise = g0 - this.position.y, hd = Math.hypot(p.x - this.position.x, p.z - this.position.z); if (rise > 0.5 && rise > hd * 1.6) { p.x = this.position.x; p.z = this.position.z; }
@@ -25,7 +29,6 @@ export class Player implements PlayerView {
     this.noise += ((this.crouch ? 0.15 : 0.35) + this.speed * (this.crouch ? 0.12 : 0.2) - this.noise) * Math.min(1, dt * 2); this.stepDist += this.speed * dt; if (this.stepDist > (this.speed > 2.3 ? 0.9 + (this.speed - 2.3) * 0.32 : 0.3 + this.speed * 0.26)) { this.stepDist = 0; this.onStep?.(); }
     this.eye += ((this.crouch ? 0.82 : 1.66) - this.eye) * (1 - Math.exp(-dt * 9)); this.aimBlend += ((this.aiming || this.firstPerson ? 1 : 0) - this.aimBlend) * (1 - Math.exp(-dt * 13)); if (this.aimBlend > 0.995) this.aimBlend = 1; if (this.aimBlend < 0.005) this.aimBlend = 0;
     const holding = this.aiming && input.down('Space') && this.breath > 0.02; this.breath = Math.max(0, Math.min(1, this.breath + (holding ? -dt / 5 : dt / 4))); this.steady += ((holding ? 1 : 0) - this.steady) * Math.min(1, dt * 5);
-    if (this.aiming || this.firstPerson) this.bodyYaw = this.yaw; else if (this.speed > 0.2) { const want = Math.atan2(-this.vel.x, -this.vel.z); let e = want - this.bodyYaw; e = Math.atan2(Math.sin(e), Math.cos(e)); /* the body needs a moment to come round: accelerate, cap, ease out */ const w = Math.sign(e) * Math.min(6.2, Math.abs(e) * 9); this.bodyV += Math.max(-dt * 40, Math.min(dt * 40, w - this.bodyV)); this.bodyYaw += Math.abs(this.bodyV * dt) > Math.abs(e) && this.bodyV * e > 0 ? e : this.bodyV * dt; } else this.bodyV *= Math.exp(-dt * 12);
     this.forward.set(-s * Math.cos(this.pitch), Math.sin(this.pitch), -c * Math.cos(this.pitch));
     // smoothed pan speed: the photo capture continues this motion through the exposure
     if (dt > 0) { const k = 1 - Math.exp(-dt * 12); this.panVel.x += ((this.yaw - this.py) / dt - this.panVel.x) * k; this.panVel.y += ((this.pitch - this.pp) / dt - this.panVel.y) * k; } this.py = this.yaw; this.pp = this.pitch;
@@ -39,5 +42,5 @@ export class Player implements PlayerView {
     cam.position.lerpVectors(third, head, e); cam.rotation.set(this.pitch + sp, this.yaw + sy, this.tilt * e, 'YXZ'); cam.fov = fovWalk + (fovAim - fovWalk) * (this.aiming ? e : 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   easeAim() { const t = this.aimBlend; return t * t * (3 - 2 * t); }
-  teleport(x: number, z: number, yaw: number, pitch = 0, stage?: StageInstance) { this.position.set(x, stage ? stage.groundHeight(x, z) : 0, z); this.yaw = this.bodyYaw = this.py = yaw; this.pitch = this.pp = pitch; this.vel.set(0, 0, 0); this.panVel.set(0, 0); this.turn = this.bodyV = 0; }
+  teleport(x: number, z: number, yaw: number, pitch = 0, stage?: StageInstance) { this.position.set(x, stage ? stage.groundHeight(x, z) : 0, z); this.yaw = this.bodyYaw = this.py = yaw; this.pitch = this.pp = pitch; this.vel.set(0, 0, 0); this.panVel.set(0, 0); this.turn = this.bodyV = this.bodyTurn = 0; }
 }
