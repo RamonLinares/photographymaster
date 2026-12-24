@@ -1,6 +1,6 @@
 /** Distance LOD for kit humans: the whole body in ONE skinned draw with baked vertex colours, sharing the hero's skeleton. It is also the shadow caster at every distance, so a player costs 1 draw per cascade instead of 5. */
 import * as THREE from 'three';
-import { createHuman, type Human, type HumanOpts } from '../../kits/human';
+import { createHuman, farOpts, type Human, type HumanOpts } from '../../kits/human';
 
 type U = { uC1?: { value: THREE.Color[] }; uC2?: { value: THREE.Color[] }; uS?: { value: THREE.Vector4[] } };
 const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }); solid.userData.shared = true;
@@ -15,7 +15,7 @@ export const stats = { before: 0, after: 0 };
 export class LodHuman {
   private hero: THREE.Object3D[]; private far: THREE.SkinnedMesh; near = true;
   constructor(public h: Human, o: HumanOpts, private px = 120) {
-    const inner = h.root.children[0]; this.hero = inner.children.filter(c => (c as THREE.SkinnedMesh).isSkinnedMesh); const low = createHuman({ ...o, lod: 'far' }); const src = low.root.children[0].children.filter(c => (c as THREE.SkinnedMesh).isSkinnedMesh) as THREE.SkinnedMesh[];
+    const inner = h.root.children[0]; this.hero = inner.children.filter(c => (c as THREE.SkinnedMesh).isSkinnedMesh); const low = createHuman({ ...farOpts(o, h.height), lod: 'far' }); const src = low.root.children[0].children.filter(c => (c as THREE.SkinnedMesh).isSkinnedMesh) as THREE.SkinnedMesh[];
     let nv = 0, ni = 0; for (const m of src) { nv += m.geometry.attributes.position.count; ni += m.geometry.index!.count; } const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), ix = new Uint32Array(ni); let v = 0, k = 0; const c = new THREE.Color();
     src.forEach((m, mi) => { const g = m.geometry, a = g.attributes, u = (m.material as THREE.Material).userData.u as U, n = a.position.count; const data = a.aData; const mc = (m.material as THREE.MeshStandardMaterial).color, isCloth = !!u?.uC1;
       for (let i = 0; i < n; i++) { for (let q = 0; q < 3; q++) { pos[(v + i) * 3 + q] = a.position.getComponent(i, q); nor[(v + i) * 3 + q] = a.normal.getComponent(i, q); } for (let q = 0; q < 4; q++) { si[(v + i) * 4 + q] = a.skinIndex.getComponent(i, q); sw[(v + i) * 4 + q] = a.skinWeight.getComponent(i, q); } let ao = 1;

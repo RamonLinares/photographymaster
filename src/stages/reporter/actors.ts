@@ -26,7 +26,7 @@ export class Script {
 /** every person made for this visit; freed by Cast.dispose */
 const made = new Set<Human>();
 /** createHuman with the kit's distance LOD: full model close by, one merged draw from about 7 m through a normal lens */
-export function makePerson(o: HumanOpts): Human { const h = autoLod(createHuman(o), o.outfit?.kind === 'firefighter' ? { near: 38, far: 46 } /* their dark coats turn yellow in the merged body */ : o.lod === 'hero' ? { near: 13, far: 46 } : { near: 9, far: 40 }); made.add(h); return h; }
+export function makePerson(o: HumanOpts): Human { const h = autoLod(createHuman(o), { near: o.suit === 'fire1' || o.scan?.startsWith('fire') ? 38 : o.lod === 'hero' ? 26 : 18, own: 4, far: o.lod === 'hero' ? 46 : 40, scan: true }); made.add(h); return h; }
 /** Steps every skeleton, less often when far away. The kit picks the body; this drops people who cannot be seen at all, and the small things they carry. */
 export class Cast {
   list: { h: Human; acc: number; n: number; props: { m: THREE.Mesh; small: boolean }[]; kids: THREE.Object3D[]; lod: number; range: number }[] = []; private k = 0; private fwd = new THREE.Vector3();
