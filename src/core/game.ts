@@ -31,11 +31,13 @@ export class Game extends Emitter {
   }
   start() { const loop = (t: number) => { this.raf = requestAnimationFrame(loop); const dt = Math.max(0, Math.min(0.05, (t - this.last) / 1000 || 0.016)); /* never backwards: `last` can be newer than the frame's own time stamp after a picture */ const raw = t - this.last; this.last = t; if (!(window as any).__manual) { this.tick(dt); this.autoResolution(raw); } }; this.raf = requestAnimationFrame(loop); }
   /** keeps play smooth: lowers the live render resolution (never the photo) when frames run long for ~1.5 s, and carefully raises it again after a calm spell */
-  private slowMs = 0; private slowN = 0; resScale = 1; /** calm windows before sharpening again; doubles whenever that proves too much */ private patience = 4; private calm = 0; private raised = false;
+  private slowMs = 0; private slowN = 0; /** frames that missed their turn */ private late = 0; private wall = 0; resScale = 1; /** calm windows before sharpening again; doubles whenever that proves too much */ private patience = 4; private calm = 0; private raised = false;
   private autoResolution(ms: number) {
-    if (this.state !== 'playing' || this.capturing || ms > 250 || ms <= 0) return; this.slowMs += ms; if (++this.slowN < 80 && !(this.slowN >= 24 && this.slowMs / this.slowN > 25)) return; const avg = this.slowMs / this.slowN; this.slowMs = this.slowN = 0;
+    /* the browser's frame clock stays even when frames come in fits and starts, so lateness is taken from the real time */ const now = performance.now(), gap = now - this.wall; this.wall = now;
+    if (this.state !== 'playing' || this.capturing || ms > 250 || ms <= 0) return; this.slowMs += ms; if (gap > 25 && gap < 250) this.late++; if (++this.slowN < 80 && !(this.slowN >= 24 && this.slowMs / this.slowN > 25)) return; const avg = this.slowMs / this.slowN, late = this.late / this.slowN; this.slowMs = this.slowN = this.late = 0;
     if (avg > 21.5) { this.calm = 0; if (this.raised) { this.patience = Math.min(48, this.patience * 2); this.raised = false; } if (this.resScale > 0.56) { this.resScale = Math.max(0.55, this.resScale * (avg > 32 ? 0.78 : 0.88)); this.applyResScale(); } }
-    else if (avg < 17.6 && this.resScale < 1) { if (++this.calm >= this.patience) { this.calm = 0; this.raised = true; this.resScale = Math.min(1, this.resScale / 0.88); this.applyResScale(); } } else { this.calm = 0; if (avg < 17.6) this.raised = false; }
+    else if (late > 0.035 && this.resScale > 0.72) { /* a good average can hide a stutter: just over budget, every few frames one comes late */ this.calm = 0; if (this.raised) { this.patience = Math.min(48, this.patience * 2); this.raised = false; } this.resScale *= 0.92; this.applyResScale(); }
+    else if (avg < 17.6 && late < 0.02 && this.resScale < 1) { if (++this.calm >= this.patience) { this.calm = 0; this.raised = true; this.resScale = Math.min(1, this.resScale / 0.88); this.applyResScale(); } } else { this.calm = 0; if (avg < 17.6) this.raised = false; }
   }
   private applyResScale() { this.quality.pixelRatio = QUALITY[this.quality.level].pixelRatio * this.resScale; this.resize(); }
   resize() { this.pipeline.setSize(innerWidth, innerHeight); }
@@ -72,7 +74,7 @@ export class Game extends Emitter {
   private stageLoops: { stop(): void }[] = [];
   /** times a few frames from the spawn point and starts at a resolution this computer can hold */
   private calibrate() {
-    const gl = this.renderer.getContext(), px = new Uint8Array(4), t: number[] = [], sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); this.slowMs = this.slowN = this.calm = 0; this.raised = false; this.patience = 10; sync();
+    const gl = this.renderer.getContext(), px = new Uint8Array(4), t: number[] = [], sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); this.slowMs = this.slowN = this.late = this.calm = 0; this.raised = false; this.patience = 10; sync();
     for (let i = 0; i < 7; i++) { this.step(0.008); const a = performance.now(); sync(); t.push(performance.now() - a); } const ms = t.sort((a, b) => a - b)[3]; if (ms > 19) { this.resScale = Math.max(0.6, Math.min(1, Math.sqrt(11 / (ms - 7)))); this.applyResScale(); this.step(0.008); }
   }
   /** draws everything once behind the loading screen, so that nothing has to be uploaded or measured the first time the player turns towards it */

@@ -1,7 +1,7 @@
 /** Mesh helpers shared by the exterior and the rooms. */
 import * as THREE from 'three'; import type { Rng } from '../../core/rng';
 import { mat, makeTexture, type MatName, type MatOpts } from '../../kits/materials'; import { prop, type PropName, type PropOpts } from '../../kits/props'; import { Builder, PM, at, rbox } from '../../kits/props/lib';
-import type { Colliders } from '../../core/colliders';
+import type { Colliders } from '../../core/colliders'; import { FX, ROOMS, type Room } from './plan';
 export interface Hole { a0: number; a1: number; y0: number; y1: number }
 export class Kit {
   g = new THREE.Group();
@@ -37,7 +37,32 @@ export { Builder, PM, at, rbox };
 
 /** clear glass lets the sun through: without this no window throws light on a floor */
 export function noGlassShadow(g: THREE.Object3D) { g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m) && (m.transparent || /glass/.test(m.name + o.name))) o.castShadow = false; }); }
-/** merged meshes that switch off with distance: `see` = visible within, `cast` = throws a shadow within (metres from the edge of the batch) */
-export class Culler { private l: { m: THREE.Mesh; c: THREE.Vector3; r: number; see: number; cast: number }[] = [];
-  constructor(...sets: { g: THREE.Object3D; see: number; cast: number }[]) { for (const s of sets) { s.g.updateMatrixWorld(true); s.g.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere!.clone().applyMatrix4(m.matrixWorld); this.l.push({ m, c: b.center, r: b.radius, see: s.see, cast: m.castShadow ? s.cast : 0 }); }); } }
-  update(p: THREE.Vector3) { for (const q of this.l) { const d = Math.hypot(q.c.x - p.x, q.c.z - p.z) - q.r; q.m.visible = d < q.see; q.m.castShadow = q.cast > 0 && d < q.cast; } } }
+/** the room this point is in, if any */
+export function roomAt(p: THREE.Vector3): Room | null { for (const r of Object.values(ROOMS)) if (p.x > r.x0 && p.x < FX && p.z > r.z0 && p.z < r.z1 && p.y < r.h) return r; return null; }
+/** can `b`, on the other side of the facade, be seen from p through one of the openings of room r? Errs towards yes. */
+export function throughWindows(p: THREE.Vector3, b: THREE.Box3, r: Room): boolean {
+  const D = FX - p.x, PAD = .35; if (Math.abs(D) < .9) return true; /* in the doorway or at the glass */ const side = Math.sign(D); /* the part of the box beyond the facade, projected onto it */ const far = side > 0 ? b.max.x : b.min.x; if ((far - FX) * side < -.4) return false; const near = side > 0 ? Math.max(FX, b.min.x) : Math.min(FX, b.max.x);
+  let z0 = Infinity, z1 = -Infinity, y0 = Infinity; for (const x of [near, side > 0 ? Math.max(far, FX) : Math.min(far, FX)]) { const s = D / (x - p.x); const a = p.z + (b.min.z - p.z) * s, c = p.z + (b.max.z - p.z) * s; z0 = Math.min(z0, a); z1 = Math.max(z1, c); y0 = Math.min(y0, p.y + (b.min.y - p.y) * s); }
+  for (const [a, c, top] of r.open) if (z1 > a - PAD && z0 < c + PAD && y0 < top + PAD) return true; return false;
+}
+const box = new THREE.Box3();
+/** is something round `at` (radius r, height h) hidden by the walls of the rooms? */
+export function walledOff(cam: THREE.Vector3, at: THREE.Vector3, r = .9, h = 2.3): boolean { const a = roomAt(cam), b = roomAt(at); if (a === b) return false; box.min.set(at.x - r, at.y - .2, at.z - r); box.max.set(at.x + r, at.y + h, at.z + r); return !!(a && !throughWindows(cam, box, a)) || !!(b && !throughWindows(cam, box, b)); }
+/** Things behind walls: left out of the picture, but they still throw their shadows through the windows. three asks for one `visible` for both,
+ *  so they are switched off while the picture is sorted and on again just before the shadow map is drawn. */
+export class Veil { private l: THREE.Object3D[] = []; private off: THREE.Object3D[] = []; private undo: () => void;
+  constructor(scene: THREE.Scene) { const sh = (scene.userData.sun as THREE.DirectionalLight).shadow, up = sh.updateMatrices, b = scene.onBeforeRender, a = scene.onAfterRender; const show = () => { for (const o of this.off) o.visible = true; this.off.length = 0; };
+    scene.onBeforeRender = () => { for (const o of this.l) if (o.visible) { o.visible = false; this.off.push(o); } }; scene.onAfterRender = show; sh.updateMatrices = function (this: typeof sh, ...x: Parameters<typeof up>) { show(); return up.apply(this, x); }; this.undo = () => { show(); scene.onBeforeRender = b; scene.onAfterRender = a; sh.updateMatrices = up; }; }
+  clear() { this.l.length = 0; } add(o: THREE.Object3D) { this.l.push(o); } dispose() { this.undo(); this.l.length = 0; } }
+/** does any triangle of the mesh reach into the room (its walls, floor and ceiling included)? */
+function reaches(m: THREE.Mesh, r: Room): boolean { const g = m.geometry, p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, M = m.matrixWorld; if (!inner(r).intersectsBox(box.copy(g.boundingBox!).applyMatrix4(M))) return false; const b = inner(r).clone(), t = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < n; i += 3) { t.makeEmpty(); for (let k = 0; k < 3; k++) t.expandByPoint(v.fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(M)); if (b.intersectsBox(t)) return true; } return false; }
+const inb = new THREE.Box3(), inner = (r: Room) => { inb.min.set(r.x0 - .05, .143, r.z0 - .05); inb.max.set(FX + .05, r.h - .02, r.z1 + .05); return inb; };
+/** merged meshes that switch off with distance: `see` = visible within, `cast` = throws a shadow within (metres from the edge of the batch).
+ *  With `room` (the contents of a room) or without (the street) walls hide them as well. */
+export class Culler { private l: { m: THREE.Mesh; c: THREE.Vector3; r: number; b: THREE.Box3; see: number; cast: number; order: boolean; shell: Set<Room> }[] = [];
+  constructor(private veil: Veil, private room: Room | null, ...sets: { g: THREE.Object3D; see: number; cast: number }[]) { for (const s of sets) { s.g.updateMatrixWorld(true); s.g.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingSphere!.clone().applyMatrix4(m.matrixWorld);
+    this.l.push({ m, c: b.center, r: b.radius, b: g.boundingBox!.clone().applyMatrix4(m.matrixWorld), see: s.see, cast: m.castShadow ? s.cast : 0, order: m.renderOrder === 0 && !(m.material as THREE.Material).transparent, shell: new Set(room ? [] : Object.values(ROOMS).filter(r => reaches(m, r))) }); }); } }
+  update(p: THREE.Vector3) { const at = roomAt(p), own = this.room;
+    for (const q of this.l) { const d = Math.hypot(q.c.x - p.x, q.c.z - p.z) - q.r, cast = q.cast > 0 && d < q.cast; let v = d < q.see;
+      if (v && (own ? at !== own && !throughWindows(p, q.b, own) : at && !q.shell.has(at) && !throughWindows(p, q.b, at))) { if (cast) this.veil.add(q.m); else v = false; }
+      q.m.visible = v; q.m.castShadow = cast; if (q.order) q.m.renderOrder = own && own === at ? -1 : 0; /* indoors the room goes first, so that the street behind its walls is never shaded */ } } }

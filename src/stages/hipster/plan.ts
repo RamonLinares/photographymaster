@@ -5,6 +5,13 @@ export const SUN = { el: 9.5, az: 38 };
 /** facade line of the west row */ export const FX = -8;
 /** walk-in roastery, walk-in record shop, kiln house (barber below, terrace on the roof), mural wall, painted wall */
 export const ROAST = { x0: -22, x1: FX, z0: 17, z1: 37, h: 5.2 }, VINYL = { x0: -19, x1: FX, z0: -11, z1: 2.4, h: 4.6 }, KILN = { x0: -20, x1: FX, z0: 6, z1: 17, h: 4.8 }, MURAL = { x0: -20, x1: FX, z0: -33, z1: -11, h: 9.4 }, PLAIN = { x0: -20, x1: FX, z0: -53, z1: -33, h: 6.6 };
+/** the only openings of the rooms, all in the facade plane x = FX: [z from, z to, top]. Used to skip what no window shows; keep in step with the holes in world.ts */
+export interface Room { x0: number; z0: number; z1: number; h: number; open: readonly (readonly [number, number, number])[] }
+export const ROOMS: Record<'roast' | 'vinyl' | 'kiln', Room> = {
+  roast: { ...ROAST, open: [[17.55, 20.45, 4.24], [21.55, 24.45, 4.24], [25.7, 28.3, 4.24], [29.55, 32.45, 4.24], [33.55, 36.45, 4.24]] },
+  vinyl: { ...VINYL, open: [[-9.8, -6.2, 3.54], [-5.2, -3.2, 3.54], [-2.2, 1.4, 3.54]] },
+  kiln: { ...KILN, open: [[8.6, 13.2, 3.44], [13.9, 15, 3.44]] },
+};
 export const ROOF = 4.8, STAIR = { x0: -9.2, x1: -17.6, z0: 4.2, z1: 5.7, n: 28 };
 export const QUAY = 40, WATER = -1.5, DECK = { x0: 34.6, x1: 39.7, z0: -7, z1: 7, h: 0.76 };
 export const SKATE = { x0: 9, x1: 35, z0: -46, z1: -19 }, YARD = { x0: 7, x1: 28, z0: 13, z1: 37 };
