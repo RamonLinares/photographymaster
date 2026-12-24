@@ -66,7 +66,7 @@ export interface Subject {
   /** unit forward vector if it has a face/front */ facing?(out: THREE.Vector3): THREE.Vector3;
   velocity?(out: THREE.Vector3): THREE.Vector3;
   /** the "decisive moment": current action and how close to its peak (0..1) */
-  action?(): { name: string; intensity: number } | null;
+  action?(): { name: string; intensity: number } | null; /** measured head movement, for people who turn on the spot */ seen?: { p: THREE.Vector3; v: THREE.Vector3; t: number }; /** the action a tenth of a second ago; tells a moment that builds from one that fades */ last?: { name: string; intensity: number } | null;
   visible?(): boolean;
   /** object root, ignored by the occlusion ray against itself */ root?: THREE.Object3D;
 }
@@ -80,17 +80,18 @@ export interface SubjectHit {
   motionPx: number;                            // motion blur, same units
   facing: number;                              // -1 looking away .. 1 looking into the lens
   /** facing direction across the frame: -1 left .. 1 right */ lookX?: number;
-  action: string | null; actionIntensity: number;
+  action: string | null; actionIntensity: number; /** above 0 the moment is still building, below 0 it is fading */ trend?: number; 
 }
 export interface ScorePart { key: 'subject' | 'focus' | 'exposure' | 'composition' | 'moment' | 'light' | 'technique'; label: string; score: number; weight: number; comment: string; tip?: string }
-export interface PhotoScore { total: number; stars: number; parts: ScorePart[]; headline: string; critique: string; badges: string[]; missions: string[] }
+export interface PhotoScore { total: number; stars: number; parts: ScorePart[]; headline: string; critique: string; badges: string[]; missions: string[]; /** how the photo did against one mission, condition by condition */ task?: MissionTry }
+export interface MissionTry { id: string; title: string; ok: boolean; /** not the player's current mission, but this photo comes close */ other?: boolean; parts: { ok: boolean; why: string }[] }
 export interface PhotoMeta {
   id: string; stage: StageId; takenAt: number; bodyId: string; lensId: string;
   bodyName: string; lensName: string; focal: number; focalEq: number; aperture: number; shutter: number; iso: number; ev: number;
-  mode: ExposureMode; look: string; /** kelvin */ wb?: number; w: number; h: number; focusDistance: number;
+  mode: ExposureMode; /** ISO was locked by hand */ fixedIso?: boolean; look: string; /** kelvin */ wb?: number; w: number; h: number; focusDistance: number;
   /** stops over(+)/under(-) versus a correct exposure */ exposureError: number;
   clippedHigh: number; clippedLow: number; meanLuma: number; contrast: number; tilt: number; shakePx: number; /** camera pan during the exposure, px on a 1000px-high frame */ panPx?: number;
-  hits: SubjectHit[];
+  hits: SubjectHit[]; /** id of the subject the player focused on */ aim?: string; tripod?: boolean;
 }
 export interface Photo { meta: PhotoMeta; score: PhotoScore; blob: Blob; thumb: string /* data url */ }
 
@@ -103,7 +104,7 @@ export interface Mission {
   recommended?: { focal?: [number, number]; aperture?: [number, number]; shutter?: [number, number] };
   xp: number;
   /** pure evaluation on photo metadata; returns pass + one-line reason */
-  check(m: PhotoMeta, s: PhotoScore): { ok: boolean; why: string };
+  check(m: PhotoMeta, s: PhotoScore): { ok: boolean; why: string; parts?: { ok: boolean; why: string }[] };
   /** optional where-to-go marker */ target?(ctx: StageInstance): THREE.Vector3 | null;
 }
 export interface Article { id: string; title: string; category: 'exposure' | 'lens' | 'composition' | 'light' | 'genre' | 'gear' | 'ethics'; minutes: number; summary: string; body: string /* safe html */; demo?: 'triangle' | 'aperture' | 'shutter' | 'iso' | 'focal' | 'composition' | 'sensor' }

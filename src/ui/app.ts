@@ -1,4 +1,5 @@
 /** UI shell: one screen at a time on top of the game canvas, a back stack, focus handling, toasts and moments. */
+import { gearGap, rankLenses } from './gearlogic';
 import type { Game } from '../core/game'; import type { GameState } from '../core/events'; import type { Article, Mission, Photo, StageId } from '../core/types';
 import { h, btn, focusables, icon, moveFocus, trap, clear } from './dom';
 export type ScreenName = 'title' | 'about' | 'stages' | 'gear' | 'loading' | 'pause' | 'journal' | 'help' | 'review' | 'gallery' | 'academy' | 'settings';
@@ -15,12 +16,12 @@ export class UI {
     let l: Partial<Local> = {}; try { l = JSON.parse(localStorage.getItem(LK) || '{}'); } catch { /* private mode */ } this.local = { learned: {}, portfolio: [], tour: false, lastStage: null, ...l };
     root.append(this.layer, this.moments, this.toasts);
     game.on('state', ({ to }) => { if (this.opening) return; if (to === 'playing') this.close(); else if (to === 'loading') this.go('loading', {}, true); else if (to === 'paused') this.go('pause', {}, true); else if (to === 'stages') this.go('stages', {}, true); else if (to === 'title') this.go('title', {}, true); });
-    addEventListener('keydown', e => this.onKey(e)); game.on('toast', t => this.toast(t.msg, t.kind)); this.applySettings(); game.on('settings', () => this.applySettings());
+    /* a picture lost on the way is fetched once more */ root.addEventListener('error', e => { const i = e.target as HTMLImageElement; if (i.tagName === 'IMG' && !i.dataset.again && /^http/.test(i.src)) { i.dataset.again = '1'; const u = i.src; setTimeout(() => { i.src = u + (u.includes('?') ? '&' : '?') + 'r=1'; }, 400); } }, true); addEventListener('keydown', e => this.onKey(e)); game.on('toast', t => this.toast(t.msg, t.kind)); this.applySettings(); game.on('settings', () => this.applySettings());
   }
   save() { try { localStorage.setItem(LK, JSON.stringify(this.local)); } catch { /* private mode */ } }
   get reduced() { return this.game.store.data.settings.reducedMotion; }
   get inStage() { return !!this.game.stage; }
-  applySettings() { const s = this.game.store.data.settings, p = this.game.player; p.sens = s.sensitivity; p.invertY = s.invertY; this.game.input.pointer = s.pointer ?? 'auto'; this.game.input.swipes ||= !!this.local.swipes; this.game.audio?.setVolume(s.volume, s.music); document.documentElement.style.fontSize = `${16 * s.textScale}px`; document.documentElement.classList.toggle('reduced', s.reducedMotion); document.documentElement.classList.toggle('bigtext', s.textScale > 1.1); }
+  applySettings() { const s = this.game.store.data.settings, p = this.game.player; p.sens = s.sensitivity; p.invertY = s.invertY; p.steer = s.walk !== 'side'; this.game.input.pointer = s.pointer ?? 'auto'; this.game.input.swipes ||= !!this.local.swipes; this.game.audio?.setVolume(s.volume, s.music); document.documentElement.style.fontSize = `${16 * s.textScale}px`; document.documentElement.classList.toggle('reduced', s.reducedMotion); document.documentElement.classList.toggle('bigtext', s.textScale > 1.1); }
   sfx(id: 'click' | 'hover' | 'back' | 'dial' | 'success') { this.game.audio?.ui(id); }
   /** open a screen; reset = forget where we came from */
   go(name: ScreenName, p: any = {}, reset = false) {
@@ -51,10 +52,10 @@ export class UI {
   article(id?: string) { return this.articles.find(a => a.id === id); }
   /** recommended settings of a mission, applied to the current camera */
   applyRecommended(m: Mission) {
-    const r = m.recommended, g = this.game, l = g.gear.lens, s = g.gear.settings; if (!r) { this.toast('This mission works with any settings'); return; } const mid = (a: [number, number]) => Math.sqrt(Math.max(1e-6, a[0]) * Math.max(1e-6, a[1])); const notes: string[] = [];
+    const r = m.recommended, g = this.game, s = g.gear.settings; if (!r) { this.toast('This mission works with any settings'); return; } let swapped = ''; if (gearGap(m, g.gear.body, g.gear.lens)) { const fit = g.stageDef && rankLenses(g.stageDef.id, g.gear.body).map(x => x.lens).filter(x => !gearGap(m, g.gear.body, x)).sort((a, b) => +(b.fMax > b.fMin) - +(a.fMax > a.fMin))[0]; if (fit) { g.setLens(fit); swapped = fit.name; } } const l = g.gear.lens; const mid = (a: [number, number]) => Math.sqrt(Math.max(1e-6, a[0]) * Math.max(1e-6, a[1])); const notes: string[] = [];
     if (r.focal) { const lo = Math.max(r.focal[0], l.fMin), hi = Math.min(r.focal[1], l.fMax); if (lo <= hi) g.setSetting('focal', Math.sqrt(lo * hi)); else { g.setSetting('focal', r.focal[0] > l.fMax ? l.fMax : l.fMin); notes.push(`this lens stops at ${Math.round(r.focal[0] > l.fMax ? l.fMax : l.fMin)} mm, ${Math.round(r.focal[0])} to ${Math.round(r.focal[1])} mm is better`); } }
-    const modes = g.gear.body.modes; const want = r.aperture && r.shutter ? 'M' : r.shutter ? 'S' : r.aperture ? 'A' : s.mode; if (modes.includes(want)) g.setSetting('mode', want); else if (want !== s.mode) notes.push('this camera sets exposure by itself'); if (r.aperture) g.setSetting('aperture', mid(r.aperture)); if (r.shutter) g.setSetting('shutter', mid(r.shutter)); if (want === 'M' && !g.gear.body.film) g.setSetting('autoIso', true); g.setSetting('ev', 0);
-    this.toast(notes.length ? `Settings applied, but ${notes.join(' and ')}.` : 'Recommended settings applied', notes.length ? 'warn' : 'good');
+    const modes = g.gear.body.modes; const want = r.aperture && r.shutter ? 'M' : r.shutter ? 'S' : r.aperture ? 'A' : s.mode; if (modes.includes(want)) g.setSetting('mode', want); else if (want !== s.mode) notes.push('this camera sets exposure by itself'); if (r.aperture) g.setSetting('aperture', mid(r.aperture)); if (r.shutter) g.setSetting('shutter', mid(r.shutter)); if (r.shutter) g.setSetting('burst', r.shutter[1] <= 1 / 500); if (want === 'M' && !g.gear.body.film) g.setSetting('autoIso', true); g.setSetting('ev', 0);
+    this.toast(notes.length ? `Settings applied, but ${notes.join(' and ')}.` : swapped ? `The ${swapped} is on the camera, and the settings are done.` : 'Recommended settings applied', notes.length ? 'warn' : 'good');
   }
   photoUrl(p: Photo) { return URL.createObjectURL(p.blob); }
   download(b: Blob, name: string) { const u = URL.createObjectURL(b); const a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }

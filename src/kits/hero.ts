@@ -22,7 +22,7 @@ export function createHero(g0: GearState): Hero {
   const inv = new THREE.Matrix4(), rel = (o: THREE.Object3D, p: THREE.Vector3, q: THREE.Quaternion) => { o.updateWorldMatrix(true, false); m4.multiplyMatrices(inv, o.matrixWorld).decompose(p, q, sc); }, m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), v = new THREE.Vector3();
   gear(g0); void arm; void HAND; void HEAD; void CHEST;
   return { root, setGround(f) { h.ground = f; }, update(dt, p, g) {
-    gear(g); root.position.copy(p.position); root.rotation.y = p.bodyYaw; root.visible = p.aimBlend < 0.35;
+    gear(g); root.position.copy(p.position); root.rotation.y = p.bodyYaw; root.visible = p.aimBlend < 0.35 && p.boom > 0.95; /* with a wall behind, the own head would fill the screen */
     const fw = -(p.vel.x * Math.sin(p.bodyYaw) + p.vel.z * Math.cos(p.bodyYaw)), dir = fw < -0.15 ? -1 : 1; spd += (p.speed - spd) * (1 - Math.exp(-dt * 12)); const k = (r: number) => 1 - Math.exp(-dt * r);
     if (spd > 0.18) { const n: ClipName = spd < 1.12 ? 'stroll' : spd < 1.62 ? 'walk' : spd < 2.9 ? 'walk_brisk' : spd < 5.6 ? 'run' : 'sprint'; h.setClip(n, { speed: dir * clamp(spd / ((CLIPS[n].v ?? 1.35) * s), 0.35, 1.9), fade: moving ? 0.22 : 0.18 }); moving = true; } else if (moving) { h.setClip('idle', { fade: 0.3 }); moving = false; }
     still = spd < 0.1 && !p.crouch && p.aimBlend < 0.05 ? still + dt : 0; const cy = still % 14; const wantC = still > 5 && cy > 5 && cy < 10.5 ? 1 : 0; chimp += (wantC - chimp) * k(wantC ? 3.2 : 7); if (chimp < 0.002) chimp = 0; raise += (ss(0, 0.45, p.aimBlend) - raise) * k(18); crouch += ((p.crouch ? 1 : 0) - crouch) * k(9);

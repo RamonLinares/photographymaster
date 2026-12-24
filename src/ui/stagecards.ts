@@ -1,5 +1,6 @@
 import type { StageId } from '../core/types';
 /** Static metadata so that the menus never have to load stage code. */
+/** missions per stage */ export const MISSION_COUNT: Record<StageId, number> = { event: 9, food: 10, hipster: 9, nature: 9, reporter: 9, sports: 9, street: 9, wildlife: 9 };
 export interface StageCard { id: StageId; title: string; genre: string; place: string; time: string; tagline: string; about: string; palette: [string, string, string]; difficulty: 1 | 2 | 3; learn: string[]; lens: { classes: string[]; focal: [number, number]; why: string }; tip: string }
 export const STAGE_CARDS: StageCard[] = [
   { id: 'street', title: 'Rain on Mercer', genre: 'Street', place: 'A wet city block', time: 'Dusk, light rain', tagline: 'Wait on a good corner and let the picture walk in.', about: 'Neon, umbrellas and puddles that double everything. The light is falling, people do not pose, and the best frame lasts half a second.', palette: ['#152036', '#b3405a', '#f0b254'], difficulty: 2, learn: ['Reading low light', 'Reflections and layers', 'The decisive moment'], lens: { classes: ['wide', 'standard', 'vintage'], focal: [24, 58], why: 'A fast 28 to 50 mm keeps you close enough to feel the street, and its wide aperture copes with dusk.' }, tip: 'Pick the background first. Then wait for someone to complete it.' },

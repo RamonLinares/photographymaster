@@ -33,7 +33,7 @@ Then open <http://localhost:5199>. For a version you can put on any static web h
 - Every photo is rendered through the lens and over the shutter time you chose, so blur, motion, noise and sunstars come from your settings.
 - Each photo gets a score and a critique that says what worked and what to try next.
 - Help is always there: press `H` for a hint, `J` for the missions, or let the game show you the place and set the camera for you.
-- The Academy has 36 articles and seven working demos, and does not need the game.
+- The Academy has 38 articles and seven working demos, and does not need the game.
 
 Photos and progress stay in your browser. Nothing is uploaded.
 
@@ -70,4 +70,7 @@ The tests drive the installed Google Chrome and need the dev server running.
 | `node tests/journey.mjs street` | One stage with a real mouse and keyboard |
 | `node tests/fps.mjs all` | Frame rate and loading time |
 | `node tests/leak.mjs street` | Memory after repeated visits |
+| `node tests/task.mjs` | Mission guidance: tick lists, lens warnings, comparing photos |
+| `node tests/ease.mjs` | Climbing, lens swap, blur help, football cues, too early or too late |
+| `node tests/heading.mjs` | Walking: turning, sidestepping, finding a way round |
 | `node tests/learn.mjs` | Scoring, articles, cameras and lenses |

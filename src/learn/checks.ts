@@ -17,7 +17,8 @@
  */
 import type { PhotoMeta, PhotoScore, SubjectHit } from '../core/types';
 import { cameraById } from '../data/cameras';
-export interface CheckResult { ok: boolean; why: string }
+export interface CheckResult { ok: boolean; why: string; /** every single condition, for the tick list */ parts?: Tick[] }
+export interface Tick { ok: boolean; why: string }
 export type Tag = string | string[];
 /** optional extra fields core may provide; everything degrades gracefully without them */
 export type MetaX = PhotoMeta & { /** how far the static background moved during the exposure, px on a 1000px-high frame */ panPx?: number; flash?: boolean };
@@ -31,7 +32,16 @@ export interface TagOpts {
   /** friendly name for messages, default the hit's label or the tag */ name?: string;
 }
 /** shutter speed in words: '1/250 s', '2 s' */ export const fmtShutter = (t: number) => t >= 0.3 ? `${+t.toFixed(1)} s` : `1/${Math.round(1 / t)} s`;
-const ok = (why: string): CheckResult => ({ ok: true, why }); const no = (why: string): CheckResult => ({ ok: false, why });
+const VERB: Record<string, string> = { is: 'are', was: 'were', has: 'have', does: 'do' };
+/** subjects that come in the plural: "paper lanterns", "daisies by the path" */
+export const plural = (n: string) => { const w = n.split(/,| (?:by|on|in|at|from|with|under|of|over|across|reading|plating)\b/)[0].trim(); return /s$/.test(w) && !/(ss|us|is|’s|'s)$/.test(w); };
+/** a subject's label as it reads after "the" */
+export const noun = (label: string) => { const l = label.toLowerCase(), t = /, the (.+)$/.exec(l); return t ? t[1] : l === 'waiting for the bus' ? 'person at the bus stop' : l.replace(/^the /, ''); };
+/** actions named by a verb */
+export const nounOf = (a: string) => ({ celebrate: 'celebration', photograph: 'shot', present: 'presentation', laugh: 'laugh', 'burst into flight': 'burst into flight', 'step into the light': 'step into the light' } as Record<string, string>)[a] ?? a;
+/** repairs sentences put together from labels: "the the falls is" becomes "the falls are" */
+export const agree = (t: string) => t.replace(/\b(the) the\b/gi, '$1').replace(/\b(the )([a-z’' -]+?) (is|was|has|does|covers|sits|owns|reads|stares|looks|deserves|floats|fills|stands)\b/gi, (all, the: string, n: string, v: string) => plural(n.toLowerCase()) ? `${the}${n} ${VERB[v] ?? v.slice(0, -1)}` : all);
+const ok = (why: string): CheckResult => ({ ok: true, why: agree(why) }); const no = (why: string): CheckResult => ({ ok: false, why: agree(why) });
 const list = (t: Tag) => Array.isArray(t) ? t : [t];
 const nice = (t: Tag) => list(t)[0].replace(/^kind:/, '').replace(/[-_]/g, ' ');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -73,11 +83,11 @@ export const isFlowing = (h: SubjectHit) => h.tags.some(t => FLOWING.includes(t)
 export function hasTag(m: PhotoMeta, tag: Tag, o: TagOpts = {}): CheckResult & { hit?: SubjectHit } {
   const hs = withTag(m, tag); if (!hs.length) return no(`I can't find the ${o.name ?? nice(tag)} in this frame. Point the camera that way and try again.`);
   let first: (CheckResult & { hit?: SubjectHit }) | null = null;
-  for (const h of hs) { const r = { ...judge(m, h, o, o.name ?? h.label.toLowerCase()), hit: h }; if (r.ok) return r; first ??= r; } return first!;
+  for (const h of hs) { const r = { ...judge(m, h, o, o.name ?? noun(h.label)), hit: h }; if (r.ok) return r; first ??= r; } return first!;
 }
 function judge(m: PhotoMeta, h: SubjectHit, o: TagOpts, n: string): CheckResult {
   if (h.occlusion > (o.maxOcclusion ?? 0.6)) return no(`Something is blocking the ${n}. Take a step to the side for a clear view.`);
-  if (h.inFrame < (o.inFrame ?? 0.5)) return no(`The ${n} is mostly cut off by the edge. Reframe so more of it fits.`);
+  if (h.inFrame < (o.inFrame ?? 0.5) && h.inFrame > 0.6) return no(`The ${n} is a little too tight. Leave some room around it, on every side.`); if (h.inFrame < (o.inFrame ?? 0.5)) return no(`The ${n} is mostly cut off by the edge. Reframe so more of it fits.`);
   if (o.minCoverage && h.coverage < o.minCoverage) return no(`The ${n} fills ${pct(h.coverage)} of the frame. Get closer or zoom in until it fills at least ${pct(o.minCoverage)}.`);
   if (o.maxCoverage && h.coverage > o.maxCoverage) return no(`The ${n} fills ${pct(h.coverage)} of the frame. Step back or go wider and let the place breathe (under ${pct(o.maxCoverage)}).`);
   if (o.minDistance && h.distance < o.minDistance) return no(`You are ${h.distance.toFixed(1)} m from the ${n}. Give it at least ${o.minDistance} m of space.`);
@@ -88,11 +98,11 @@ function judge(m: PhotoMeta, h: SubjectHit, o: TagOpts, n: string): CheckResult 
 }
 /** Is this hit sharp? Default limit 5 px (on a 1000px-high frame). Explains which kind of blur is to blame. */
 export function sharp(m: PhotoMeta, h: SubjectHit | undefined, max = 5, name?: string): CheckResult {
-  if (!h) return no('There is no clear subject to focus on.'); const n = name ?? h.label.toLowerCase(), mo = h.motionPx, sh = m.shakePx, c = h.cocPx;
+  if (!h) return no('There is no clear subject to focus on.'); const n = name ?? noun(h.label), mo = h.motionPx, sh = m.shakePx, c = h.cocPx;
   if (Math.hypot(Math.max(0, c - 0.6), mo, sh) <= max) return ok(`The ${n} is sharp.`);
   if (c >= mo && c >= sh) return no(`The ${n} is out of focus: you focused at ${m.focusDistance.toFixed(1)} m and it stands at ${h.distance.toFixed(1)} m. Put the focus point on it.`);
   if (mo >= sh) return no(`The ${n} moved ${Math.round(mo)} px during ${fmtShutter(m.shutter)}. Use a faster shutter, or pan along with it.`);
-  return no(`Your hands moved during ${fmtShutter(m.shutter)}. Hold your breath, crouch, or pick a faster shutter.`);
+  return no(`Your hands moved during ${fmtShutter(m.shutter)}. Press 7 for the tripod, or pick a faster shutter.`);
 }
 /** At least n subjects with the tag, reasonably visible. */
 export function count(m: PhotoMeta, tag: Tag, n: number, o: TagOpts = {}): CheckResult {
@@ -101,9 +111,10 @@ export function count(m: PhotoMeta, tag: Tag, n: number, o: TagOpts = {}): Check
 }
 /** A subject (optionally limited by tag) is doing `name` with intensity >= min. name may be a RegExp or a list. */
 export function action(m: PhotoMeta, name: string | string[] | RegExp, min = 0.6, tag?: Tag): CheckResult & { hit?: SubjectHit } {
-  const t = (a: string) => name instanceof RegExp ? name.test(a) : list(name).includes(a); const label = name instanceof RegExp ? 'the action' : `the ${nice(name)}`;
+  const t = (a: string) => name instanceof RegExp ? name.test(a) : list(name).includes(a); const label = name instanceof RegExp ? 'the action' : `the ${nounOf(nice(name))}`;
   const hs = m.hits.filter(h => h.action && t(h.action) && h.occlusion < 0.7 && h.inFrame > 0.4 && (!tag || matches(h, tag))).sort((a, b) => b.actionIntensity - a.actionIntensity); const h = hs[0];
-  if (!h) return no(`${cap(label)} isn't happening in this frame. Watch the rhythm and wait for it.`); if (h.actionIntensity < min) return { ...no(`Close! You caught ${label} a beat away from its peak. Anticipate, and press slightly earlier next time.`), hit: h };
+  if (!h && tag && m.hits.some(q => q.action && t(q.action) && q.occlusion < 0.7 && q.coverage > 0.004)) return no(`Right moment, wrong person: this one asks for the ${nice(tag)}.`);
+  if (!h) return { ...no(`${cap(label)} isn't happening in this frame. Watch the rhythm and wait for it.`), hit: tag ? withTag(m, tag)[0] : undefined /* the other checks still talk about who is in the picture */ }; if (h.actionIntensity < min) return { ...no(`Close! ${cap(label)} was not at its peak. ${(h.trend ?? 0) > 0.004 ? 'You pressed a little too early: wait a beat.' : (h.trend ?? 0) < -0.004 ? 'You pressed a little too late: go earlier next time.' : 'Watch the rhythm and try again.'}`), hit: h };
   return { ...ok(`You caught ${label} at its peak.`), hit: h };
 }
 
@@ -112,17 +123,17 @@ const mainOf = (m: PhotoMeta, tag?: Tag) => tag ? best(m, tag) : m.hits.find(h =
 /** Subject sharp, background streaking. */
 export function panning(m: PhotoMeta, tag?: Tag, minSweep = 14): CheckResult {
   const h = mainOf(m, tag); if (!h) return no('Panning needs a moving subject. Find one and follow it.'); if (m.shutter < 1 / 200) return no(`${fmtShutter(m.shutter)} freezes everything. For a pan, try 1/60 or 1/30 s and follow the subject.`); if (m.shutter > 0.6) return no(`${fmtShutter(m.shutter)} is too long to hold a pan. Try 1/30 s.`);
-  if (h.motionPx > 9) return no(`The ${h.label.toLowerCase()} smeared by ${Math.round(h.motionPx)} px. Match its speed with your turn and keep moving after the click.`);
+  if (h.motionPx > 9) return no(`The ${noun(h.label)} smeared by ${Math.round(h.motionPx)} px. Match its speed with your turn and keep moving after the click.`);
   return panSweep(m, h) >= minSweep ? ok('A proper pan: sharp subject, streaking background.') : no('The background is still. Swing the camera with the subject while the shutter is open.');
 }
 /** Fast enough shutter AND the subject shows no motion. */
 export function frozen(m: PhotoMeta, slowest = 1 / 500, tag?: Tag): CheckResult {
   if (m.shutter > slowest * 1.06) return no(`${fmtShutter(m.shutter)} is a little slow to freeze this. Try ${fmtShutter(slowest)} or faster.`); const h = mainOf(m, tag); if (!h) return no('There is nobody to freeze in this frame yet.');
-  return h.motionPx <= 3.5 ? ok(`Frozen solid at ${fmtShutter(m.shutter)}.`) : no(`The ${h.label.toLowerCase()} still moved ${Math.round(h.motionPx)} px. Go faster than ${fmtShutter(m.shutter)}.`);
+  return h.motionPx <= 3.5 ? ok(`Frozen solid at ${fmtShutter(m.shutter)}.`) : no(`The ${noun(h.label)} still moved ${Math.round(h.motionPx)} px. Go faster than ${fmtShutter(m.shutter)}.`);
 }
 export function longExposure(m: PhotoMeta, min = 0.5, maxShake = 6): CheckResult {
   if (m.shutter < min * 0.95) return no(`${fmtShutter(m.shutter)} is too short for the movement to flow. Try ${fmtShutter(min)} or longer.`);
-  return m.shakePx <= maxShake ? ok(`${fmtShutter(m.shutter)} of time in one picture, held steady.`) : no('Time flowed, but so did your hands. Crouch, hold your breath and lower the ISO only as far as you can hold still.');
+  return m.shakePx <= maxShake ? ok(`${fmtShutter(m.shutter)} of time in one picture, held steady.`) : no('Time flowed, but so did your hands. Press 7 for the tripod.');
 }
 /** Shutter between two limits, inclusive. */
 export const shutterBetween = (m: PhotoMeta, fast: number, slow: number): CheckResult => m.shutter < fast * 0.94 ? no(`${fmtShutter(m.shutter)} is too fast here. Try between ${fmtShutter(slow)} and ${fmtShutter(fast)}.`) : m.shutter > slow * 1.06 ? no(`${fmtShutter(m.shutter)} is too slow here. Try between ${fmtShutter(slow)} and ${fmtShutter(fast)}.`) : ok(`${fmtShutter(m.shutter)} was the right call.`);
@@ -132,8 +143,8 @@ export const apertureAtLeast = (m: PhotoMeta, n: number): CheckResult => m.apert
 export function shallow(m: PhotoMeta, px = 16): CheckResult { const b = backgroundBlurPx(m); return b >= px ? ok('The background melts away beautifully.') : no(`The background is still busy at f/${+m.aperture.toFixed(1)}. Open the aperture, use a longer lens, or get closer to your subject.`); }
 /** Everything from `near` metres to the horizon acceptably sharp. */
 export function deep(m: PhotoMeta, near = 3): CheckResult {
-  const d = depthOfField(m); if (d.far !== Infinity) return no(`Sharpness ends about ${d.far < 10 ? d.far.toFixed(1) : Math.round(d.far)} m away. Stop down, go wider, or focus further out (hyperfocal here is ${d.hyperfocal.toFixed(1)} m).`);
-  return d.near <= near ? ok('Sharp from your feet to the horizon.') : no(`Sharpness only starts at ${d.near.toFixed(1)} m. Stop down or focus closer, near ${d.hyperfocal.toFixed(1)} m.`);
+  const d = depthOfField(m); if (d.far !== Infinity) return no(`Sharpness ends about ${d.far < 10 ? d.far.toFixed(1) : Math.round(d.far)} m away. Use a higher f-number, zoom out, or focus on something about ${d.hyperfocal.toFixed(1)} m away.`);
+  return d.near <= near ? ok('Sharp from your feet to the horizon.') : no(`Sharpness only starts at ${d.near.toFixed(1)} m. Use a higher f-number, or focus on something about ${d.hyperfocal.toFixed(1)} m away.`);
 }
 export const wide = (m: PhotoMeta, max = 35): CheckResult => m.focalEq <= max + 0.8 ? ok(`${Math.round(m.focalEq)}mm takes in the whole scene.`) : no(`You are at ${Math.round(m.focalEq)}mm equivalent. Go to ${max}mm or wider and step in.`);
 export const tele = (m: PhotoMeta, min = 85): CheckResult => m.focalEq >= min * 0.97 ? ok(`${Math.round(m.focalEq)}mm brought it close.`) : no(`You are at ${Math.round(m.focalEq)}mm equivalent. Use ${min}mm or longer.`);
@@ -147,7 +158,7 @@ export const lookIs = (m: PhotoMeta, ids: string[], name: string): CheckResult =
 export const mono = (m: PhotoMeta) => lookIs(m, ['mono', 'press400'], 'black and white');
 
 // ---------- light & exposure ----------
-export function exposureOk(m: PhotoMeta, tol = 0.8): CheckResult { const e = m.exposureError; return e > tol ? no(`It is about ${e.toFixed(1)} stops too bright. Use a faster shutter, a smaller aperture or a lower ISO.`) : e < -tol ? no(`It is about ${(-e).toFixed(1)} stops too dark. Slow the shutter, open up, or raise ISO.`) : m.clippedHigh > 0.2 ? no(`${pct(m.clippedHigh)} of the frame is pure white. Dial in negative compensation.`) : ok('Exposure is on the money.'); }
+export function exposureOk(m: PhotoMeta, tol = 0.8): CheckResult { const e = m.exposureError; return e > tol ? no(`It is about ${e.toFixed(1)} stops too bright. Use a faster shutter, a smaller aperture or a lower ISO.`) : e < -tol ? no(`It is about ${(-e).toFixed(1)} stops too dark. Slow the shutter, open up, or raise ISO.`) : m.clippedHigh > 0.2 ? no(`${pct(m.clippedHigh)} of the frame is pure white. Turn Brightness down a little (comma key).`) : ok('Exposure is on the money.'); }
 /** Dark subject against a brighter background. Tag optional. */
 export function silhouette(m: PhotoMeta, tag?: Tag): CheckResult {
   const h = mainOf(m, tag); if (!h || tag && !matches(h, tag)) return no(`I can't find ${tag ? `the ${nice(tag)}` : 'a shape'} against the light.`);
@@ -165,10 +176,10 @@ export const level = (m: PhotoMeta, deg = 2.5): CheckResult => Math.abs(m.tilt) 
 /** the point the eye goes to: face/eye for living things, centre for the rest */
 export const anchor = (h: SubjectHit): [number, number] => h.kind === 'person' || h.kind === 'animal' ? [h.focusX, h.focusY] : [(Math.max(0, h.x) + Math.min(1, h.x + h.w)) / 2, (Math.max(0, h.y) + Math.min(1, h.y + h.h)) / 2];
 export const thirdsDistance = (h: SubjectHit) => { const [x] = anchor(h); return Math.min(Math.abs(x - 1 / 3), Math.abs(x - 2 / 3)); };
-export function thirds(h: SubjectHit | undefined, tol = 0.09): CheckResult { return !h ? no('There is no clear subject to place.') : thirdsDistance(h) <= tol ? ok('Placed right on a third.') : no(`Place the ${h.label.toLowerCase()} on one of the vertical grid lines, a third from the edge.`); }
-export function centred(h: SubjectHit | undefined, tol = 0.06): CheckResult { return !h ? no('There is no clear subject to centre.') : Math.abs(anchor(h)[0] - 0.5) <= tol ? ok('Centred with conviction.') : no(`This one wants symmetry. Put the ${h.label.toLowerCase()} right in the middle.`); }
+export function thirds(h: SubjectHit | undefined, tol = 0.09): CheckResult { return !h ? no('There is no clear subject to place.') : thirdsDistance(h) <= tol ? ok('Placed right on a third.') : no(`Place the ${noun(h.label)} on one of the vertical grid lines, a third from the edge.`); }
+export function centred(h: SubjectHit | undefined, tol = 0.06): CheckResult { return !h ? no('There is no clear subject to centre.') : Math.abs(anchor(h)[0] - 0.5) <= tol ? ok('Centred with conviction.') : no(`This one wants symmetry. Put the ${noun(h.label)} right in the middle.`); }
 /** negative space: subject small but visible */
-export const negativeSpace = (h: SubjectHit | undefined, max = 0.06): CheckResult => !h ? no('There is no clear subject yet.') : h.coverage <= max ? ok('All that empty space makes the subject matter more.') : no(`Go wider or step back: leave far more empty space around the ${h.label.toLowerCase()}.`);
+export const negativeSpace = (h: SubjectHit | undefined, max = 0.06): CheckResult => !h ? no('There is no clear subject yet.') : h.coverage <= max ? ok('All that empty space makes the subject matter more.') : no(`Go wider or step back: leave far more empty space around the ${noun(h.label)}.`);
 /** both tags in the same frame, both readable */
 export const together = (m: PhotoMeta, a: Tag, b: Tag, o: TagOpts = {}): CheckResult => all(hasTag(m, a, o), hasTag(m, b, o));
 
@@ -176,5 +187,10 @@ export const together = (m: PhotoMeta, a: Tag, b: Tag, o: TagOpts = {}): CheckRe
 export const scoreAtLeast = (s: PhotoScore, n: number): CheckResult => s.total >= n ? ok(`${s.total} points, well above the bar.`) : no(`It has everything asked for, but the picture scores ${s.total}. Polish it to ${n} or more.`);
 /** plain condition with your own words */
 export const when = (cond: boolean, fail: string, praise = 'Nice touch.'): CheckResult => cond ? ok(praise) : no(fail);
-export function all(...r: CheckResult[]): CheckResult { const f = r.find(x => !x.ok); if (f) return no(f.why); const p = [...new Set(r.map(x => x.why))]; return ok(p.length > 2 ? `${p[0]} ${p[p.length - 1]}` : p.join(' ') || 'Well done.'); }
+export function all(...r: CheckResult[]): CheckResult { const parts = r.flatMap(x => x.parts ?? [{ ok: x.ok, why: x.why }]); const f = r.find(x => !x.ok); if (f) return { ...no(f.why), parts }; const p = [...new Set(r.map(x => x.why))]; return { ...ok(p.length > 2 ? `${p[0]} ${p[p.length - 1]}` : p.join(' ') || 'Well done.'), parts }; }
+/** What a photo has and what it still misses for a mission. While the subject itself is missing, the rest would only confuse. */
+export function ticks(r: CheckResult): Tick[] {
+  const p = r.parts?.length ? r.parts : [{ ok: r.ok, why: r.why }]; if (!p[0].ok && /can.t (find|see)|there is no|isn.t happening/i.test(p[0].why)) return [p[0]];
+  const seen = new Set<string>(), out = p.filter(x => x.why && x.why !== 'Nice touch.' && !seen.has(x.why) && !!seen.add(x.why)); return [...out.filter(x => !x.ok), ...out.filter(x => x.ok)];
+}
 export function any(...r: CheckResult[]): CheckResult { const g = r.find(x => x.ok); return g ? ok(g.why) : no(r.length > 1 ? r.map(x => x.why.replace(/\.$/, '')).join(', or: ') + '.' : r[0]?.why ?? 'Not quite yet.'); }
