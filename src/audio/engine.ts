@@ -23,13 +23,13 @@ class Voice {
   kill() { if (this.dead) return; this.dead = true; this.src.onended = null; if (this.hrtf) this.e.hrtf--; for (const n of this.nodes) n.disconnect(); this.e.voices.delete(this); }
 }
 /** a looping sound in the world; gets a real voice only while it is among the loudest */
-interface Loop { id: string; r: Recipe; pos: THREE.Vector3 | null; vol: number; rate: number; key: string; v: Voice | null; stopped: boolean; dop: number; ld: number; lt: number; next: number; loud: number; asked: boolean }
+interface Loop { id: string; r: Recipe; pos: THREE.Vector3 | null; vol: number; rate: number; key: string; v: Voice | null; stopped: boolean; dop: number; ld: number; lt: number; next: number; loud: number; asked: boolean; start?: number }
 interface Bed { l: Layer; vs: Voice[]; base: number; ph: number; asked: boolean; on: boolean; t0: number }
 
 export class Engine implements AudioEngine {
   ctx: BaseAudioContext | null = null; lib: Library; voices = new Set<Voice>(); hrtf = 0; ear = new THREE.Vector3(); now = 0;
   world!: GainNode; worldSend!: GainNode; dry!: GainNode; sfx!: GainNode; uiBus!: GainNode; musicBus!: GainNode; private duck!: GainNode; private master!: GainNode; private conv: { c: ConvolverNode; g: GainNode } | null = null; private space = ''; private musicFx!: GainNode;
-  private loops = new Set<Loop>(); private beds: Bed[] = []; private evs: { e: Event; t: number }[] = []; private amb: Ambience | null = null; private ambId: string | null = null; private env: EnvSpec | null = null; private energy = 0; private prog: { i: number; until: number; v: Voice | null; asked: boolean } | null = null; private vol = [0.8, 0.5]; private menu: MenuMusic | null = null; private wantMenu = false; private menuVoices = new Set<Voice>(); private shots = 0; private wind: Voice | null = null; private foot = 0; private lastVar = new Map<string, number>(); /** when each tune began: it starts at its beginning, and runs on while nobody hears it */ private began = new Map<string, number>(); private lastHear = 0; private quiet = false; private timer = 0; private lastUi = new Map<string, number>(); private updT = 0; private fwd = new THREE.Vector3(); private upv = new THREE.Vector3(); private live: boolean;
+  private loops = new Set<Loop>(); private beds: Bed[] = []; private evs: { e: Event; t: number }[] = []; private amb: Ambience | null = null; private ambId: string | null = null; private env: EnvSpec | null = null; private energy = 0; private prog: { i: number; until: number; v: Voice | null; asked: boolean } | null = null; private vol = [0.8, 0.5]; private menu: MenuMusic | null = null; private wantMenu = false; private menuTrack = false; private menuVoices = new Set<Voice>(); private shots = 0; private wind: Voice | null = null; private foot = 0; private lastVar = new Map<string, number>(); /** when each tune began: it starts at its beginning, and runs on while nobody hears it */ private began = new Map<string, number>(); private lastHear = 0; private quiet = false; private timer = 0; private lastUi = new Map<string, number>(); private updT = 0; private fwd = new THREE.Vector3(); private upv = new THREE.Vector3(); private live: boolean;
   constructor(o: { ctx?: BaseAudioContext; sync?: boolean } = {}) {
     this.lib = new Library(o.sync); this.live = !o.ctx; if (o.ctx) { this.ctx = o.ctx; this.graph(); return; }
     const go = () => { this.unlock(); if (this.ctx && this.ctx.state === 'running') for (const n of ['pointerdown', 'keydown', 'touchend']) removeEventListener(n, go, true); }; for (const n of ['pointerdown', 'keydown', 'touchend']) addEventListener(n, go, true);
@@ -75,9 +75,9 @@ export class Engine implements AudioEngine {
   }
   step(surface: string, gain: number) { if (!(SURFACES as string[]).includes(surface)) surface = 'asphalt'; this.foot = 1 - this.foot; this.tight(`step:${surface}#${this.variant(surface, STEP_VARIANTS)}`, this.sfx, gain * db(rand(-2.5, 1)), { rate: rand(0.94, 1.06) * (gain > 0.9 ? 1.04 : 1), pan: this.foot ? 0.07 : -0.07, wet: 0.22 }); }
   // ---------- world sounds ----------
-  play(id: string, pos?: THREE.Vector3, o: { volume?: number; loop?: boolean; rate?: number } = {}): SoundHandle {
+  play(id: string, pos?: THREE.Vector3, o: { volume?: number; loop?: boolean; rate?: number; start?: number } = {}): SoundHandle {
     const r = BANK[id]; if (!r) return { stop() {}, move() {} }; const vol = o.volume ?? 1, rate = o.rate ?? 1; if (!this.live || this.ctx) this.tick(); if (id === 'crowd-roar') this.energy = Math.max(this.energy, 1); else if (id === 'crowd-ooh') this.energy = Math.max(this.energy, 0.6);
-    if (o.loop) { const l: Loop = { id, r, pos: pos ? pos.clone() : null, vol, rate, key: `${id}#${Math.floor(Math.random() * (r.variants ?? 1))}`, v: null, stopped: false, dop: 1, ld: -1, lt: 0, next: this.now + (r.kind === 'shot' ? rand(0.3, r.gap?.[0] ?? 2) : 0), loud: 0, asked: false }; this.loops.add(l); return { stop: () => { if (l.stopped) return; l.stopped = true; this.loops.delete(l); l.v?.stop(0.3); l.v = null; }, move: p => { if (l.pos) l.pos.copy(p); else l.pos = p.clone(); if (r.kind === 'loop') l.v?.place(p); } }; }
+    if (o.loop) { const l: Loop = { id, r, pos: pos ? pos.clone() : null, vol, rate, key: `${id}#${Math.floor(Math.random() * (r.variants ?? 1))}`, v: null, stopped: false, dop: 1, ld: -1, lt: 0, next: this.now + (r.kind === 'shot' ? rand(0.3, r.gap?.[0] ?? 2) : 0), loud: 0, asked: false }; this.loops.add(l); if (o.start !== undefined) { this.began.delete(l.key); l.start = o.start; } return { time: () => { const s = l.v && !l.v.dead && this.lib.recorded(l.key) ? l.v.src.buffer : null; if (!s) return null; this.tick(); return this.tuneAt(l.key, this.now) % s.duration; }, stop: () => { if (l.stopped) return; l.stopped = true; this.loops.delete(l); l.v?.stop(0.3); l.v = null; }, move: p => { if (l.pos) l.pos.copy(p); else l.pos = p.clone(); if (r.kind === 'loop') l.v?.place(p); } }; }
     let v: Voice | null = null, off = false; const at = pos?.clone(), t0 = this.now; if (this.ctx) this.fire(id, r, at, vol, rate, x => { if (off || (this.live && this.now - t0 > 0.3)) return false; v = x(); return true; }); return { stop: () => { off = true; v?.stop(0.12); }, move: p => { at?.copy(p); v?.place(p); } };
   }
   private fire(id: string, r: Recipe, pos: THREE.Vector3 | undefined, vol: number, rate: number, go: (make: () => Voice | null) => boolean, vs?: number[], when?: number, bus = this.world) {
@@ -108,7 +108,7 @@ export class Engine implements AudioEngine {
     }
     const P = this.prog; if (P && a.programme) { const it = a.programme[P.i]; if (this.tuneBusy('party')) { P.v?.stop(2.5); P.v = null; P.until = Infinity; } else if (!P.v) { const s = this.lib.get(`${it.id}#0`); if (s === undefined) { if (!P.asked) { P.asked = true; this.lib.request(`${it.id}#0`, 7); } } else if (s) { P.v = new Voice(this, s, { bus: this.world, gain: db(it.db), loop: true, pan: 0.2, wet: 0.7, fadeIn: P.i ? 2.5 : 1.5 }); P.until = t + it.hold; P.asked = false; this.lib.request(`${a.programme[(P.i + 1) % a.programme.length].id}#0`, 1); } } else if (t > P.until) { P.v.stop(5); P.v = null; for (const b of it.bridge ?? []) { const p = this.ear.clone().add(new THREE.Vector3(rand(-12, 12), 0, -14)); this.fire(b, BANK[b], p, 0.7, 1, mk => { mk(); return true; }, [0]); } P.i = (P.i + 1) % a.programme.length; } }
   }
-  private tuneAt(key: string, t: number) { if (!this.began.has(key)) this.began.set(key, t); return t - this.began.get(key)!; }
+  private tuneAt(key: string, t: number, start = 0) { if (!this.began.has(key)) this.began.set(key, t - start); return t - this.began.get(key)!; }
   private pumpLoops(t: number) {
     const dt = t - this.updT; const live: Loop[] = []; for (const l of this.loops) {
       const d = l.pos ? l.pos.distanceTo(this.ear) : 0, ref = l.r.ref ?? 5; l.loud = l.r.db + 20 * Math.log10(Math.max(1e-4, l.vol) * (l.pos ? ref / Math.max(ref, d) : 1)); if (l.r.kind === 'shot') { if (t + AHEAD >= l.next) { l.next = t + pickR(l.r.gap ?? [4, 12]); if (l.loud > -66) this.fire(l.id, l.r, l.pos?.clone(), l.vol, l.rate, mk => { if (!l.stopped) l.v = mk(); return true; }); } continue; }
@@ -116,7 +116,7 @@ export class Engine implements AudioEngine {
     }
     live.sort((a, b) => b.loud + (b.v ? 3 : 0) - a.loud - (a.v ? 3 : 0)); const per = new Map<string, number>(); let n = 0; for (const l of live) {
       const k = per.get(l.id) ?? 0, ok = n < MAX_LOOPS && k < (l.r.cap ?? 4); if (!ok) { if (l.v) { l.v.stop(0.4); l.v = null; } continue; } n++; per.set(l.id, k + 1);
-      if (!l.v) { const s = this.lib.get(l.key); if (s === undefined) { if (!l.asked) { l.asked = true; this.lib.request(l.key, 6.5); } continue; } if (!s) continue; l.v = new Voice(this, s, { id: l.id, bus: this.world, gain: l.vol, loop: true, rate: l.rate, pos: l.pos ?? undefined, ref: l.r.ref, wet: (l.r.wet ?? 1) * 0.45, offset: l.r.tune ? this.tuneAt(l.key, t) % s.b.duration : rand(0, s.b.duration), fadeIn: 0.5 }); }
+      if (!l.v) { const s = this.lib.get(l.key); if (s === undefined) { if (!l.asked) { l.asked = true; this.lib.request(l.key, 6.5); } continue; } if (!s) continue; l.v = new Voice(this, s, { id: l.id, bus: this.world, gain: l.vol, loop: true, rate: l.rate, pos: l.pos ?? undefined, ref: l.r.ref, wet: (l.r.wet ?? 1) * 0.45, offset: l.r.tune ? this.tuneAt(l.key, t, l.start) % s.b.duration : rand(0, s.b.duration), fadeIn: 0.5 }); }
       else if (l.pos) { const v = l.v; v.lp?.frequency.setTargetAtTime(Voice.air(l.ld, l.r.ref ?? 5), t, 0.15); v.send?.gain.setTargetAtTime((l.r.wet ?? 1) * 0.45 * Math.min(2.2, 0.55 + (0.45 * l.ld) / (l.r.ref ?? 5)), t, 0.2); if (!l.r.tune) v.src.playbackRate.setTargetAtTime(l.rate * l.dop, t, 0.12); }
     }
   }
@@ -127,8 +127,13 @@ export class Engine implements AudioEngine {
   }
   // ---------- music ----------
   music(id: 'menu' | null) {
+    if (this.lib.recorded('menu#0')) return this.menuSong(id === 'menu');
     this.wantMenu = id === 'menu'; this.tick(); if (!this.ctx) { if (this.wantMenu) for (const k of MenuMusic.keys) this.lib.request(k, 4); return; } if (!this.wantMenu) { this.menu = null; for (const v of this.menuVoices) v.stop(1.6); this.menuVoices.clear(); return; } if (this.menu) return; if (!this.ambId) this.setSpace('studio');
     let left = MenuMusic.keys.length; const ready = () => { if (--left > 0 || !this.wantMenu || this.menu) return; this.tick(); this.menu = new MenuMusic(this.now + 0.25, (key, when, o) => { const s = this.lib.get(key); if (!s) { this.lib.request(key, 4); return; } const v = new Voice(this, s, { bus: this.musicBus, gain: o.gain, when, pan: o.pan, rate: o.rate, dur: o.dur && o.dur * (o.rate ?? 1) < s.b.duration ? o.dur * (o.rate ?? 1) : undefined, loop: false }); const f = this.musicFx; v.g.connect(f); this.menuVoices.add(v); for (const x of this.menuVoices) if (x.dead) this.menuVoices.delete(x); }); }; for (const k of MenuMusic.keys) this.lib.request(k, 4, ready);
+  }
+  private menuSong(on: boolean) {
+    this.wantMenu = on; this.tick(); if (!on) { this.menuTrack = false; for (const v of this.menuVoices) v.stop(1.6); this.menuVoices.clear(); return; } if (this.menuTrack) return;
+    this.menuTrack = !!this.ctx; this.lib.request('menu#0', 6, s => { if (!s) { this.menuTrack = false; if (this.wantMenu) this.music('menu'); /* unreadable: the generated piece */ return; } if (!this.ctx || !this.wantMenu || this.menuVoices.size) return; this.menuTrack = true; this.tick(); this.menuVoices.add(new Voice(this, s, { bus: this.musicBus, gain: 1, loop: true, fadeIn: 0.8 })); });
   }
   // ---------- listener ----------
   listener(cam: THREE.Camera, _dt: number) {

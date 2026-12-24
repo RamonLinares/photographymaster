@@ -4,6 +4,8 @@ export const CHAPTERS: Ch[] = ['ceremony', 'portraits', 'dinner', 'party'];
 /** length of one round of the chapter, and how long it stays before the day moves on by itself */
 export const LOOP: Record<Ch, number> = { ceremony: 50, portraits: 34, dinner: 112, party: 48 };
 export const STAY: Record<Ch, number> = { ceremony: 150, portraits: 136, dinner: 224, party: 240 };
+/** the concert's song (src/assets/music/band.m4a), in its own seconds: where the show joins it, the middle of every held note, the solo, where somebody sings */
+export const SONG = { length: 204.8, start: 36.9, beat: [0.4829, 0.15] as const, notes: [35.6, 39.9, 55.3, 61.2, 92.1, 94.2, 109.2, 115, 136.2, 155, 170.4, 176, 184.4], solo: [116.9, 123.2], sung: [[16, 62], [65.4, 116], [123.4, 137.4], [137.9, 147], [155, 177.2], [179.4, 186]] };
 /** what the planner can call next. `t` = where in the round it starts */
 export const PROGRAMME: { ch: Ch; t: number; name: string; say: string }[] = [
   { ch: 'ceremony', t: 0, name: 'Vows and rings', say: 'Vows and rings under the arch, west lawn. No flash until they have kissed, please.' },

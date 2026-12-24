@@ -61,7 +61,7 @@ Almost everything you see and hear is generated in code. The exceptions are the 
 - four people and 14 recorded movements from the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) library (MIT)
 - ground, plants, brick and sky from [Poly Haven](https://polyhaven.com) (CC0)
 
-The strings at the wedding are a recorded track. `node tools/add-music.mjs <file> <sound>` puts more of them in place of the generated music.
+The main menu, the wedding, the record shop and the busker play recorded tracks (`src/assets/music`, made with Suno). `node tools/add-music.mjs <file> <sound>` puts more of them in place of the generated music.
 
 Only the converted files are in `src/assets`. The `tools/convert-*.mjs` scripts make them from the originals. The licences are in `public/licenses.txt`, which ships with the build.
 

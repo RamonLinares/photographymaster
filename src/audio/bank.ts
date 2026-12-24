@@ -64,6 +64,7 @@ export const BANK: Record<string, Recipe> = {
   // event
   band: { kind: 'loop', db: -21, sr: R, ref: 10, len: 34, cap: 1, tune: 'party', make: T.band },
   dj: { kind: 'loop', db: -20, sr: R, ref: 11, len: 31, cap: 1, tune: 'party', make: T.house },
+  waltz: { kind: 'loop', db: -23, sr: R, ref: 8, len: 40, cap: 1, tune: 'party', make: T.strings },
   strings: { kind: 'loop', db: -23, sr: R, ref: 8, len: 40, cap: 1, tune: 'party', make: T.strings },
   speech: { kind: 'loop', db: -23, sr: LO, ref: 7, len: 6, cap: 2, make: (r, sr) => V.speech(r, sr, 21) },
   fireworks: { kind: 'shot', db: -17, sr: R, variants: 5, ref: 50, cap: 5, gap: [0.7, 3.2], make: N.fireworks },

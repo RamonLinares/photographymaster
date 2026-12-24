@@ -2,7 +2,7 @@
 import { render, type Rendered } from './bank.ts';
 /** recorded tracks take the place of the generated sound with the same name; see tools/add-music.mjs */
 const TRACKS = new Map(Object.entries(import.meta.glob<string>('../assets/music/*.m4a', { query: '?url', import: 'default', eager: true })).map(([p, url]) => [p.split('/').pop()!.replace('.m4a', '').replace(/^bed-/, 'bed:') + '#0', url]));
-/** decoded at 32 kHz: a three-minute track takes 24 MB instead of 36 */ const decode = async (url: string): Promise<Sample> => { const r = await fetch(url); if (!r.ok) throw new Error(url); return { b: await new OfflineAudioContext(1, 1, 32000).decodeAudioData(await r.arrayBuffer()), loop: true }; };
+/** decoded at 32 kHz: a three-minute track takes 24 MB instead of 36 */ const decode = async (url: string): Promise<Sample> => { const r = await fetch(url); if (!r.ok) throw new Error(url); return { b: await new OfflineAudioContext(2, 1, 32000).decodeAudioData(await r.arrayBuffer()), loop: true }; };
 export interface Sample { b: AudioBuffer; loop: boolean; cuts?: number[] }
 const toSample = (o: Rendered): Sample => { const b = new AudioBuffer({ length: o.ch[0].length, numberOfChannels: o.ch.length, sampleRate: o.sr }); o.ch.forEach((c, i) => b.copyToChannel(c as Float32Array<ArrayBuffer>, i)); return { b, loop: o.loop, cuts: o.cuts }; };
 const bytes = (s: Sample) => s.b.length * s.b.numberOfChannels * 4;
@@ -10,7 +10,7 @@ const bytes = (s: Sample) => s.b.length * s.b.numberOfChannels * 4;
 interface Slot { w: Worker; job: string }
 
 export class Library {
-  private cache = new Map<string, Sample | null>(); private want = new Map<string, number>(); private wait = new Map<string, ((s: Sample | null) => void)[]>(); private busy = new Set<string>(); private idle: Slot[] = []; private started = false; private ownThread = false; size = 0; limit = 80e6; rendered = 0;
+  private cache = new Map<string, Sample | null>(); private want = new Map<string, number>(); private wait = new Map<string, ((s: Sample | null) => void)[]>(); private busy = new Set<string>(); private idle: Slot[] = []; private started = false; private ownThread = false; size = 0; limit = 110e6; rendered = 0;
   /** sync: render on the calling thread at once (tests) */ constructor(private sync = false) {}
   private boot() {
     if (this.started) return; this.started = true; const n = (navigator.hardwareConcurrency ?? 4) >= 8 ? 2 : 1;
@@ -29,6 +29,7 @@ export class Library {
     const s = this.get(key); if (s !== undefined) { cb?.(s); return; } if (cb) { const l = this.wait.get(key); if (l) l.push(cb); else this.wait.set(key, [cb]); } if (this.busy.has(key)) return; const url = this.sync ? undefined : TRACKS.get(key); if (url) { this.busy.add(key); decode(url).then(x => this.store(key, x), () => { /* no file, no decoder: the generated one */ TRACKS.delete(key); this.busy.delete(key); this.request(key, priority); }); return; }
     this.want.set(key, Math.max(priority, this.want.get(key) ?? -1)); this.boot(); this.next();
   }
+  /** a recorded track, not a generated tune */ recorded(key: string) { return !this.sync && TRACKS.has(key); }
   /** drop queued work nobody waits for */ forget(minPriority: number) { for (const [k, p] of this.want) if (p < minPriority && !this.wait.has(k)) this.want.delete(k); }
   private next() {
     while (this.want.size && (this.idle.length || this.ownThread)) {

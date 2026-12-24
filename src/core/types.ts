@@ -125,7 +125,7 @@ export interface StageContext {
   progress(p: number, label: string): Promise<void>;
   /** live player position (read only) */ player: PlayerView;
   /** positional one-shot / loop sounds; safe no-op if audio is missing */
-  sound(id: string, pos?: THREE.Vector3, opts?: { volume?: number; loop?: boolean; rate?: number }): { stop(): void; move(p: THREE.Vector3): void };
+  sound(id: string, pos?: THREE.Vector3, opts?: { volume?: number; loop?: boolean; rate?: number; /** begin a tune here, in seconds */ start?: number }): { /** where a recorded track is, in seconds; null while it is not playing */ time?(): number | null; stop(): void; move(p: THREE.Vector3): void };
   toast(msg: string): void;
 }
 export interface PlayerView { position: THREE.Vector3; forward: THREE.Vector3; aiming: boolean; crouch: boolean; speed: number; /** 0..1 how noticeable, used by animals */ noise: number }
