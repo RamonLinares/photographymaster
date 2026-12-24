@@ -1,5 +1,8 @@
 /** Renders sounds in background workers, keeps AudioBuffers in a size-limited cache. */
 import { render, type Rendered } from './bank.ts';
+/** recorded tracks take the place of the generated sound with the same name; see tools/add-music.mjs */
+const TRACKS = new Map(Object.entries(import.meta.glob<string>('../assets/music/*.m4a', { query: '?url', import: 'default', eager: true })).map(([p, url]) => [p.split('/').pop()!.replace('.m4a', '').replace(/^bed-/, 'bed:') + '#0', url]));
+/** decoded at 32 kHz: a three-minute track takes 24 MB instead of 36 */ const decode = async (url: string): Promise<Sample> => { const r = await fetch(url); if (!r.ok) throw new Error(url); return { b: await new OfflineAudioContext(1, 1, 32000).decodeAudioData(await r.arrayBuffer()), loop: true }; };
 export interface Sample { b: AudioBuffer; loop: boolean; cuts?: number[] }
 const toSample = (o: Rendered): Sample => { const b = new AudioBuffer({ length: o.ch[0].length, numberOfChannels: o.ch.length, sampleRate: o.sr }); o.ch.forEach((c, i) => b.copyToChannel(c as Float32Array<ArrayBuffer>, i)); return { b, loop: o.loop, cuts: o.cuts }; };
 const bytes = (s: Sample) => s.b.length * s.b.numberOfChannels * 4;
@@ -23,7 +26,8 @@ export class Library {
   get(key: string): Sample | null | undefined { const s = this.cache.get(key); if (s !== undefined) { this.cache.delete(key); this.cache.set(key, s); return s; } if (this.sync) { const o = render(key); this.store(key, o ? toSample(o) : null); return this.cache.get(key); } return undefined; }
   /** queue rendering; higher priority first */
   request(key: string, priority = 0, cb?: (s: Sample | null) => void) {
-    const s = this.get(key); if (s !== undefined) { cb?.(s); return; } if (cb) { const l = this.wait.get(key); if (l) l.push(cb); else this.wait.set(key, [cb]); } if (!this.busy.has(key)) this.want.set(key, Math.max(priority, this.want.get(key) ?? -1)); this.boot(); this.next();
+    const s = this.get(key); if (s !== undefined) { cb?.(s); return; } if (cb) { const l = this.wait.get(key); if (l) l.push(cb); else this.wait.set(key, [cb]); } if (this.busy.has(key)) return; const url = this.sync ? undefined : TRACKS.get(key); if (url) { this.busy.add(key); decode(url).then(x => this.store(key, x), () => { /* no file, no decoder: the generated one */ TRACKS.delete(key); this.busy.delete(key); this.request(key, priority); }); return; }
+    this.want.set(key, Math.max(priority, this.want.get(key) ?? -1)); this.boot(); this.next();
   }
   /** drop queued work nobody waits for */ forget(minPriority: number) { for (const [k, p] of this.want) if (p < minPriority && !this.wait.has(k)) this.want.delete(k); }
   private next() {
