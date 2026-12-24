@@ -11,7 +11,7 @@ const S = { sports: [
   hipster: [{ id: 'hipster-ollie', at: [21.7, -23.9], lens: 'aurelle-14-24', focal: 20, sh: .001, act: 'ollie', wait: 'true', sub: 'skater', aim: [21.4, 1.2, -26.5], crouch: true }] };
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'], defaultViewport: { width: 960, height: 600 }, protocolTimeout: 300000 }); const kill = setTimeout(() => { console.log('TIMEOUT'); b.process()?.kill(); process.exit(2); }, 400000); let bad = 0;
 for (const st of stages) {
-  const p = await b.newPage(); p.on('pageerror', e => { bad++; console.log('ERR', e.message); }); await p.goto(`http://localhost:5199/?stage=${st}&q=low&mute`); await p.waitForFunction('window.__ready', { timeout: 120000, polling: 200 });
+  const p = await b.newPage(); p.on('pageerror', e => { bad++; console.log('ERR', e.message); }); await p.goto(`http://localhost:${process.env.PORT ?? 5199}/?stage=${st}&q=low&mute`); await p.waitForFunction('window.__ready', { timeout: 120000, polling: 200 });
   await p.evaluate(async off => {
     window.__manual = true; const g = window.__game, P = g.player, V = P.position.constructor; g.store.save = () => {}; g.store.addPhoto = async () => {}; g.store.data.settings.assist = off ? 'off' : 'some'; const L = (await import('/src/data/lenses.ts')).LENSES, C = await import('/src/data/cameras.ts'); g.setBody((C.BODIES ?? C.CAMERAS).find(x => x.af === 'eye-tracking')); let seed = 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     window.go = async c => {

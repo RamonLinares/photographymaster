@@ -3,7 +3,7 @@
  Loads the stage once (same GPU lock as tools/shot.mjs), then plays it through the public game API. Output: shots/event/ */
 import puppeteer from 'puppeteer-core'; import fs from 'node:fs'; import path from 'node:path'; import net from 'node:net'; import { spawn } from 'node:child_process';
 const args = process.argv.slice(2), opt = k => args.find(a => a.startsWith(k + '='))?.slice(k.length + 1), has = k => !args.filter(a => !a.includes('=')).length || args.includes(k); const only = opt('only')?.split(',');
-const root = path.resolve(import.meta.dirname, '..'), PORT = 5199, out = path.join(root, 'shots', 'event'); fs.mkdirSync(out, { recursive: true });
+const root = path.resolve(import.meta.dirname, '..'), PORT = +(process.env.PORT ?? 5199), out = path.join(root, 'shots', 'event'); fs.mkdirSync(out, { recursive: true });
 const up = () => new Promise(r => { const s = net.connect(PORT, 'localhost'); s.on('connect', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); });
 if (!(await up())) { spawn('npx', ['vite'], { cwd: root, detached: true, stdio: 'ignore' }).unref(); for (let i = 0; i < 40 && !(await up()); i++) await new Promise(r => setTimeout(r, 250)); }
 const LK = path.join(root, 'shots', '.locks'); fs.mkdirSync(LK, { recursive: true }); let lock = null; const t0 = Date.now();

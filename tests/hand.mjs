@@ -11,7 +11,7 @@ const PLAY = {
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'], defaultViewport: { width: 960, height: 600 }, protocolTimeout: 550000 }); const kill = setTimeout(() => { console.log('TIMEOUT'); b.process()?.kill(); process.exit(2); }, 560000); let bad = 0;
 for (const st of stages) {
   const c = PLAY[st], p = await b.newPage(); p.on('pageerror', e => { bad++; console.log('ERR', e.message); });
-  await p.goto(`http://localhost:5199/?stage=${st}&q=low&mute`); await p.waitForFunction('window.__ready||window.__error', { timeout: 120000, polling: 200 });
+  await p.goto(`http://localhost:${process.env.PORT ?? 5199}/?stage=${st}&q=low&mute`); await p.waitForFunction('window.__ready||window.__error', { timeout: 120000, polling: 200 });
   await p.evaluate(async (src, cfg) => {
     window.__manual = true; const g = window.__game; g.store.save = () => {}; g.store.addPhoto = async () => {}; const L = (await import('/src/data/lenses.ts')).LENSES; const C = await import('/src/data/cameras.ts'); const F = Object.fromEntries(Object.entries(src).map(([k, v]) => [k, (0, eval)(`(${v})`)]));
     const body = (C.BODIES ?? C.CAMERAS).find(x => x.af === 'eye-tracking'); g.setBody(body); const V = g.player.position.constructor; let seed = 7; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647, N = () => (R() + R() + R() - 1.5) / .75; const w = (x) => Math.atan2(Math.sin(x), Math.cos(x));

@@ -91,7 +91,7 @@ export interface PhotoMeta {
   mode: ExposureMode; /** ISO was locked by hand */ fixedIso?: boolean; look: string; /** kelvin */ wb?: number; w: number; h: number; focusDistance: number;
   /** stops over(+)/under(-) versus a correct exposure */ exposureError: number;
   clippedHigh: number; clippedLow: number; meanLuma: number; contrast: number; tilt: number; shakePx: number; /** camera pan during the exposure, px on a 1000px-high frame */ panPx?: number;
-  hits: SubjectHit[]; /** id of the subject the player focused on */ aim?: string; tripod?: boolean;
+  hits: SubjectHit[]; /** id of the subject the player focused on */ aim?: string; /** that subject was being followed */ locked?: boolean; tripod?: boolean;
 }
 export interface Photo { meta: PhotoMeta; score: PhotoScore; blob: Blob; thumb: string /* data url */ }
 
@@ -132,7 +132,7 @@ export interface PlayerView { position: THREE.Vector3; forward: THREE.Vector3; a
 export interface StageInstance {
   spawn: { x: number; z: number; yaw: number };
   env: EnvSpec;
-  /** terrain height; colliders handle walls */ groundHeight(x: number, z: number): number;
+  /** terrain height; colliders handle walls */ groundHeight(x: number, z: number): number; /** places the camera behind the photographer must not float into, such as a packed stand */ noCamera?(x: number, z: number): boolean;
   /** soft world limits (player is clamped) */ bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   surface?(x: number, z: number): 'asphalt' | 'grass' | 'wood' | 'gravel' | 'water' | 'snow' | 'sand' | 'tile';
   update(dt: number, t: number): void;

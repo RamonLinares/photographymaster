@@ -38,7 +38,7 @@ const VERB: Record<string, string> = { is: 'are', was: 'were', has: 'have', does
 /** subjects that come in the plural: "paper lanterns", "daisies by the path" */
 export const plural = (n: string) => { const w = n.split(/,| (?:by|on|in|at|from|with|under|of|over|across|reading|plating)\b/)[0].trim(); return /s$/.test(w) && !/(ss|us|is|’s|'s)$/.test(w); };
 /** a subject's label as it reads after "the" */
-export const noun = (label: string) => { const l = label.toLowerCase(), t = /, the (.+)$/.exec(l); return t ? t[1] : l === 'waiting for the bus' ? 'person at the bus stop' : l.replace(/^the /, ''); };
+export const noun = (label: string) => { if (/^(The )?[A-Z][a-z’']+( [A-Z][a-z’']+)+$/.test(label)) return label.replace(/^The /, ''); /* a name of its own keeps its capitals */ const l = label.toLowerCase(), t = /, the (.+)$/.exec(l); return t ? t[1] : l === 'waiting for the bus' ? 'person at the bus stop' : l.replace(/^the /, ''); };
 /** actions named by a verb */
 export const nounOf = (a: string) => ({ celebrate: 'celebration', photograph: 'shot', present: 'presentation', laugh: 'laugh', 'burst into flight': 'burst into flight', 'step into the light': 'step into the light' } as Record<string, string>)[a] ?? a;
 /** repairs sentences put together from labels: "the the falls is" becomes "the falls are" */
@@ -91,9 +91,9 @@ export function hasTag(m: PhotoMeta, tag: Tag, o: TagOpts = {}): CheckResult & {
   for (const h of hs) { const r = { ...judge(m, h, o, o.name ?? noun(h.label)), hit: h }; if (r.ok) return r; first ??= r; } return first!;
 }
 function judge(m: PhotoMeta, h: SubjectHit, o: TagOpts, n: string): CheckResult {
-  if (h.occlusion > (o.maxOcclusion ?? 0.6)) return no(`Something is blocking the ${n}. Take a step to the side for a clear view.`);
-  if (h.inFrame < (o.inFrame ?? 0.5) && h.inFrame > 0.6) return no(`The ${n} is a little too tight. Leave some room around it, on every side.`); if (h.inFrame < (o.inFrame ?? 0.5)) return no(`The ${n} is mostly cut off by the edge. Reframe so more of it fits.`);
-  if (o.minCoverage && h.coverage < o.minCoverage) return no(`The ${n} fills ${pct(h.coverage)} of the frame. Get closer or zoom in until it fills at least ${pct(o.minCoverage)}.`);
+  if (h.occlusion > (o.maxOcclusion ?? 0.6)) return no(o.maxDistance && h.distance > o.maxDistance * 1.5 ? `The ${n} is ${Math.round(h.distance)} m away, behind other things. Walk in to ${o.maxDistance} m or less.` : `Something is blocking the ${n}. Take a step to the side for a clear view.`);
+  if (h.inFrame < (o.inFrame ?? 0.5) && h.inFrame > 0.6) return no(`The ${n} is a little too tight. Leave some room around it, on every side.`); if (h.inFrame < (o.inFrame ?? 0.5)) return no(`The ${n} is mostly cut off by the edge. Zoom out or step back to show more.`);
+  if (o.minCoverage && h.coverage < o.minCoverage) return no(pct(h.coverage) === pct(o.minCoverage) ? `The ${n} is only just too small. Go a little closer or zoom in a touch.` : `The ${n} fills ${pct(h.coverage)} of the frame. Get closer or zoom in until it fills at least ${pct(o.minCoverage)}.`);
   if (o.maxCoverage && h.coverage > o.maxCoverage) return no(`The ${n} fills ${pct(h.coverage)} of the frame. Step back or go wider and let the place breathe (under ${pct(o.maxCoverage)}).`);
   if (o.minDistance && h.distance < o.minDistance) return no(`You are ${h.distance.toFixed(1)} m from the ${n}. Give it at least ${o.minDistance} m of space.`);
   if (o.maxDistance && h.distance > o.maxDistance) return no(`You are ${h.distance.toFixed(1)} m from the ${n}. Walk in to ${o.maxDistance} m or less.`);
@@ -118,7 +118,7 @@ export function count(m: PhotoMeta, tag: Tag, n: number, o: TagOpts = {}): Check
 export function action(m: PhotoMeta, name: string | string[] | RegExp, min = 0.6, tag?: Tag): CheckResult & { hit?: SubjectHit } {
   const t = (a: string) => name instanceof RegExp ? name.test(a) : list(name).includes(a); const label = name instanceof RegExp ? 'the action' : `the ${nounOf(nice(name))}`;
   const hs = m.hits.filter(h => h.action && t(h.action) && h.occlusion < 0.7 && h.inFrame > 0.4 && (!tag || matches(h, tag))).sort((a, b) => b.actionIntensity - a.actionIntensity); const h = hs[0];
-  if (!h && tag && m.hits.some(q => q.action && t(q.action) && q.occlusion < 0.7 && q.coverage > 0.004)) return no(`Right moment, wrong person: this one asks for the ${nice(tag)}.`);
+  if (!h && tag && m.hits.some(q => q.action && t(q.action) && q.occlusion < 0.7 && q.coverage > 0.004)) return no(`Somebody else in the picture is doing that. This one asks for the ${nice(tag)}.`);
   if (!h) return { ...no(`${cap(label)} isn't happening in this frame. Watch the rhythm and wait for it.`), hit: tag ? withTag(m, tag)[0] : undefined /* the other checks still talk about who is in the picture */ }; if (h.actionIntensity < min) return { ...no(`Close! ${cap(label)} was not at its peak. ${(h.trend ?? 0) > 0.004 ? 'You pressed a little too early: wait a beat.' : (h.trend ?? 0) < -0.004 ? 'You pressed a little too late: go earlier next time.' : 'Watch the rhythm and try again.'}`), hit: h };
   return { ...ok(`You caught ${label} at its peak.`), hit: h };
 }
@@ -128,8 +128,8 @@ const mainOf = (m: PhotoMeta, tag?: Tag) => tag ? best(m, tag) : m.hits.find(h =
 /** Subject sharp, background streaking. */
 export function panning(m: PhotoMeta, tag?: Tag, minSweep = 12): CheckResult {
   const h = mainOf(m, tag); if (!h) return no('Panning needs a moving subject. Find one and follow it.'); if (m.shutter < 1 / 200) return no(`${fmtShutter(m.shutter)} freezes everything. For a pan, try 1/60 or 1/30 s and follow the subject.`); if (m.shutter > 0.6) return no(`${fmtShutter(m.shutter)} is too long to hold a pan. Try 1/30 s.`);
-  const sweep = m.panPx ?? panSweep(m, h); if (sweep < 5) return no(STILL);
-  if (h.motionPx > panSlack(sweep)) return no(`The ${noun(h.label)} smeared by ${Math.round(h.motionPx)} px. Tap Shift to lock on and let the view turn along, or match its speed and keep moving after the click.`);
+  const sweep = m.panPx ?? panSweep(m, h); if (sweep < 5) return no(m.locked ? `You are locked on, but the ${noun(h.label)} hardly moved across the picture. Wait until it passes you from side to side.` : STILL);
+  if (h.motionPx > panSlack(sweep)) return no(`The ${noun(h.label)} smeared by ${Math.round(h.motionPx)} px. ${m.locked ? 'You are locked on, so take a few more: most frames of a pan fail.' : 'Tap Shift to lock on and let the view turn along, or match its speed and keep moving after the click.'}`);
   return sweep >= minSweep ? ok('A proper pan: sharp subject, streaking background.') : no(`Good swing, but ${fmtShutter(m.shutter)} was too short to streak the background. Slow down to ${fmtShutter(Math.min(1 / 8, m.shutter * Math.max(1.6, minSweep * 1.2 / sweep)))}, or get closer.`);
 }
 /** Fast enough shutter AND the subject shows no motion. */
