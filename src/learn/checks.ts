@@ -16,7 +16,7 @@
  * `kind`-only checks: pass `kind:person` style tags ('kind:animal') to match SubjectHit.kind.
  */
 import type { PhotoMeta, PhotoScore, SubjectHit } from '../core/types';
-import { cameraById } from '../data/cameras';
+import { cameraById } from '../data/cameras'; import { LENSES } from '../data/lenses'; import { widest } from '../core/exposure';
 export interface CheckResult { ok: boolean; why: string; /** every single condition, for the tick list */ parts?: Tick[] }
 export interface Tick { ok: boolean; why: string }
 export type Tag = string | string[];
@@ -138,9 +138,11 @@ export function longExposure(m: PhotoMeta, min = 0.5, maxShake = 6): CheckResult
 /** Shutter between two limits, inclusive. */
 export const shutterBetween = (m: PhotoMeta, fast: number, slow: number): CheckResult => m.shutter < fast * 0.94 ? no(`${fmtShutter(m.shutter)} is too fast here. Try between ${fmtShutter(slow)} and ${fmtShutter(fast)}.`) : m.shutter > slow * 1.06 ? no(`${fmtShutter(m.shutter)} is too slow here. Try between ${fmtShutter(slow)} and ${fmtShutter(fast)}.`) : ok(`${fmtShutter(m.shutter)} was the right call.`);
 export const apertureAtMost = (m: PhotoMeta, n: number): CheckResult => m.aperture <= n * 1.04 ? ok(`f/${+m.aperture.toFixed(1)} did its job.`) : no(`f/${+m.aperture.toFixed(1)} is too closed for this. Open up to f/${n} or wider.`);
-export const apertureAtLeast = (m: PhotoMeta, n: number): CheckResult => m.aperture >= n * 0.96 ? ok(`f/${+m.aperture.toFixed(1)} did its job.`) : no(`f/${+m.aperture.toFixed(1)} is too open for this. Close down to f/${n} or beyond.`);
+export const apertureAtLeast = (m: PhotoMeta, n: number): CheckResult => m.aperture >= n * 0.96 ? ok(`f/${+m.aperture.toFixed(1)} did its job.`) : no(`f/${+m.aperture.toFixed(1)} is too open for this. Set f/${n} or a higher number.`);
 /** Real background separation (works for any sensor): distant background blurred by >= px. */
-export function shallow(m: PhotoMeta, px = 16): CheckResult { const b = backgroundBlurPx(m); return b >= px ? ok('The background melts away beautifully.') : no(`The background is still busy at f/${+m.aperture.toFixed(1)}. Open the aperture, use a longer lens, or get closer to your subject.`); }
+/** nothing left to open on this lens at this zoom */
+const wideOpen = (m: PhotoMeta) => { const l = LENSES.find(q => q.id === m.lensId); return !!l && m.aperture <= widest(l, m.focal) * 1.04; };
+export function shallow(m: PhotoMeta, px = 16): CheckResult { const b = backgroundBlurPx(m); return b >= px ? ok('The background melts away beautifully.') : no(`The background is still busy at f/${+m.aperture.toFixed(1)}. ${wideOpen(m) ? 'This lens opens no further: use one with a lower f-number or a longer one, or get closer to your subject.' : 'Set a lower f-number, use a longer lens, or get closer to your subject.'}`); }
 /** Everything from `near` metres to the horizon acceptably sharp. */
 export function deep(m: PhotoMeta, near = 3): CheckResult {
   const d = depthOfField(m); if (d.far !== Infinity) return no(`Sharpness ends about ${d.far < 10 ? d.far.toFixed(1) : Math.round(d.far)} m away. Use a higher f-number, zoom out, or focus on something about ${d.hyperfocal.toFixed(1)} m away.`);

@@ -71,6 +71,21 @@ body:not([data-screen=play]) .moments{display:none}
 .ticks{display:grid;gap:.3rem;list-style:none}.ticks li{display:grid;grid-template-columns:15px 1fr;gap:.4rem;line-height:1.32}.ticks .ic{margin-top:.12rem}.ticks .y .ic{color:var(--isod)}.ticks .n .ic{color:var(--red)}.ticks .y{color:var(--ink2)}.ticks .n{font-weight:600}
 .sc-m{font-weight:600;color:var(--ink2);border-top:1px solid var(--rule);padding-top:.35rem}.slip .ticks{margin-top:.25rem;font-size:.9rem}#ui .slip-l{margin-top:.55rem;font-weight:600;font-size:.86rem;color:var(--ink2)}#ui .slip-g{margin-top:.5rem;padding-top:.45rem;border-top:1px solid var(--rule);font-size:.88rem}
 .vmini>b{display:block;color:#fff;margin-bottom:.25rem}.vmini>span{font-weight:400}.vmini .ticks{font-size:.84rem}.vmini .ticks .n .ic{color:#ff7a5c}.vmini .ticks .y .ic{color:var(--iso)}.vmini .ticks .y{color:#aeb6b4}.vmini .ticks span{display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
-.aiming .hint-a{display:none}.cp-g{display:grid;margin-bottom:.5rem;text-align:left;width:100%;padding:.55rem .75rem;background:var(--red);color:#fff;border-radius:3px}.cp-g[hidden]{display:none}.cam-p .cp-g small,.cam-p .cp-g strong{color:#fff}.hud:not(.aiming) .shotcard .ticks{display:none}
+.aiming .hint-a{display:none}.cp-g{display:grid;margin-bottom:.5rem;text-align:left;width:100%;padding:.55rem .75rem;background:var(--red);color:#fff;border-radius:3px}.cp-g[hidden]{display:none}.cam-p .cp-g small,.cam-p .cp-g strong{color:#fff}.hud:not(.aiming) .shotcard .ticks,.hud:not(.aiming) .shotcard .sc-m{display:none}
 
 .vmini>small{display:block;font-weight:400;color:#aeb6b4;margin-bottom:.3rem}
+
+/* simple viewfinder: words instead of numbers, plus only the settings the player controls */
+.vf-say{display:none}.vs{display:flex;gap:.4rem;align-items:center;white-space:nowrap;font-size:1.02rem}.vs.ok .ic{color:var(--iso)}.vs.mid .ic{color:var(--ap)}.vs.no .ic{color:#ff7a5c}
+.vs-more{all:unset;position:absolute;right:1rem;top:calc(var(--fy) + .1rem);display:flex;gap:.45rem;align-items:center;white-space:nowrap;font-size:.86rem;color:#d5d9d8;cursor:pointer;pointer-events:auto}
+.simple .vf-say{position:absolute;left:var(--fx);width:var(--fw);top:calc(var(--fy) + var(--fh) + .55rem);display:flex;justify-content:center;gap:2.2rem}
+.simple .vf-top>div:first-child>span:not(.vt-kit),.simple .vt-r,.simple .vb-m,.simple .vf-bot .vp:not(.mine),.simple .dials li:not(:nth-child(2)):not(:nth-child(3)):not(:nth-child(6)){display:none}
+.simple .vf-bot{top:calc(var(--fy) + var(--fh) + 2.1rem);display:flex;justify-content:center;gap:2rem}.simple .vf-bot .vp{grid-auto-flow:column;gap:.45rem;align-items:baseline;min-height:0;padding:0;border:0}.simple .vf-bot .vp b{font-size:1.12rem}.simple .vf-bot .vp-h{margin:0}
+.hud.panel .vs-more{visibility:hidden}
+@media (max-aspect-ratio:95/100){.simple .vf-say{left:.6rem;width:calc(100vw - 1.2rem);gap:.3rem;flex-direction:column;align-items:center}.simple .vf-bot{top:calc(var(--fy) + var(--fh) + 4rem)}.vs-more{top:calc(var(--fy) + var(--fh) + 7.4rem);right:auto;left:.8rem}}
+@media (max-height:480px) and (min-aspect-ratio:95/100){.vs{font-size:.8rem}.simple .vf-say{top:calc(var(--fy) + var(--fh) + .2rem);gap:1rem}.simple .vf-bot{top:calc(var(--fy) + var(--fh) + 1.35rem)}.vs-more{display:none}}
+/* what the two keys do, while only one number is in the player's hands */
+.simple .one .vp.mine::after{font-size:.8rem;font-weight:500;color:#d5d9d8}.simple .one .vp.ap.mine::after{content:"Q blurs more, E keeps more sharp"}.simple .one .vp.ss.mine::after{content:"Z shows movement, X freezes it"}
+/* messages must not cover the picture: beside it, bottom left */
+@media (min-aspect-ratio:95/100) and (min-height:481px){.toasts.side{align-items:flex-start;justify-content:flex-end;padding:0 0 5.2rem 1rem}.toasts.side .toast{max-width:calc(var(--fx) - 1.6rem);text-align:left;font-size:.86rem;padding:.5rem .65rem}}
+.vp.idle{opacity:.35}

@@ -21,6 +21,8 @@ export class UI {
   save() { try { localStorage.setItem(LK, JSON.stringify(this.local)); } catch { /* private mode */ } }
   get reduced() { return this.game.store.data.settings.reducedMotion; }
   get inStage() { return !!this.game.stage; }
+  get simple() { return (this.game.store.data.settings.finder ?? 'simple') === 'simple'; }
+  setFinder(v: 'simple' | 'full') { this.game.store.data.settings.finder = v; this.game.store.save(); this.game.audio?.ui('click'); }
   applySettings() { const s = this.game.store.data.settings, p = this.game.player; p.sens = s.sensitivity; p.invertY = s.invertY; p.steer = s.walk !== 'side'; this.game.input.pointer = s.pointer ?? 'auto'; this.game.input.swipes ||= !!this.local.swipes; this.game.audio?.setVolume(s.volume, s.music); document.documentElement.style.fontSize = `${16 * s.textScale}px`; document.documentElement.classList.toggle('reduced', s.reducedMotion); document.documentElement.classList.toggle('bigtext', s.textScale > 1.1); }
   sfx(id: 'click' | 'hover' | 'back' | 'dial' | 'success') { this.game.audio?.ui(id); }
   /** open a screen; reset = forget where we came from */
@@ -48,7 +50,7 @@ export class UI {
   /** large, short celebration that never blocks input */
   private queue: HTMLElement[] = []; private busy = false;
   moment(o: { title: string; sub: string; note?: string; icon?: string; ms?: number }) { this.queue.push(Object.assign(h('div', { class: 'moment' }, h('div', { class: 'moment-ic' }, icon(o.icon ?? 'check', 30)), h('div', null, h('p', { class: 'moment-sub' }, o.sub), h('p', { class: 'moment-title' }, o.title), o.note && h('p', { class: 'moment-note' }, o.note))), { ms: o.ms ?? 4200 })); this.next(); }
-  private next() { if (this.busy) return; const el = this.queue.shift() as (HTMLElement & { ms: number }) | undefined; if (!el) return; this.busy = true; this.moments.append(el); setTimeout(() => el.classList.add('out'), el.ms); setTimeout(() => { el.remove(); this.busy = false; this.next(); }, el.ms + 350); }
+  private next() { if (this.busy || !this.queue.length) return; /* never over the picture: the card beside it already says the mission is passed */ if (this.game.state === 'playing' && this.game.player.aiming) { this.busy = true; setTimeout(() => { this.busy = false; this.next(); }, 400); return; } const el = this.queue.shift() as (HTMLElement & { ms: number }) | undefined; if (!el) return; this.busy = true; this.moments.append(el); setTimeout(() => el.classList.add('out'), el.ms); setTimeout(() => { el.remove(); this.busy = false; this.next(); }, el.ms + 350); }
   article(id?: string) { return this.articles.find(a => a.id === id); }
   /** recommended settings of a mission, applied to the current camera */
   applyRecommended(m: Mission) {

@@ -71,6 +71,7 @@ The tests drive the installed Google Chrome and need the dev server running.
 | `node tests/fps.mjs all` | Frame rate and loading time |
 | `node tests/leak.mjs street` | Memory after repeated visits |
 | `node tests/task.mjs` | Mission guidance: tick lists, lens warnings, comparing photos |
+| `node tests/finder.mjs` | Simple and full viewfinder, also on phones |
 | `node tests/ease.mjs` | Climbing, lens swap, blur help, football cues, too early or too late |
 | `node tests/heading.mjs` | Walking: turning, sidestepping, finding a way round |
 | `node tests/learn.mjs` | Scoring, articles, cameras and lenses |
