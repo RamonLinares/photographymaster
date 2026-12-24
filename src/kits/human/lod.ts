@@ -32,7 +32,7 @@ const ghost = () => { if (!ghostM) { ghostM = new THREE.MeshBasicMaterial({ colo
 const cam = { p: new THREE.Vector3(), k: 1, set: false }, REF = Math.tan(20 * Math.PI / 180), W = new THREE.Vector3(), I = new THREE.Matrix4();
 /** Call once per frame, before the humans update. fov = vertical degrees (after zoom), so a long lens always gets the full model. */
 export function setLodCamera(pos: THREE.Vector3, fov: number) { cam.p.copy(pos); cam.k = Math.tan(fov * Math.PI / 360) / REF; cam.set = true; }
-export interface LodOpts { /** metres, at a 40 degree vertical fov, up to which the full model is drawn (12) */ near?: number; /** metres (same scale) after which the merged body stops casting a shadow (70) */ far?: number }
+export interface LodOpts { /** metres, at a 40 degree vertical fov, up to which the full model is drawn (12) */ near?: number; /** metres (same scale) after which the merged body stops casting a shadow (70) */ far?: number; /** a photographed person gets the light body too: it throws the shadow from `own` metres on and takes over beyond `near` */ scan?: boolean; /** metres up to which the full model throws its own shadow (0.4 of near) */ own?: number }
 export interface LodState { /** 'full' | 'merged' */ level: 'full' | 'merged'; mesh: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material>; triangles: number }
 const states = new WeakMap<Human, LodState>(); export const lodState = (h: Human) => states.get(h);
 /** builds the merged body; make(o) creates the low donor (passed in to avoid a module cycle) */
@@ -41,7 +41,7 @@ export function attachLod(h: Human, donor: Human, o: LodOpts): Human {
   const m = new THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material>(g, ghost()); m.name = 'lod-merged'; m.bindMode = THREE.DetachedBindMode; m.bind(full[0].skeleton, I); m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7); m.raycast = () => { }; m.receiveShadow = true; inner.add(m); const casts = full.map(f => f.castShadow); let mode = -1; const st: LodState = { level: 'full', mesh: m, triangles: g0.idx.length / 3 }; states.set(h, st);
   // 0 close: full model and its own shadow; 1 near: full model, merged shadow; 2 merged; 3 merged, no shadow
   const apply = (q: number) => { if (q === mode) return; mode = q; full.forEach((f, i) => { f.visible = q < 2; f.castShadow = q === 0 && casts[i]; }); m.visible = q > 0; m.material = q < 2 ? ghost() : solid(); m.castShadow = q === 1 || q === 2; st.level = q < 2 ? 'full' : 'merged'; };
-  const pick = () => { if (!cam.set) return apply(0); W.setFromMatrixPosition(h.root.matrixWorld); if (h.root.parent) { W.copy(h.root.position); h.root.parent.localToWorld(W); } const d = W.distanceTo(cam.p) * cam.k, L = [near * 0.4, near, far]; let q = 3; for (let i = 0; i < 3; i++) if (d < L[i] * (mode <= i && mode >= 0 ? 1.08 : 1)) { q = i; break; } apply(q); };
+  const pick = () => { if (!cam.set) return apply(0); W.setFromMatrixPosition(h.root.matrixWorld); if (h.root.parent) { W.copy(h.root.position); h.root.parent.localToWorld(W); } const d = W.distanceTo(cam.p) * cam.k, L = [o.own ?? near * 0.4, near, far]; let q = 3; for (let i = 0; i < 3; i++) if (d < L[i] * (mode <= i && mode >= 0 ? 1.08 : 1)) { q = i; break; } apply(q); };
   const up = h.update.bind(h), dis = h.dispose.bind(h); h.update = dt => { up(dt); pick(); }; h.dispose = () => { g.dispose(); dis(); }; pick(); return h;
 }
 export type { HumanOpts };
