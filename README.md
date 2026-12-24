@@ -56,7 +56,12 @@ The full list is under About in the main menu.
 
 ## For developers
 
-Everything you see and hear is generated in code. There are no model, texture, sound or font files. The only pictures are the eight stage photos in the menus, taken inside the game; `tools/stagephoto.mjs` replaces them.
+Almost everything you see and hear is generated in code. The exceptions are the eight stage photos in the menus, taken inside the game (`tools/stagephoto.mjs` replaces them), and the wedding stage, which is a trial with photographed material:
+
+- four people and 14 recorded movements from the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) library (MIT)
+- ground, plants, brick and sky from [Poly Haven](https://polyhaven.com) (CC0)
+
+Only the converted files are in `src/assets`. The `tools/convert-*.mjs` scripts make them from the originals. The licences are in `public/licenses.txt`, which ships with the build.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the project fits together, and its rules
 - [docs/STAGE_GUIDE.md](docs/STAGE_GUIDE.md): how to build a stage

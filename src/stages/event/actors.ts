@@ -1,16 +1,16 @@
 /** People on rails: every pose is a function of the time in the running round, so the planner can jump to any point of the programme. */
-import * as THREE from 'three'; import { autoLod, CLIPS, createHuman, setLodCamera, type ClipName, type Expression, type Human, type HumanOpts } from '../../kits/human'; import { ground } from './world';
+import * as THREE from 'three'; import { autoLod, CLIPS, createHuman, moveFor, setLodCamera, type ClipName, type Expression, type Human, type HumanOpts } from '../../kits/human'; import { ground } from './world';
 export interface Key { t: number; x?: number; z?: number; /** facing when standing */ yaw?: number; clip?: ClipName; /** clip used to walk to the next key */ go?: ClipName; phase?: number; speed?: number; ex?: Expression; w?: number; look?: (() => THREE.Vector3 | null) | null; lift?: number; hide?: boolean }
 type Full = Required<Omit<Key, 'look' | 'phase' | 'ex' | 'w'>> & Pick<Key, 'look' | 'phase' | 'ex' | 'w'>;
 const v = new THREE.Vector3(); const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Track {
-  keys: Full[] = []; i = -1; x = 0; z = 0; yaw = 0; vel = new THREE.Vector3(); private mode = ''; private y = 0;
+  keys: Full[] = []; i = -1; x = 0; z = 0; yaw = 0; vel = new THREE.Vector3(); static n = 0; private mode = ''; private y = 0; /** which of two ways to stand */ v = Track.n++;
   constructor(public h: Human, keys: Key[], public loop: number) { let p: Full = { t: 0, x: 0, z: 0, yaw: 0, clip: 'idle', go: 'walk', speed: 1, lift: 0, hide: false }; for (const k of keys) { p = { ...p, phase: undefined, ...k } as Full; this.keys.push(p); } }
   update(lt: number, dt: number, snap = false) {
     const K = this.keys, n = K.length, h = this.h; let i = 0; while (i < n - 1 && K[i + 1].t <= lt) i++; const a = K[i], b = K[(i + 1) % n], T = (i + 1 < n ? b.t : this.loop + b.t) - a.t; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), walk = d > 0.12 && T > 0.01 && T < 60 && !b.hide && !a.hide; const f = walk ? Math.min(1, (lt - a.t) / T) : 0; this.x = a.x + dx * f; this.z = a.z + dz * f; const sp = walk ? d / T : 0; this.vel.set(walk ? dx / T : 0, 0, walk ? dz / T : 0);
     // small steps (stepping in for a kiss, getting up) are glides, not walks
     const real = walk && sp > 0.3; const want = real ? Math.atan2(-dx, -dz) : a.yaw; const e = turn(want - this.yaw); this.yaw = snap ? want : this.yaw + e * (1 - Math.exp(-dt * 5)); const y = ground(this.x, this.z) + (a.lift + (b.lift - a.lift) * f); this.y = snap ? y : this.y + (y - this.y) * Math.min(1, dt * 9);
-    if (i !== this.i || snap) { this.i = i; const c = real ? a.go : a.clip, m = c + real + sp.toFixed(2); if (m !== this.mode || a.phase !== undefined || snap) { this.mode = m; const s = real ? sp / ((CLIPS[c].v ?? 1.35) * h.height / 1.75) : a.speed; h.setClip(c, { fade: snap ? 0 : 0.4, speed: s, phase: a.phase }); } h.setExpression(a.ex ?? 'neutral', a.w ?? 0.8); }
+    if (i !== this.i || snap) { this.i = i; const c = real ? a.go : moveFor(a.clip, h.sex, this.v) ?? a.clip, m = c + real + sp.toFixed(2); if (m !== this.mode || a.phase !== undefined || snap) { this.mode = m; const s = real ? sp / ((CLIPS[c].v ?? 1.35) * h.height / 1.75) : a.speed; h.setClip(c, { fade: snap ? 0 : 0.4, speed: s, phase: a.phase }); } h.setExpression(a.ex ?? 'neutral', a.w ?? 0.8); }
     h.lookAt(a.look?.() ?? null); h.root.visible = !a.hide; h.root.position.set(this.x, this.y, this.z); h.root.rotation.y = this.yaw;
   }
 }
