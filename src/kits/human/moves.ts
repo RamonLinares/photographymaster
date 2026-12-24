@@ -1,9 +1,9 @@
 /** Recorded movements (Microsoft Rocketbox, MIT; see tools/convert-moves.mjs) as ordinary clips: `mc_f_talk`, `mc_m_idle`, ... They are pose channels, so they blend with every other clip, hold and look. */
-import { CLIPS } from './clips'; import { AL, AN, HP, LL, LN, setArm, type Pose } from './pose';
+import { grab } from '../../core/grab'; import { CLIPS } from './clips'; import { AL, AN, HP, LL, LN, setArm, type Pose } from './pose';
 export type MoveName = 'idle' | 'idle2' | 'laugh' | 'clap' | 'cheer' | 'talk' | 'listen'; let done: Promise<void> | null = null; let there = false;
 const LIKE: Record<MoveName, 'idle' | 'laugh' | 'clap' | 'cheer' | 'talk' | 'listen'> = { idle: 'idle', idle2: 'idle', laugh: 'laugh', clap: 'clap', cheer: 'cheer', talk: 'talk', listen: 'listen' };
 export const loadMoves = () => done ??= (async () => {
-  const r = await fetch(new URL('../../assets/people/moves.bin', import.meta.url).href); if (!r.ok) throw new Error('moves.bin is missing'); const buf = await r.arrayBuffer(), len = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as { fps: number; clips: [string, number, number, number][] };
+  const buf = await grab(new URL('../../assets/people/moves.bin', import.meta.url).href), len = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as { fps: number; clips: [string, number, number, number][] };
   for (const [name, n, w, off] of h.clips) { const d = new Int16Array(buf, 4 + len + off * 2, n * w), kind = name.slice(5) as MoveName, K = 1 / 8000, row = new Float32Array(w);
     CLIPS[name as `mc_f_${MoveName}`] = { dur: n / h.fps, energy: CLIPS[LIKE[kind]].energy, stand: true, fn: (p: Pose, ph) => {
       const x = (ph - Math.floor(ph)) * n, i = Math.floor(x) % n, f = x - Math.floor(x), f2 = f * f, f3 = f2 * f, a = ((i + n - 1) % n) * w, b = i * w, c = ((i + 1) % n) * w, e = ((i + 2) % n) * w; const A = (-f3 + 2 * f2 - f) / 2, B = (3 * f3 - 5 * f2 + 2) / 2, C = (-3 * f3 + 4 * f2 + f) / 2, D = (f3 - f2) / 2; for (let q = 0; q < w; q++) row[q] = (d[a + q] * A + d[b + q] * B + d[c + q] * C + d[e + q] * D) * K;

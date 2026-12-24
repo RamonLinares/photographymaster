@@ -1,5 +1,5 @@
 /** UI shell: one screen at a time on top of the game canvas, a back stack, focus handling, toasts and moments. */
-import { gearGap, rankLenses } from './gearlogic';
+import { gearGap, missionEv, rankLenses } from './gearlogic';
 import type { Game } from '../core/game'; import type { GameState } from '../core/events'; import type { Article, Mission, Photo, StageId } from '../core/types';
 import { h, btn, focusables, icon, moveFocus, trap, clear } from './dom';
 export type ScreenName = 'title' | 'about' | 'stages' | 'gear' | 'loading' | 'pause' | 'journal' | 'help' | 'review' | 'gallery' | 'academy' | 'settings';
@@ -56,7 +56,7 @@ export class UI {
   applyRecommended(m: Mission) {
     const r = m.recommended, g = this.game, s = g.gear.settings; if (!r) { this.toast('This mission works with any settings'); return; } let swapped = ''; if (gearGap(m, g.gear.body, g.gear.lens)) { const fit = g.stageDef && rankLenses(g.stageDef.id, g.gear.body).map(x => x.lens).filter(x => !gearGap(m, g.gear.body, x)).sort((a, b) => +(b.fMax > b.fMin) - +(a.fMax > a.fMin))[0]; if (fit) { g.setLens(fit); swapped = fit.name; } } const l = g.gear.lens; const mid = (a: [number, number]) => Math.sqrt(Math.max(1e-6, a[0]) * Math.max(1e-6, a[1])); const notes: string[] = [];
     if (r.focal) { const lo = Math.max(r.focal[0], l.fMin), hi = Math.min(r.focal[1], l.fMax); if (lo <= hi) g.setSetting('focal', Math.sqrt(lo * hi)); else { g.setSetting('focal', r.focal[0] > l.fMax ? l.fMax : l.fMin); notes.push(`this lens stops at ${Math.round(r.focal[0] > l.fMax ? l.fMax : l.fMin)} mm, ${Math.round(r.focal[0])} to ${Math.round(r.focal[1])} mm is better`); } }
-    const modes = g.gear.body.modes; const want = r.aperture && r.shutter ? 'M' : r.shutter ? 'S' : r.aperture ? 'A' : s.mode; if (modes.includes(want)) g.setSetting('mode', want); else if (want !== s.mode) notes.push('this camera sets exposure by itself'); if (r.aperture) g.setSetting('aperture', mid(r.aperture)); if (r.shutter) g.setSetting('shutter', mid(r.shutter)); if (r.shutter) g.setSetting('burst', r.shutter[1] <= 1 / 500); if (want === 'M' && !g.gear.body.film) g.setSetting('autoIso', true); g.setSetting('ev', 0);
+    const modes = g.gear.body.modes; const want = r.aperture && r.shutter ? 'M' : r.shutter ? 'S' : r.aperture ? 'A' : s.mode; if (modes.includes(want)) g.setSetting('mode', want); else if (want !== s.mode) notes.push('this camera sets exposure by itself'); if (r.aperture) g.setSetting('aperture', mid(r.aperture)); if (r.shutter) g.setSetting('shutter', mid(r.shutter)); if (r.shutter) g.setSetting('burst', r.shutter[1] <= 1 / 500); if (want === 'M' && !g.gear.body.film) g.setSetting('autoIso', true); g.setSetting('ev', missionEv(m));
     this.toast(notes.length ? `Settings applied, but ${notes.join(' and ')}.` : swapped ? `The ${swapped} is on the camera, and the settings are done.` : 'Recommended settings applied', notes.length ? 'warn' : 'good');
   }
   photoUrl(p: Photo) { return URL.createObjectURL(p.blob); }

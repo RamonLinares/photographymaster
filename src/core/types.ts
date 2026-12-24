@@ -84,7 +84,7 @@ export interface SubjectHit {
 }
 export interface ScorePart { key: 'subject' | 'focus' | 'exposure' | 'composition' | 'moment' | 'light' | 'technique'; label: string; score: number; weight: number; comment: string; tip?: string }
 export interface PhotoScore { total: number; stars: number; parts: ScorePart[]; headline: string; critique: string; badges: string[]; missions: string[]; /** how the photo did against one mission, condition by condition */ task?: MissionTry }
-export interface MissionTry { id: string; title: string; ok: boolean; /** not the player's current mission, but this photo comes close */ other?: boolean; parts: { ok: boolean; why: string }[] }
+export interface MissionTry { id: string; title: string; ok: boolean; /** not the player's current mission, but this photo comes close */ other?: boolean; /** further missions the same photo passed */ also?: string[]; parts: { ok: boolean; why: string }[] }
 export interface PhotoMeta {
   id: string; stage: StageId; takenAt: number; bodyId: string; lensId: string;
   bodyName: string; lensName: string; focal: number; focalEq: number; aperture: number; shutter: number; iso: number; ev: number;
@@ -101,7 +101,7 @@ export interface Mission {
   /** shown progressively if the player asks for help */ hints: [string, string, string];
   /** teaching point, 1-2 sentences */ lesson: string;
   /** learning article id */ article?: string;
-  recommended?: { focal?: [number, number]; aperture?: [number, number]; shutter?: [number, number] };
+  recommended?: { focal?: [number, number]; aperture?: [number, number]; shutter?: [number, number]; /** Brightness, in stops; read from the last hint when missing */ ev?: number };
   xp: number;
   /** pure evaluation on photo metadata; returns pass + one-line reason */
   check(m: PhotoMeta, s: PhotoScore): { ok: boolean; why: string; parts?: { ok: boolean; why: string }[] };

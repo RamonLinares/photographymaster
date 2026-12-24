@@ -16,7 +16,9 @@
  * `kind`-only checks: pass `kind:person` style tags ('kind:animal') to match SubjectHit.kind.
  */
 import type { PhotoMeta, PhotoScore, SubjectHit } from '../core/types';
-import { cameraById } from '../data/cameras'; import { LENSES } from '../data/lenses'; import { widest } from '../core/exposure';
+import { cameraById } from '../data/cameras'; import { LENSES } from '../data/lenses'; import { APERTURES, SHUTTERS, snap, widest } from '../core/exposure';
+/** numbers as they stand on the camera */ export const fNo = (n: number) => { const s = snap(APERTURES, n); return `f/${s >= 10 ? Math.round(s) : +s.toFixed(1)}`; };
+const mm = (m: PhotoMeta) => { const l = LENSES.find(q => q.id === m.lensId), k = m.focalEq / m.focal; return l ? { lo: l.fMin * k, hi: l.fMax * k } : { lo: 0, hi: 1e4 }; };
 export interface CheckResult { ok: boolean; why: string; /** every single condition, for the tick list */ parts?: Tick[] }
 export interface Tick { ok: boolean; why: string }
 export type Tag = string | string[];
@@ -31,7 +33,7 @@ export interface TagOpts {
   /** minimum facing (1 = looking into the lens) */ facing?: number; minDistance?: number; maxDistance?: number;
   /** friendly name for messages, default the hit's label or the tag */ name?: string;
 }
-/** shutter speed in words: '1/250 s', '2 s' */ export const fmtShutter = (t: number) => t >= 0.3 ? `${+t.toFixed(1)} s` : `1/${Math.round(1 / t)} s`;
+/** shutter speed in words: '1/250 s', '2 s' */ export const fmtShutter = (t: number) => t >= 0.3 ? `${+t.toFixed(1)} s` : `1/${Math.round(1 / snap(SHUTTERS, t))} s`;
 const VERB: Record<string, string> = { is: 'are', was: 'were', has: 'have', does: 'do' };
 /** subjects that come in the plural: "paper lanterns", "daisies by the path" */
 export const plural = (n: string) => { const w = n.split(/,| (?:by|on|in|at|from|with|under|of|over|across|reading|plating)\b/)[0].trim(); return /s$/.test(w) && !/(ss|us|is|’s|'s)$/.test(w); };
@@ -141,19 +143,19 @@ export function longExposure(m: PhotoMeta, min = 0.5, maxShake = 6): CheckResult
 }
 /** Shutter between two limits, inclusive. */
 export const shutterBetween = (m: PhotoMeta, fast: number, slow: number): CheckResult => m.shutter < fast * 0.94 ? no(`${fmtShutter(m.shutter)} is too fast here. Try between ${fmtShutter(slow)} and ${fmtShutter(fast)}.`) : m.shutter > slow * 1.06 ? no(`${fmtShutter(m.shutter)} is too slow here. Try between ${fmtShutter(slow)} and ${fmtShutter(fast)}.`) : ok(`${fmtShutter(m.shutter)} was the right call.`);
-export const apertureAtMost = (m: PhotoMeta, n: number): CheckResult => m.aperture <= n * 1.04 ? ok(`f/${+m.aperture.toFixed(1)} did its job.`) : no(`f/${+m.aperture.toFixed(1)} is too closed for this. Open up to f/${n} or wider.`);
-export const apertureAtLeast = (m: PhotoMeta, n: number): CheckResult => m.aperture >= n * 0.96 ? ok(`f/${+m.aperture.toFixed(1)} did its job.`) : no(`f/${+m.aperture.toFixed(1)} is too open for this. Set f/${n} or a higher number.`);
+export const apertureAtMost = (m: PhotoMeta, n: number): CheckResult => m.aperture <= n * 1.04 ? ok(`${fNo(m.aperture)} did its job.`) : no(`${fNo(m.aperture)} is too closed for this. Open up to f/${n} or wider.`);
+export const apertureAtLeast = (m: PhotoMeta, n: number): CheckResult => m.aperture >= n * 0.96 ? ok(`${fNo(m.aperture)} did its job.`) : no(`${fNo(m.aperture)} is too open for this. Set f/${n} or a higher number.`);
 /** Real background separation (works for any sensor): distant background blurred by >= px. */
 /** nothing left to open on this lens at this zoom */
 const wideOpen = (m: PhotoMeta) => { const l = LENSES.find(q => q.id === m.lensId); return !!l && m.aperture <= widest(l, m.focal) * 1.04; };
-export function shallow(m: PhotoMeta, px = 16): CheckResult { const b = backgroundBlurPx(m); return b >= px ? ok('The background melts away beautifully.') : no(`The background is still busy at f/${+m.aperture.toFixed(1)}. ${wideOpen(m) ? 'This lens opens no further: use one with a lower f-number or a longer one, or get closer to your subject.' : 'Set a lower f-number, use a longer lens, or get closer to your subject.'}`); }
+export function shallow(m: PhotoMeta, px = 16): CheckResult { const b = backgroundBlurPx(m); return b >= px ? ok('The background melts away beautifully.') : no(`The background is still busy at ${fNo(m.aperture)}. ${wideOpen(m) ? 'This lens opens no further: use one with a lower f-number or a longer one, or get closer to your subject.' : 'Set a lower f-number, use a longer lens, or get closer to your subject.'}`); }
 /** Everything from `near` metres to the horizon acceptably sharp. */
 export function deep(m: PhotoMeta, near = 3): CheckResult {
   const d = depthOfField(m); if (d.far !== Infinity) return no(`Sharpness ends about ${d.far < 10 ? d.far.toFixed(1) : Math.round(d.far)} m away. Use a higher f-number, zoom out, or focus on something about ${d.hyperfocal.toFixed(1)} m away.`);
   return d.near <= near ? ok('Sharp from your feet to the horizon.') : no(`Sharpness only starts at ${d.near.toFixed(1)} m. Use a higher f-number, or focus on something about ${d.hyperfocal.toFixed(1)} m away.`);
 }
-export const wide = (m: PhotoMeta, max = 35): CheckResult => m.focalEq <= max + 0.8 ? ok(`${Math.round(m.focalEq)}mm takes in the whole scene.`) : no(`You are at ${Math.round(m.focalEq)}mm equivalent. Go to ${max}mm or wider and step in.`);
-export const tele = (m: PhotoMeta, min = 85): CheckResult => m.focalEq >= min * 0.97 ? ok(`${Math.round(m.focalEq)}mm brought it close.`) : no(`You are at ${Math.round(m.focalEq)}mm equivalent. Use ${min}mm or longer.`);
+export const wide = (m: PhotoMeta, max = 35): CheckResult => m.focalEq <= max + 0.8 ? ok(`${Math.round(m.focalEq)}mm takes in the whole scene.`) : no(`You are at ${Math.round(m.focalEq)}mm equivalent. ${mm(m).lo > max + 1 ? `This lens goes no wider than ${Math.round(mm(m).lo)}mm: press G and take a wider one (${max}mm or less).` : `Go to ${max}mm or wider and step in.`}`);
+export const tele = (m: PhotoMeta, min = 85): CheckResult => m.focalEq >= min * 0.97 ? ok(`${Math.round(m.focalEq)}mm brought it close.`) : no(`You are at ${Math.round(m.focalEq)}mm equivalent. ${mm(m).hi < min * 0.97 ? `This lens ends at ${Math.round(mm(m).hi)}mm: press G and take a longer one (${min}mm or more).` : `Use ${min}mm or longer.`}`);
 /** Close-up: focused near with the subject large, or a true magnification >= minMag. */
 export function macro(m: PhotoMeta, minMag = 0.15, tag?: Tag): CheckResult {
   const mag = m.focal / Math.max(EPS, m.focusDistance * 1000 - m.focal) * (24 / Math.min(sensorHeight(m), 1e3)); const h = mainOf(m, tag); if (!h) return no('Find something small to fill the frame with.');

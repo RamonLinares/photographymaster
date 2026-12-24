@@ -1,8 +1,8 @@
 /** Photo critique. Pure and deterministic: the same PhotoMeta always gives the same score and words. All part scores are 0..100. */
 import type { PhotoMeta, PhotoScore, ScorePart, StageId, SubjectHit } from '../core/types';
 import { noiseAmount, snap, SHUTTERS } from '../core/exposure';
-import { cameraById } from '../data/cameras';
-import { agree, noun, nounOf, fmtShutter, FAST, anchor, backgroundBlurPx, depthOfField, isFlowing, isSilhouette, panSweep, thirdsDistance, type HitX, type MetaX } from './checks';
+import { cameraById } from '../data/cameras'; import { LENSES } from '../data/lenses';
+import { fNo, agree, noun, nounOf, fmtShutter, FAST, anchor, backgroundBlurPx, depthOfField, isFlowing, isSilhouette, panSweep, thirdsDistance, type HitX, type MetaX } from './checks';
 
 type Key = ScorePart['key'];
 interface Genre { w: Record<Key, number>; /** ideal coverage of the main subject */ cov: [number, number]; /** how bad outside it is, 0..1 */ strict: number; /** moment score when nothing happens */ still: number; /** Dutch tilt accepted */ dutch: boolean; small: boolean; tip: string }
@@ -24,7 +24,8 @@ const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; 
 const DYNAMIC = /kick|header|dive|jump|leap|sprint|run|gallop|slide|skat|ollie|fly|flap|take|splash|attack|strike|pounce|shake|throw|toss|flip|cheer|celebrat|hose|dribbl|wok|pour|drum|hunt|land/i;
 /** some subjects report the angle they are seen from instead of an action */ const ANGLE = /overhead|three.quarter|eye.level|flat.?lay/i;
 const living = (h: SubjectHit) => h.kind === 'person' || h.kind === 'animal';
-const f1 = (n: number) => `f/${+n.toFixed(1)}`; const px = (n: number) => `${Math.max(1, Math.round(n))} px`; const has = (h: SubjectHit, ...t: string[]) => h.tags.some(x => t.includes(x));
+const f1 = fNo; const px = (n: number) => `${Math.max(1, Math.round(n))} px`; const has = (h: SubjectHit, ...t: string[]) => h.tags.some(x => t.includes(x));
+/** how much further this lens can zoom in */ const reach = (m: PhotoMeta) => { const l = LENSES.find(q => q.id === m.lensId); return l ? l.fMax / m.focal : 1; };
 const faster = (t: number, f: number) => { const L = [1 / 60, 1 / 125, 1 / 250, 1 / 500, 1 / 1000, 1 / 2000, 1 / 4000, 1 / 8000]; return fmtShutter(L.find(x => x <= t / f * 1.1) ?? 1 / 8000); };
 
 /** The subject the picture is about: interesting, large, visible, near the middle, and preferably the one in focus. */
@@ -52,7 +53,7 @@ export function scorePhoto(m: PhotoMeta): PhotoScore {
     const c = h.coverage, [lo, hi] = g.cov; let s = c < lo ? 100 - g.strict * curve(lo / c, [[1, 0], [2, 22], [4, 48], [10, 80], [40, 100]]) * (g.small ? 0.8 : 1) : c > hi ? 100 - g.strict * curve(c / hi, [[1, 0], [1.5, 18], [2.5, 40]]) : 100;
     s = s * (0.62 + 0.38 * Math.min(1, h.interest * 1.15)) - h.occlusion * 90 - (portrait ? 0 : Math.max(0, 0.75 - h.inFrame) * 50); if (h.kind === 'person' && h.facing > 0 && (h.focusX < 0 || h.focusX > 1 || h.focusY < 0 || h.focusY > 1)) s -= 32; if (living(h) && h.facing < -0.45) s -= m.stage === 'street' ? 10 : 32;
     if (h.occlusion > 0.3) add('subject', s, pick('s1', [`Something covers part of the ${n}. One step sideways would have cleared it.`, `The ${n} is partly hidden. Viewpoint is free: move your feet before you press.`]), 'Check the edges of your subject for things in front of it.');
-    else if (c < lo * 0.6) add('subject', s, pick('s2', [`The ${n} covers only ${(c * 100).toFixed(1)}% of the frame and gets lost.`, `At ${Math.round(h.distance)} m and ${Math.round(m.focalEq)}mm, the ${n} is a detail, not a subject.`, `I had to look for the ${n}. Make it easier for the viewer.`]), h.distance > 15 ? `Try around ${Math.round(Math.min(600, m.focalEq * Math.sqrt(lo * 1.6 / c)) / 10) * 10}mm, or walk closer.` : 'Walk in. Two big steps often do more than a zoom.');
+    else if (c < lo * 0.6) add('subject', s, pick('s2', [`The ${n} covers only ${(c * 100).toFixed(1)}% of the frame and gets lost.`, `At ${Math.round(h.distance)} m and ${Math.round(m.focalEq)}mm, the ${n} is a detail, not a subject.`, `I had to look for the ${n}. Make it easier for the viewer.`]), h.distance > 15 ? (reach(m) > 1.15 ? `Try around ${Math.round(m.focalEq * Math.min(reach(m), Math.sqrt(lo * 1.6 / c)) / 10) * 10}mm, or walk closer.` : 'Your lens is at its longest: walk closer, or take a longer one (G).') : 'Walk in. Two big steps often do more than a zoom.');
     else if (living(h) && h.facing < -0.45) add('subject', s, pick('s3', [`We only see the back of the ${n}, so there is nobody to connect with.`, `The ${n} is turned away. Faces carry pictures.`]), 'Work your way round to the front, or wait for the head to turn.');
     else if (c > hi * 1.25) add('subject', s, pick('s4', [`The ${n} is squeezed into the frame. A little air would help.`, `You are very tight on the ${n}; the place disappears.`]), 'Go a touch wider, or step back once.');
     else add('subject', s, pick('s5', [`It is clear at once that this is about the ${n}.`, c > 0.12 && h.inFrame > 0.9 ? `The ${n} owns the frame. No explanation needed.` : `The ${n} is easy to find, and that is half the work.`, `Good subject, good size: the ${n} reads even as a thumbnail.`]));

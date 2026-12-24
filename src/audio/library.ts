@@ -1,8 +1,8 @@
 /** Renders sounds in background workers, keeps AudioBuffers in a size-limited cache. */
-import { render, type Rendered } from './bank.ts';
+import { grab } from '../core/grab'; import { render, type Rendered } from './bank.ts';
 /** recorded tracks take the place of the generated sound with the same name; see tools/add-music.mjs */
 const TRACKS = new Map(Object.entries(import.meta.glob<string>('../assets/music/*.m4a', { query: '?url', import: 'default', eager: true })).map(([p, url]) => [p.split('/').pop()!.replace('.m4a', '').replace(/^bed-/, 'bed:') + '#0', url]));
-/** decoded at 32 kHz: a three-minute track takes 24 MB instead of 36 */ const decode = async (url: string): Promise<Sample> => { const r = await fetch(url); if (!r.ok) throw new Error(url); return { b: await new OfflineAudioContext(2, 1, 32000).decodeAudioData(await r.arrayBuffer()), loop: true }; };
+/** decoded at 32 kHz: a three-minute track takes 24 MB instead of 36 */ const decode = async (url: string): Promise<Sample> => { const buf = await grab(url); return { b: await new OfflineAudioContext(2, 1, 32000).decodeAudioData(buf), loop: true }; };
 export interface Sample { b: AudioBuffer; loop: boolean; cuts?: number[] }
 const toSample = (o: Rendered): Sample => { const b = new AudioBuffer({ length: o.ch[0].length, numberOfChannels: o.ch.length, sampleRate: o.sr }); o.ch.forEach((c, i) => b.copyToChannel(c as Float32Array<ArrayBuffer>, i)); return { b, loop: o.loop, cuts: o.cuts }; };
 const bytes = (s: Sample) => s.b.length * s.b.numberOfChannels * 4;
