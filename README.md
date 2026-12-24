@@ -58,7 +58,7 @@ The full list is under About in the main menu.
 
 Almost everything you see and hear is generated in code. The exceptions are the eight stage photos in the menus, taken inside the game (`tools/stagephoto.mjs` replaces them), and the wedding stage, which is a trial with photographed material:
 
-- four people and 14 recorded movements from the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) library (MIT)
+- 22 people (everybody close enough to photograph; the crowd further back is generated) and 14 recorded movements from the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) library (MIT)
 - ground, plants, brick and sky from [Poly Haven](https://polyhaven.com) (CC0)
 
 The main menu, the wedding, the record shop and the busker play recorded tracks (`src/assets/music`, made with Suno). `node tools/add-music.mjs <file> <sound>` puts more of them in place of the generated music.
