@@ -112,7 +112,7 @@ export function sharp(m: PhotoMeta, h: SubjectHit | undefined, max = 5, name?: s
 /** At least n subjects with the tag, reasonably visible. */
 export function count(m: PhotoMeta, tag: Tag, n: number, o: TagOpts = {}): CheckResult {
   const c = withTag(m, tag).filter(h => judge(m, h, { inFrame: 0.6, minCoverage: 0.001, ...o }, '').ok).length;
-  return c >= n ? ok(`${c} in one frame, nicely gathered.`) : no(c ? `I count ${c} clear ${nice(tag)}${c > 1 ? ' subjects' : ''}; this one needs ${n}. Step back or wait for them to come together.` : `I can't see a clear ${nice(tag)} yet. You need ${n} in one frame.`);
+  return c >= n ? ok(`${c} of them together in one picture.`) : no(c ? `I count ${c} clear ${nice(tag)}${c > 1 ? ' subjects' : ''}; this one needs ${n}. Step back or wait for them to come together.` : `I can't see a clear ${nice(tag)} yet. You need ${n} in one frame.`);
 }
 /** A subject (optionally limited by tag) is doing `name` with intensity >= min. name may be a RegExp or a list. */
 export function action(m: PhotoMeta, name: string | string[] | RegExp, min = 0.6, tag?: Tag): CheckResult & { hit?: SubjectHit } {
@@ -154,8 +154,8 @@ export function deep(m: PhotoMeta, near = 3): CheckResult {
   const d = depthOfField(m); if (d.far !== Infinity) return no(`Sharpness ends about ${d.far < 10 ? d.far.toFixed(1) : Math.round(d.far)} m away. Use a higher f-number, zoom out, or focus on something about ${d.hyperfocal.toFixed(1)} m away.`);
   return d.near <= near ? ok('Sharp from your feet to the horizon.') : no(`Sharpness only starts at ${d.near.toFixed(1)} m. Use a higher f-number, or focus on something about ${d.hyperfocal.toFixed(1)} m away.`);
 }
-export const wide = (m: PhotoMeta, max = 35): CheckResult => m.focalEq <= max + 0.8 ? ok(`${Math.round(m.focalEq)}mm takes in the whole scene.`) : no(`You are at ${Math.round(m.focalEq)}mm equivalent. ${mm(m).lo > max + 1 ? `This lens goes no wider than ${Math.round(mm(m).lo)}mm: press G and take a wider one (${max}mm or less).` : `Go to ${max}mm or wider and step in.`}`);
-export const tele = (m: PhotoMeta, min = 85): CheckResult => m.focalEq >= min * 0.97 ? ok(`${Math.round(m.focalEq)}mm brought it close.`) : no(`You are at ${Math.round(m.focalEq)}mm equivalent. ${mm(m).hi < min * 0.97 ? `This lens ends at ${Math.round(mm(m).hi)}mm: press G and take a longer one (${min}mm or more).` : `Use ${min}mm or longer.`}`);
+export const wide = (m: PhotoMeta, max = 35): CheckResult => m.focalEq <= max + 0.8 ? ok(`${Math.round(m.focalEq)}mm takes in the whole scene.`) : no(`You are at ${Math.round(m.focalEq)} mm. ${mm(m).lo > max + 1 ? `This lens goes no wider than ${Math.round(mm(m).lo)}mm: press G and take a wider one (${max}mm or less).` : `Go to ${max}mm or wider and step in.`}`);
+export const tele = (m: PhotoMeta, min = 85): CheckResult => m.focalEq >= min * 0.97 ? ok(`${Math.round(m.focalEq)}mm brought it close.`) : no(`You are at ${Math.round(m.focalEq)} mm. ${mm(m).hi < min * 0.97 ? `This lens ends at ${Math.round(mm(m).hi)}mm: press G and take a longer one (${min}mm or more).` : `Use ${min}mm or longer.`}`);
 /** Close-up: focused near with the subject large, or a true magnification >= minMag. */
 export function macro(m: PhotoMeta, minMag = 0.15, tag?: Tag): CheckResult {
   const mag = m.focal / Math.max(EPS, m.focusDistance * 1000 - m.focal) * (24 / Math.min(sensorHeight(m), 1e3)); const h = mainOf(m, tag); if (!h) return no('Find something small to fill the frame with.');
@@ -166,7 +166,7 @@ export const lookIs = (m: PhotoMeta, ids: string[], name: string): CheckResult =
 export const mono = (m: PhotoMeta) => lookIs(m, ['mono', 'press400'], 'black and white');
 
 // ---------- light & exposure ----------
-export function exposureOk(m: PhotoMeta, tol = 0.8): CheckResult { const e = m.exposureError; return e > tol ? no(`It is about ${e.toFixed(1)} stops too bright. Use a faster shutter, a smaller aperture or a lower ISO.`) : e < -tol ? no(`It is about ${(-e).toFixed(1)} stops too dark. Slow the shutter, open up, or raise ISO.`) : m.clippedHigh > 0.2 ? no(`${pct(m.clippedHigh)} of the frame is pure white. Turn Brightness down a little (comma key).`) : ok('Exposure is on the money.'); }
+export function exposureOk(m: PhotoMeta, tol = 0.8): CheckResult { const e = m.exposureError; return e > tol ? no(`It is about ${e.toFixed(1)} stops too bright. Use a faster shutter, a smaller aperture or a lower ISO.`) : e < -tol ? no(`It is about ${(-e).toFixed(1)} stops too dark. Slow the shutter, open up, or raise ISO.`) : m.clippedHigh > 0.2 ? no(`${pct(m.clippedHigh)} of the frame is pure white. Turn Brightness down a little (comma key).`) : ok('The brightness is right.'); }
 /** Dark subject against a brighter background. Tag optional. */
 export function silhouette(m: PhotoMeta, tag?: Tag): CheckResult {
   const h = mainOf(m, tag); if (!h || tag && !matches(h, tag)) return no(`I can't find ${tag ? `the ${nice(tag)}` : 'a shape'} against the light.`);
