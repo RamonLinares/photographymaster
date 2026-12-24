@@ -1,5 +1,6 @@
 /** Uber-material + Builder: a whole prop (wood + metal + printed labels...) becomes ONE draw call per bucket.
  *  Per-vertex attributes carry colour, roughness, metalness, micro-surface layer, clearcoat, translucency, emission. */
+import { layered, numberPieces } from '../layer';
 import * as THREE from 'three';
 import { L, TILE, detailArray, decalPage, type Label } from './detail';
 import type { G, V3 } from './geo';
@@ -85,7 +86,7 @@ export class Builder {
     for (let q = 0; q < g.i.length; q += 3) { if (det < 0) b.i.push(base + g.i[q], base + g.i[q + 2], base + g.i[q + 1]); else b.i.push(base + g.i[q], base + g.i[q + 1], base + g.i[q + 2]); } return this;
   }
   get tris() { let n = 0; for (const b of this.bufs.values()) n += b.i.length / 3; return n; }
-  static geometry(b: Buf): THREE.BufferGeometry { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(b.n), 3)); const uv = new THREE.BufferAttribute(new Float32Array(b.u), 2); g.setAttribute('aUv', uv); const c = new Uint16Array(b.c.length); for (let i = 0; i < c.length; i++) c[i] = Math.max(0, Math.min(65535, Math.round(b.c[i] * 65535))); g.setAttribute('color', new THREE.BufferAttribute(c, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(new Uint8Array(b.a), 4, true)); g.setAttribute('aMat2', new THREE.BufferAttribute(new Uint8Array(b.b), 4, true)); g.setIndex(b.p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(b.i), 1) : new THREE.BufferAttribute(new Uint16Array(b.i), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }
+  static geometry(b: Buf): THREE.BufferGeometry { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(b.n), 3)); const uv = new THREE.BufferAttribute(new Float32Array(b.u), 2); g.setAttribute('aUv', uv); const c = new Uint16Array(b.c.length); for (let i = 0; i < c.length; i++) c[i] = Math.max(0, Math.min(65535, Math.round(b.c[i] * 65535))); g.setAttribute('color', new THREE.BufferAttribute(c, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(new Uint8Array(b.a), 4, true)); g.setAttribute('aMat2', new THREE.BufferAttribute(new Uint8Array(b.b), 4, true)); g.setIndex(b.p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(b.i), 1) : new THREE.BufferAttribute(new Uint16Array(b.i), 1)); numberPieces(g); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }
   /** gloss=true forces everything into the physical material (one draw call for mixed clearcoat objects) */
   build(name: string, o: { lit?: boolean; allGloss?: boolean; shadow?: boolean } = {}): THREE.Group {
     const root = new THREE.Group(); root.name = name; const B = this.bufs;
@@ -94,7 +95,7 @@ export class Builder {
     if (o.allGloss) for (const k of [...B.keys()]) if (k.startsWith('std')) fold(k, k.replace('std', 'gloss'));
     for (const k of ['std', 'gloss', 'glass']) { const lbs = [...B.keys()].filter(q => q.startsWith(k + '#')); if (lbs.length) fold(k, lbs[0]); }
     const lights: THREE.Mesh[] = [];
-    for (const [k, b] of B) { const kind = k.split(/[#:]/)[0] as Bucket; const g = Builder.geometry(b); const on = o.lit !== false; const m = new THREE.Mesh(g, kind === 'light' ? lightMat(b.m.c, b.m.i ?? 10, on) : uber(kind, b.page)); m.name = k; m.castShadow = o.shadow !== false && kind !== 'glass' && kind !== 'light'; m.receiveShadow = kind !== 'glass'; if (kind === 'glass') m.renderOrder = 2; if (kind === 'light') { m.userData.light = [b.m.c, b.m.i ?? 10]; m.userData.group = b.m.group; lights.push(m); } root.add(m); }
+    for (const [k, b] of B) { const kind = k.split(/[#:]/)[0] as Bucket; const g = Builder.geometry(b); const on = o.lit !== false; const m = new THREE.Mesh(g, kind === 'light' ? lightMat(b.m.c, b.m.i ?? 10, on) : layered(uber(kind, b.page))); m.name = k; m.castShadow = o.shadow !== false && kind !== 'glass' && kind !== 'light'; m.receiveShadow = kind !== 'glass'; if (kind === 'glass') m.renderOrder = 2; if (kind === 'light') { m.userData.light = [b.m.c, b.m.i ?? 10]; m.userData.group = b.m.group; lights.push(m); } root.add(m); }
     root.userData.lights = lights; root.userData.setLit = (v: boolean, grp?: string) => { for (const l of lights) if (!grp || l.userData.group === grp) l.material = lightMat(l.userData.light[0], l.userData.light[1], v); }; return root;
   }
 }

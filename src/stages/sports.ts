@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { StageDef, Subject } from '../core/types';
 import { createSky } from '../kits/sky'; import { prewarmMaterials } from '../kits/materials'; import { lods, stats } from './sports/proxy'; import { prop } from '../kits/props'; import { humanSubject } from '../kits/human';
-import { loadScans } from '../kits/human'; import { createBowl } from './sports/bowl'; import { createStands } from './sports/crowd'; import { createColours, TIFO } from './sports/tifo'; import { createPeople, FRONT, PEOPLE_CAST } from './sports/people'; import { MATCH_CAST, Match, type MatchEvent } from './sports/match'; import { MISSIONS } from './sports/missions';
+import { loadScans } from '../kits/human'; import { createBowl } from './sports/bowl'; import { createStands, STAND_CAST } from './sports/crowd'; import { createColours, TIFO } from './sports/tifo'; import { createPeople, FRONT, PEOPLE_CAST } from './sports/people'; import { MATCH_CAST, Match, type MatchEvent } from './sports/match'; import { MISSIONS } from './sports/missions';
 import { adAtlas, adU, createPitch, FloodShadows, Goal, LIGHTS, netMaterial } from './sports/pitch';
 import { Blades } from './sports/grass'; import { Breath, createFlares, createHaze, Spray } from './sports/fx'; import { kneeSlide, strike } from './sports/poses';
 import { BALL_R, bowlD, DECK, GANTRY, GANTRY_H, GANTRY_Z, GOAL_H, GOAL_W, groundAt, HL, HW, inTunnel, IX, IZ, LINE_X, LINE_Z, STAIR, TUNNEL } from './sports/layout';
@@ -19,8 +19,8 @@ const def: StageDef = {
     { const l = new THREE.PointLight(0xfff1dc, 130, 15, 1.6); l.position.set(-21.5, 5.2, 38.6); scene.add(l); } // the camera light the broadcaster keeps on the front row
     adU.tAds.value = adAtlas(); const pitch = createPitch(); scene.add(pitch);
     await ctx.progress(0.18, 'Pouring forty thousand seats'); const bowl = createBowl(ctx); scene.add(bowl.group);
-    await ctx.progress(0.34, 'Letting the supporters in'); const stands = createStands(ctx, FRONT.map(([x, z]) => ({ x, z, r: 0.62 }))); scene.add(stands.group); const colours = createColours(ctx.rng.fork('colours')); scene.add(colours.group);
-    await ctx.progress(0.55, 'Naming the line-ups'); await loadScans([...new Set([...MATCH_CAST, ...PEOPLE_CAST])]); const team = new THREE.Group(); team.name = 'teams'; scene.add(team); const match = new Match(ctx.rng.fork('match'), team, 'hero');
+    await ctx.progress(0.34, 'Letting the supporters in'); await loadScans([...new Set([...MATCH_CAST, ...PEOPLE_CAST, ...STAND_CAST])]); const stands = createStands(ctx, FRONT.map(([x, z]) => ({ x, z, r: 0.62 }))); scene.add(stands.group); const colours = createColours(ctx.rng.fork('colours')); scene.add(colours.group);
+    await ctx.progress(0.55, 'Naming the line-ups'); const team = new THREE.Group(); team.name = 'teams'; scene.add(team); const match = new Match(ctx.rng.fork('match'), team, 'hero');
     await ctx.progress(0.75, 'Filling the dugouts'); const people = createPeople(ctx, match);
     await ctx.progress(0.92, 'Hanging the nets'); const net = netMaterial(), post = new THREE.MeshStandardMaterial({ color: 0xf4f5f3, roughness: 0.35 }); const goals = [new Goal(1, net, post), new Goal(-1, net, post)]; for (const g of goals) scene.add(g.group);
     const ball = prop('football', ctx.rng); const ballRoot = new THREE.Group(); ball.position.y = -BALL_R; ballRoot.add(ball); ball.traverse(o => { o.castShadow = true; }); scene.add(ballRoot); const shadows = new FloodShadows(34); scene.add(shadows.mesh);

@@ -2,6 +2,7 @@
  * Physically based sky: Rayleigh/Mie/ozone atmosphere with multiple scattering (solved on the CPU at build time, ~40 ms), ray-marched volumetric clouds
  * baked once into a hemispherical map (free at run time), sun/moon/stars, PMREM environment, cascaded sun shadow and matching aerial fog.
  */
+import { SKY_Z } from '../core/depth';
 import * as THREE from 'three';
 import type { Quality } from '../core/types';
 import { FOG_A, FOG_B, FOG_COLOR_GLSL, POLAR } from '../core/shaders';
@@ -118,7 +119,7 @@ void main(){
   float d = remap( s + ( cover - 0.5 ) * 1.1, 0.72 - ci * 0.42, 1.08 - ci * 0.25 ); d = pow( d, 1.25 ) * 0.92; d *= smoothstep( 260000.0, 60000.0, t );
   vec3 L = sunE * ( hg( cs, 0.75 ) * 0.9 + 0.16 ) * 1.15 + ambTop * 0.75 + glow * 0.12; L = mix( L, haze, 1.0 - exp( -t / 140000.0 ) ); float A = d * T; col += L * A; T *= 1.0 - d; }
  gl_FragColor = vec4( col, 1.0 - T ); }`;
-const DOME_VS = /* glsl */`varying vec3 vDir; void main(){ vDir = ( modelMatrix * vec4( position, 0.0 ) ).xyz; vec4 p = projectionMatrix * vec4( ( viewMatrix * vec4( vDir, 0.0 ) ).xyz, 1.0 ); gl_Position = p.xyww; gl_Position.z = p.w * 0.9999999; }`;
+const DOME_VS = /* glsl */`varying vec3 vDir; void main(){ vDir = ( modelMatrix * vec4( position, 0.0 ) ).xyz; vec4 p = projectionMatrix * vec4( ( viewMatrix * vec4( vDir, 0.0 ) ).xyz, 1.0 ); gl_Position = p; ${SKY_Z} }`;
 const DOME_FS = /* glsl */`precision highp float; varying vec3 vDir; uniform sampler2D tRay, tMie, tCloud; uniform vec3 sunDir, sunDisc, moonDir, moonCol, glow, fogBase, ground, base; uniform vec4 pmFogA, pmFogB; uniform float stars, cloudRot, hazeAmt, moonSize, isEnv, uPol; uniform float gain;
 ${FOG_COLOR_GLSL}
 float h21( vec2 p ){ vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }

@@ -12,7 +12,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t, ss = (a: numb
 let geo: THREE.BufferGeometry | null = null; const mats = new Map<number, THREE.Material>();
 /** z of a padded coat front by height and side */
 const front = (x: number, y: number) => -(lerp(0.168, 0.088, ss(1.30, 1.47, y)) - 0.02 * ss(1.1, 0.95, y)) + x * x * 1.6;
-function geometry() {
+export function geometry() {
   if (geo) return geo; const P: number[] = [], U: number[] = [], I: number[] = [];
   for (const k of [0, 1]) band(P, U, I, 40, s => { const a = s * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), rx = 0.092 + k * 0.012, rz = 0.088 + k * 0.012; return { p: [sn * rx, 1.482 - 0.030 * c - k * 0.024 * (0.6 + 0.4 * c) + 0.005 * Math.sin(a * 3 + k), 0.006 - c * rz - (c > 0 ? 0.012 * c : 0)], out: [sn, 0.25 + 0.35 * Math.max(0, c), -c], w: 0.036 + 0.004 * Math.sin(a * 5 + k * 2), t: 0.013 }; }, 0.6, k * 0.35);
   const tail = (x0: number, x1: number, y1: number, d: number, v: number) => band(P, U, I, 30, s => { const y = lerp(1.462, y1, s), x = lerp(x0, x1, ss(0, 0.65, s)) + 0.006 * Math.sin(s * 8 + v * 5); return { p: [x, y, front(x, y) - d - 0.004 * Math.sin(s * 11 + v)], out: [x * 1.4, 0.10 + 0.8 * ss(0.22, 0, s), -1], w: lerp(0.034, 0.062, ss(0, 0.45, s)), t: lerp(0.013, 0.0075, ss(0, 0.5, s)) }; }, 1.462 - y1, v);

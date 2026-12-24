@@ -1,4 +1,5 @@
 /** Fire, water jets, smoke and the breaking light. World state only advances through update(dt). */
+import { SKY_Z } from '../../core/depth';
 import * as THREE from 'three';
 import { createSteam, type Fx } from '../../kits/atmosphere';
 
@@ -58,7 +59,7 @@ export function sunGap(t: number) { const n = 0.66 + 0.3 * Math.sin(t * 0.155 + 
 /** Shapes the flat overcast deck of the sky kit into broken news-day cloud: dark ragged bellies, bright thin places, a torn opening on the sun's side. Multiplies what is behind it, HDR. */
 export function createCloudBreaks(sunDir: THREE.Vector3) {
   const u = { time: { value: 0 }, sunD: { value: sunDir.clone().normalize() } };
-  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, transparent: true, uniforms: u, vertexShader: /* glsl */`varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4( mat3( viewMatrix ) * position, 1.0 ); gl_Position = p.xyww; gl_Position.z *= .99999; }`,
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, transparent: true, uniforms: u, vertexShader: /* glsl */`varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4( mat3( viewMatrix ) * position, 1.0 ); gl_Position = p; ${SKY_Z} }`,
     fragmentShader: /* glsl */`precision highp float; varying vec3 vD; uniform float time; uniform vec3 sunD; ${NOISE}
 float fb( vec3 p ){ float a = 0.0, w = .5; for( int i = 0; i < 5; i++ ){ a += w * n3( p ); p = p * 2.03 + 7.1; w *= .5; } return a / .97; }
 void main(){ vec3 d = normalize( vD ); float h = max( d.y, 0.0 ); vec2 q = d.xz / ( h + .16 ); vec3 p = vec3( q * .85 + time * vec2( .006, .003 ), 3.0 + time * .004 ); float w1 = fb( p * .8 + 11.0 ), w2 = fb( p * .8 + 31.0 ); float n = fb( p + vec3( w1, w2, 0.0 ) * 1.5 ), f = fb( p * 2.6 + vec3( w2, w1, 0.0 ) * 1.2 );

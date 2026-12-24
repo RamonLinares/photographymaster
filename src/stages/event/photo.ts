@@ -1,4 +1,5 @@
 /** Photographed surroundings (Poly Haven, CC0; shrunk by tools/convert-surroundings.mjs): file loading, and the real evening sky with its landscape on the horizon. */
+import { SKY_Z } from '../../core/depth';
 import * as THREE from 'three'; import { retry } from '../../core/grab'; import { FOG_COLOR_GLSL, FOG_A, FOG_B, POLAR } from '../../core/shaders';
 const FILES = { sky: new URL('../../assets/event/sky.bin', import.meta.url).href, garden: new URL('../../assets/event/garden.bin', import.meta.url).href, skyline: new URL('../../assets/event/skyline.webp', import.meta.url).href, lawn_c: new URL('../../assets/event/lawn_c.webp', import.meta.url).href, lawn_n: new URL('../../assets/event/lawn_n.webp', import.meta.url).href, gravel_c: new URL('../../assets/event/gravel_c.webp', import.meta.url).href, gravel_n: new URL('../../assets/event/gravel_n.webp', import.meta.url).href, brick_c: new URL('../../assets/event/brick_c.webp', import.meta.url).href, brick_n: new URL('../../assets/event/brick_n.webp', import.meta.url).href, bark_c: new URL('../../assets/event/bark_c.webp', import.meta.url).href, bark_n: new URL('../../assets/event/bark_n.webp', import.meta.url).href, tree: new URL('../../assets/event/tree.webp', import.meta.url).href, tree_n: new URL('../../assets/event/tree_n.webp', import.meta.url).href, trunk: new URL('../../assets/event/trunk.webp', import.meta.url).href, trunk_n: new URL('../../assets/event/trunk_n.webp', import.meta.url).href, leaf: new URL('../../assets/event/leaf.webp', import.meta.url).href, turf: new URL('../../assets/event/turf.webp', import.meta.url).href, fern: new URL('../../assets/event/fern.webp', import.meta.url).href, shrub: new URL('../../assets/event/shrub.webp', import.meta.url).href, pot: new URL('../../assets/event/pot.webp', import.meta.url).href, pot_leaf: new URL('../../assets/event/pot_leaf.webp', import.meta.url).href };
 export type PicName = Exclude<keyof typeof FILES, 'sky' | 'garden'>;
@@ -17,7 +18,7 @@ export async function loadPhotos(renderer: THREE.WebGLRenderer): Promise<Photos>
 }
 
 // ------------------------------------------------------------------ sky
-const VS = /* glsl */`varying vec3 vDir; void main(){ vDir = ( modelMatrix * vec4( position, 0.0 ) ).xyz; vec4 p = projectionMatrix * vec4( ( viewMatrix * vec4( vDir, 0.0 ) ).xyz, 1.0 ); gl_Position = p.xyww; gl_Position.z = p.w * 0.9999999; }`;
+const VS = /* glsl */`varying vec3 vDir; void main(){ vDir = ( modelMatrix * vec4( position, 0.0 ) ).xyz; vec4 p = projectionMatrix * vec4( ( viewMatrix * vec4( vDir, 0.0 ) ).xyz, 1.0 ); gl_Position = p; ${SKY_Z} }`;
 const FS = /* glsl */`precision highp float; varying vec3 vDir; uniform sampler2D tSky, tLand; uniform vec3 sunDir, sunDisc, sunCol, ground, fogBase; uniform float gain, isEnv, uPol, lift, land; uniform vec4 pmFogA, pmFogB;
 ${FOG_COLOR_GLSL}
 // smooth (cubic) lookup: the photograph's gradient is stored very small

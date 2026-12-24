@@ -34,7 +34,7 @@ class Targets {
   w = 0; h = 0; main!: THREE.WebGLRenderTarget; out!: THREE.WebGLRenderTarget; dofOut: THREE.WebGLRenderTarget | null = null; pre: THREE.WebGLRenderTarget | null = null; tile: THREE.WebGLRenderTarget[] = []; gather: THREE.WebGLRenderTarget | null = null; mips: THREE.WebGLRenderTarget[] = []; acc: THREE.WebGLRenderTarget | null = null; ldr: THREE.WebGLRenderTarget | null = null; ao: any = null; private aoKey = '';
   resize(w: number, h: number, msaa: number, q: Quality, cam: THREE.PerspectiveCamera) {
     if (w !== this.w || h !== this.h || this.main?.samples !== msaa) {
-      this.freeTargets(); this.w = w; this.h = h; this.main = hdr(w, h, { depthBuffer: true, samples: msaa }); this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.out = hdr(w, h);
+      this.freeTargets(); this.w = w; this.h = h; this.main = hdr(w, h, { depthBuffer: true, samples: msaa }); this.main.depthTexture = new THREE.DepthTexture(w, h, cam.reversedDepth ? THREE.FloatType : THREE.UnsignedIntType); this.out = hdr(w, h);
       let mw = w >> 1, mh = h >> 1; for (let i = 0; i < 7 && mh > 6; i++) { this.mips.push(hdr(mw, mh)); mw >>= 1; mh >>= 1; }
     }
     const key = q.ao ? q.level : ''; if (key !== this.aoKey) { freeAO(this.ao); this.ao = null; this.aoKey = key; }
@@ -63,7 +63,7 @@ export class RenderPipeline {
   private rtProbe = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false }); private rtMeter = new THREE.WebGLRenderTarget(16, 16, { type: THREE.FloatType, depthBuffer: false });
   private m: Record<string, THREE.ShaderMaterial>; private w = 1; private h = 1;
   constructor(public renderer: THREE.WebGLRenderer, public quality: Quality) {
-    this.camera = new THREE.PerspectiveCamera(60, 1, 0.08, 3000);
+    this.camera = new THREE.PerspectiveCamera(60, 1, 0.08, 3000); if (renderer.capabilities.reversedDepthBuffer) { (this.camera as any)._reversedDepth = true; this.camera.updateProjectionMatrix(); }
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.fsScene.add(this.quad); this.fsScene.matrixWorldAutoUpdate = false;
     const mk = (f: string, u: any, extra: any = {}) => new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
     const U = (v: any = null) => ({ value: v }), V2 = () => U(new THREE.Vector2()), G3 = { glslVersion: THREE.GLSL3 }; const coc = () => ({ near: U(0.1), far: U(100), focus: U(5), cocScale: U(0), maxCoc: U(40) });

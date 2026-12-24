@@ -98,7 +98,13 @@ export function installShaderPatches() {
 }
 installShaderPatches();
 export const FS_VERT = /* glsl */`varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
-const LIN = /* glsl */`float linZ(sampler2D t, vec2 uv, float n, float f){ float d=texture2D(t,uv).x; return n*f/(f-d*(f-n)); }`;
+const LIN = /* glsl */`float linZ(sampler2D t, vec2 uv, float n, float f){ float d=texture2D(t,uv).x;
+#ifdef USE_REVERSED_DEPTH_BUFFER
+ return n*f/(n+d*(f-n));
+#else
+ return n*f/(f-d*(f-n));
+#endif
+ }`;
 const COC = /* glsl */`uniform float near,far,focus,cocScale,maxCoc; float cocOf(float z){ return clamp((1.-focus/z)*cocScale*.5,-maxCoc,maxCoc); }`;
 /** half-res split into premultiplied far / near layers (mip-mapped) + CoC radii in half-res px */
 export const DOF_PRE_FRAG = /* glsl */`precision highp float; varying vec2 vUv; uniform sampler2D tColor,tDepth; uniform vec2 res; ${COC}
