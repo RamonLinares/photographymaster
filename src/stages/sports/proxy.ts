@@ -1,6 +1,6 @@
 /** Distance LOD for kit humans: the whole body in ONE skinned draw with baked vertex colours, sharing the hero's skeleton. It is also the shadow caster at every distance, so a player costs 1 draw per cascade instead of 5. */
 import * as THREE from 'three';
-import { createHuman, farOpts, type Human, type HumanOpts } from '../../kits/human';
+import { createHuman, farOpts, type Human, type HumanOpts } from '../../kits/human'; import { inHand } from '../../kits/human/lod';
 
 type U = { uC1?: { value: THREE.Color[] }; uC2?: { value: THREE.Color[] }; uS?: { value: THREE.Vector4[] } };
 const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }); solid.userData.shared = true;
@@ -8,7 +8,7 @@ const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false
 const P = new THREE.Vector3(), I = new THREE.Matrix4();
 /** vertex clustering: snaps triangles to a grid cell's first vertex (per colour and main bone) and drops the collapsed ones */
 function cluster(pos: Float32Array, col: Float32Array, si: Uint16Array, ix: Uint32Array, cell: number) {
-  const first = new Map<string, number>(), to = new Uint32Array(pos.length / 3); for (let i = 0; i < to.length; i++) { const q = (k: number) => Math.round(pos[i * 3 + k] / cell); const key = `${q(0)},${q(1)},${q(2)},${Math.round(col[i * 3] * 12)},${Math.round(col[i * 3 + 2] * 12)},${si[i * 4]}`; const f = first.get(key); if (f === undefined) { first.set(key, i); to[i] = i; } else to[i] = f; }
+  const first = new Map<string, number>(), to = new Uint32Array(pos.length / 3); for (let i = 0; i < to.length; i++) { if (inHand(si[i * 4])) { to[i] = i; continue; } /* fingers would melt into rags */ const q = (k: number) => Math.round(pos[i * 3 + k] / cell); const key = `${q(0)},${q(1)},${q(2)},${Math.round(col[i * 3] * 12)},${Math.round(col[i * 3 + 2] * 12)},${si[i * 4]}`; const f = first.get(key); if (f === undefined) { first.set(key, i); to[i] = i; } else to[i] = f; }
   const out: number[] = [], seen = new Set<string>(); for (let i = 0; i < ix.length; i += 3) { const a = to[ix[i]], b = to[ix[i + 1]], c = to[ix[i + 2]]; if (a === b || b === c || a === c) continue; const key = [a, b, c].sort((x, y) => x - y).join(); if (seen.has(key)) continue; seen.add(key); out.push(a, b, c); } stats.before += ix.length / 3; stats.after += out.length / 3; return new Uint32Array(out);
 }
 export const stats = { before: 0, after: 0 };

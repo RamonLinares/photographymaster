@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { POLAR } from './shaders'; import { Emitter, type GameState } from './events'; import { Input } from './input'; import { Player } from './player'; import { Colliders } from './colliders'; import { Rng } from './rng';
 import { RenderPipeline, type OpticState } from './pipeline'; import { analysePixels, subjectHits } from './analyse';
-import { BAKE, loadGI, type GiVolume } from './gi';
+import { BAKE, loadGI, type GiVolume } from './gi'; import { setDetail } from './detail';
 import { filterStops, APERTURES, ISOS, SHUTTERS, autoExpose, clampSettings, cropFactor, defaultSettings, fisheye, wbGains, WHITE_BALANCE, ev100, fmtShutter, shutterText, noiseAmount, stepIn, widest } from './exposure';
 import type { CameraBody, GearState, Lens, Mission, MissionTry, Photo, PhotoMeta, Quality, StageContext, StageDef, StageId, StageInstance, Subject, SubjectHit } from './types';
 import { CAMERAS, cameraById } from '../data/cameras'; import { LENSES, lensById, lensFits } from '../data/lenses'; import { lookById, LOOKS } from '../data/looks';
@@ -26,7 +26,7 @@ export class Game extends Emitter {
   sessionPhotos: Photo[] = []; activeMission: Mission | null = null; hintLevel: Record<string, number> = {}; paused = false; /** when set, dt is multiplied (tests/slow-mo assist) */ timeScale = 1; private updaters: ((dt: number, t: number) => void)[] = []; private last = 0; private buffer = 0; private shotTimer = 0; private hitTimer = 0; private capturing = false; private eyeGain = 1; private raf = 0; private stamp = 0;
   optic: OpticState;
   constructor(public canvas: HTMLCanvasElement) {
-    super(); this.quality = { ...QUALITY[this.store.data.settings.quality] }; const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, /* far more depth precision: surfaces close together no longer blink in the distance */ reversedDepthBuffer: true })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false;
+    super(); this.quality = { ...QUALITY[this.store.data.settings.quality] }; setDetail(this.quality.level); const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, /* far more depth precision: surfaces close together no longer blink in the distance */ reversedDepthBuffer: true })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false;
     this.pipeline = new RenderPipeline(r, this.quality); this.input = new Input(canvas); this.input.onLockLost = () => { if (this.state !== 'playing' || performance.now() - this.escAt < 350) return; if (this.player.aiming) this.lowerCamera(); else this.setState('paused'); };
     const s = this.store.data; const body = cameraById(s.bodyId) ?? CAMERAS[0]; const lens = lensById(s.lensId) ?? LENSES[0]; this.gear = { body, lens, settings: { ...defaultSettings(), ...s.camera } }; this.applyGear();
     this.player.bend = (y, p) => this.magnet(y, p); this.optic = { active: false, focal: 50, fNumber: 2.8, sensorH: 24, focusDistance: 5, blades: 9, distortion: 0, vignette: 0.2, ca: 0, swirl: 0, sharp: 1, flare: 0.2, exposure: 1, noise: 0, look: LOOKS[0], peaking: false, zebra: false, frame: 0.86, aspect: 1.5 };
@@ -44,7 +44,7 @@ export class Game extends Emitter {
   }
   private applyResScale() { this.quality.pixelRatio = QUALITY[this.quality.level].pixelRatio * this.resScale; this.resize(); }
   resize() { this.pipeline.setSize(innerWidth, innerHeight); }
-  setQuality(l: Quality['level']) { Object.assign(this.quality, QUALITY[l]); this.resScale = 1; this.store.data.settings.quality = l; this.store.save(); this.resize(); this.emit('settings', undefined); }
+  setQuality(l: Quality['level']) { Object.assign(this.quality, QUALITY[l]); setDetail(l); this.resScale = 1; this.store.data.settings.quality = l; this.store.save(); this.resize(); this.emit('settings', undefined); }
   /** the camera was up when a menu opened: raise it again afterwards */ reAim = false;
   setState(to: GameState) { const from = this.state; if (from === to) return; this.early = null; this.slow = 1; if (from === 'playing') { this.reAim = this.player.aiming; this.reLock = this.view.lock; } else if (to === 'loading' || to === 'stages' || to === 'title') this.reAim = false; this.state = to; this.input.enabled = to === 'playing'; if (to !== 'playing') { this.input.clear(); this.input.unlock(); this.toggleAim = this.rWas = false; this.setAim(false); } else if (this.reAim) { this.reAim = false; this.toggleAim = true; if (this.reLock) { /* whoever was being followed still is */ this.view.lock = this.reLock; this.keepLock = performance.now() + 900; } } this.audio?.setPaused(!!this.stage && to !== 'playing' && to !== 'loading' && to !== 'stages' && to !== 'title'); this.emit('state', { from, to }); }
   resume() { if (this.stage) { this.setState('playing'); this.input.lock(); } }

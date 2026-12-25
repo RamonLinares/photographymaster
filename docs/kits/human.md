@@ -5,6 +5,7 @@ Everything is generated in code. All state advances only through `update(dt)`; t
 Test page: `tests/human.html?m=portrait|body|views|zoom|clips|seeds|outfits|crowd|hero|expr|perf|hair|lod|pairs|hands|faces|gait`.
 `m=gait` shows one stride as a strip of phases, walked for real: `v=` speed in m/s, `view=side,front,back`, `clip=`, `n=` or `phs=` phases, `who=man|woman|old|oldw|child|heavy`, `hero=1` for the photographer, and with it `seq=start|stop|turn|shift&ds=0.1` for a change, one frame every `ds` seconds.
 `m=hands` shows cut-off hands: `p=flat,spread,relaxed,half,grip,pole,fist,point`, `rows=back,palm,side`, `who=man,woman,child,old`, `skins=0.1,0.9`. `m=hero&at=person,height,distance,fov&aim=1` looks at the player's camera grip.
+`m=fin` shows the real hands of photographed people: `who=groom,bride`, `clip=`, `obj=mug,rod:0.01,plate` puts a thing into the hand, `far=1` shows the light distance body. `m=acts` shows whole people in a clip: `who=`, `clip=sit,sit_drink`, `ph=` or `t=` moments, `yaw=` one row each, `at=height,size`, `w=` cell width, `carry=glass|false`.
 `m=faces` shows portraits: `k=sex:age:skin:seed:expression:yaw[:g|b]` separated by commas (yaw in radians, `g` glasses, `b` beard), `c=columns`, `light=hard|soft`, `fov=`, `look=0` stops the gaze at the camera, `clay=1` or `clay=w` hides hair and colour to judge the shape, `eye=1` frames one eye.
 
 ## API
@@ -100,10 +101,17 @@ Measured on the development Mac while other agents were also using it.
 - Hair (`hair.ts`, `hairMaterial`): guide paths run from a parting, crown or tail to the hairline and past it. A solid inner cap follows them, and `hero` and `mid` add narrow strand cards on top (6.4k to 16k triangles in hero, still one draw call), plus flyaways and baby hairs. The cards share one 1024 x 256 strand atlas made in code, whose mips keep the coverage so hair does not thin out with distance. Edges use alpha to coverage live and a different threshold per sample in photos. Shading has a white and a tinted highlight along the strands, light through thin hair from behind, and darker roots. Beards are two short shells plus about 900-1,000 hair cards in hero. Long cuts with a parting get loose wisps over the edge of the fringe, and `buzz` fades into the skin colour at the hairline (`fade`). The cap is flat and dark where it hangs free, so it reads as depth under the cards. `far` keeps the old shells; merged people drop the cards and use the cap.
 - Smiles also raise the cheeks, deepen the nose-to-mouth fold and narrow the eyes. Children have no folds, young people almost none; `age` controls them. The upper lid follows the gaze. `lookAt` aims the eyes from the solved head, so at weight 1 the pupils meet the target within about 1 degree.
 - `curl` bends the little finger a bit more than the index, with a small difference per person; 1 is a closed fist.
-- Cameras: `createCamera3D` stores its size in `userData.hold`. Attach one to `'head'` and play `photograph` (or call `camHold`): both hands follow that camera, wherever the stage put it (`grasp.ts`, worked out once per camera, 2-5 ms).
+- Cameras: `createCamera3D` stores its size in `userData.hold`. Attach one to `'head'` and play `photograph` (or call `camHold`): both hands follow that camera, wherever the stage put it (`grasp.ts`, worked out once per camera and place, 2-5 ms). A camera on `'chest'` works the same way, for looking at its screen. Something attached to a hand keeps its own grip underneath, and the fingers blend from one to the other.
 - Phones: `text`, `phone` and `photograph` bring their own smartphone (`human/phone.ts`, 84 triangles, one draw call, shared) for `hero` and `mid` people. It shows only with the full model and goes away with the clip. Nothing is added when the right hand already holds an attached object or, for `photograph`, when a camera is on the head. `phone: false` in `HumanOpts` turns it off.
 - `human.fret(guitar, { at, w })`: the left hand frets a `guitar` or `bass-guitar` prop wherever it is (`at` 0 body .. 1 nut). The props carry `userData.neck`. `fret(null)` lets go.
 - `human.grasp('left'|'right', solids, { of, thumb, index, pre, max, w })` closes the fingers around boxes and cylinders until they touch. Call it once, when hand and prop are in place. It does not move the arm. `grasp(side, null)` lets go.
+- Whatever is attached to `'left'` or `'right'` is held by itself (`grip.ts`): the fingers close round its real triangles, the thumb faces them, and a thing up to 3 cm off the palm (or up to 5 cm inside it) is laid into the palm. On the thing: `userData.noGrip = true` leaves the hand alone, `userData.noSeat = true` keeps the thing exactly where it was put. If the stage moves the thing in the hand, the fingers follow within half a second.
+- `human.gripOn('left'|'right', object, { w, seat })` does the same for a thing of the world (a rail, a cup moved by the stage). The palm goes up to 3 cm to it. `w` is 0..1 or a function; without it the hand holds whenever the thing is in reach. `gripOn(side, null)` lets go. `grasp`, `fret`, phones and cameras go first.
+- A grip takes about 5 ms the first time and is remembered per shape, place and size of hand. Nothing is solved per frame.
+- Cups and books (`things.ts`): who plays `drink` or `sit_drink` with an empty right hand gets a mug, paper cup or glass, and `sit_read` with two empty hands a book or magazine, chosen by seed. It works for `hero` and `mid` people with the full model and goes away with the clip. The rim meets the lips of each face. `carry: false` in `HumanOpts` turns it off, for a stage that moves its own cup without giving it to the hand; `carry: 'mug' | 'paper' | 'glass' | 'book' | 'magazine'` names one. A hand with an attached thing, a `gripOn` or a `grasp` gets nothing.
+- Seated hands (`sit`, `sit_talk`, the free hand of `sit_drink`) lie on the person's own thigh, over the real cloth or skirt (`lap.ts`). For the same in a `poseHook`: `setArm(p, side, x, y, z, { ..., auto: 2 })`; the place is then ignored.
+- Wrists bend at most about 66 degrees back, 72 towards the palm, 30 to the thumb side and 40 to the little finger; beyond that the hand turns with the forearm. Hands with a camera, phone, `gripOn` arm or `root` pose are not limited.
+- Photographed people arrive with clawed fingers in some scans; `fingers.ts` straightens them when a scan is loaded, and hands at rest hang half open, a little different for each person. Their light distance bodies keep separate fingers (about 700-900 triangles for both hands).
 - Held props: in the hand frame +Y points to the thumb side and -Z along the fingers.
 - `kick`: the ball is struck about 0.58 m ahead, 0.06 m right and 0.10 m up from the root.
 - `gk_dive` goes to the keeper's right (+X at rotation 0). There is no left-hand version, so aim the shot to that side.
@@ -125,6 +133,34 @@ setLodCamera(camera.position, camera.fov);
 - The choice is made inside `human.update(dt)`. A person who is never updated never switches; `update(0)` is enough.
 - Until `setLodCamera` is called everyone stays at full detail. People without `autoLod` are unaffected.
 - The merged body has flat garment colours (no plaid, florals or numbers) and no facial expression. Attached props are not merged.
+
+## Photographed people from close by
+
+The 38 photographed people came with hair painted on the skull or a few solid locks, and with few triangles. `loadScans(names)` adds what a long lens needs, in up to three background workers (`grow.worker.ts`), about 90 ms per person, all 38 in 3.5 s. If a worker fails, the people look as they came.
+
+| file | what it does |
+|---|---|
+| `grow.ts` | grows strands out of the painted hair: the picture tells where hair is, how it is combed and what colour it has |
+| `strands.ts` | who wears it how (`COMB`, one line per person), the worker pool, how strands are drawn, `roundOff()` |
+| `smooth.ts` | rounds off skulls, ears, fingers and clothes: an edge is split where it is more than 0.25 mm (hands 0.22, skin 0.6, cloth 1.4) off the curve. Points of the same place stay together, open borders stay where they are |
+| `skin.ts` | tucks skin into sleeves and collars, and blends colour and relief across the seams of the picture |
+| `hat.ts` | a map of how far out a hat or a coat lies in every direction; hair stays under the hat, shirts stay inside the coat |
+| `fingers.ts` | repairs a scan when it is loaded: clawed fingers, broken shading at the neck (`mendNeck`), cloth that the picture marks as skin (`mendSkin`) |
+| `pair.ts` | `headOn()` sews one person's head on another's body: throat and nape of the head meet the collar of the body |
+| `drape.ts` | aprons and coats that follow the real body and what is worn on it (`Outline`, `layApron`, `layCoat`, `roundCoat`) |
+| `scarf.ts` | a wool scarf laid round the real collar, with two fringed ends (`layScarf`) |
+| `straps.ts` | backpack straps, a shoulder bag (`layTote`) and the chin strap of a cycle helmet (`layChin`), laid on what is worn |
+
+- `scan.body`, `scan.head` and `scan.hair` stay the light versions: distance bodies and crowds are built from them. The near model draws `fine(scan.body)` and `snug(scan.head)`, or `fine(scan.head)` on somebody else's body, whose collar it does not know.
+- How many strands are drawn follows from the size of the head in the picture: each is about a pixel wide, from 40,000 in a portrait down to none when a pixel covers a centimetre. The painted hair takes over in between, so nothing pops.
+- In a crowd the twelve nearest people wear real strands too (`wigs` in `crowd.ts`).
+- `setDetail(quality)` in `src/core/detail.ts`: low has no strands and no rounding, medium 60 % of the strands.
+- Clothes under a drawn coat are drawn in and hidden, but only up to 3 cm before the wrist (`pastWrist` in `scan.ts`): cuffs and gloves come out of the sleeve in their real shape.
+- Dye: light cloth takes it evenly for people listed under `pale` in `scan.ts`. If a new outfit shows undyed patches, look at `mendSkin` first; the picture calls them skin.
+- Pockets, bands, straps and buttons of drawn clothes are placed on the real triangles of the garment (`onCloth` in `garments.ts`), so call them after `torso()`.
+- Arms keep out of what hangs at the side: `besideBag` for a shoulder bag (any clip), `besideCoat` for a coat (walking and running clips only).
+- Low quality keeps the light versions of all of these; they have to look right there too.
+- A material that is patched for a stage has to find `#include <clipping_planes_fragment>`; the shadow code of skin, cloth and hair is written out and has no `#include` left to replace.
 
 ## Two-person clips
 
@@ -150,7 +186,7 @@ Call `lookAt(null)` on both during these clips. Same-sex pairs play the same par
 - A sharp turn at full walking speed can lift both feet for a moment. Crowd people play the plain clip without locked feet.
 - People updated less often than they move (street actors beyond about 14 m) slide between updates.
 - The photographer's trousers show through the boots at the ankle.
-- Hair: single strands are not modelled, so very tight close-ups show ribbons and slightly dotted edges in the live view (photos smooth them). The headband of headphones sinks into thick hair on top. Distant (`far`, merged, crowd) hair is still smooth shapes.
+- Hair of drawn people: single strands are not modelled, so very tight close-ups show ribbons and slightly dotted edges in the live view (photos smooth them). The headband of headphones sinks into thick hair on top. Distant (`far`, merged, crowd) hair is still smooth shapes.
 - Sleeves still crease at the armpit when arms are folded or raised.
 - Close-ups of very light skin still look a little smooth. People who share a base face look related.
 - Full beards have small notches under the lower lip.
@@ -158,4 +194,4 @@ Call `lookAt(null)` on both during these clips. Same-sex pairs play the same par
 - Striped tops do not line up between sleeve and body.
 - No outfit passes a triangle budget check automatically; count them if a stage has many heroes.
 - Crowd people beyond the close tier have painted, simple faces. Use real people for anyone the player is meant to photograph.
-- Fingers close around an object only for cameras and where `grasp` is used; elsewhere they follow `curl` and can enter a prop.
+- Fingers close only round things that are attached, or given to `gripOn` or `grasp`; near anything else they follow `curl` and can enter it. With a camera at the eye the right wrist is bent by about 80 degrees, because the arm folds so close to the shoulder. Skinned things (animals, other people) are never gripped.
