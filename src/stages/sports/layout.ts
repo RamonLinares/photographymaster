@@ -21,6 +21,21 @@ export function stations(step = 2, arcN = 10): Station[] {
 }
 /** signed distance outward from the inner face of the stands */
 export function bowlD(x: number, z: number) { const qx = Math.abs(x) - (IX - IR), qz = Math.abs(z) - (IZ - IR); return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - IR; }
+/** a point on the ring that runs `d` metres outside the inner face, `s` metres from the middle of the main stand: [x, z, nx, nz] */
+export function ringAt(d: number, s: number): [number, number, number, number] {
+  const ax = IX - IR, az = IZ - IR, q4 = (IR + d) * Math.PI / 2, L = [ax, q4, 2 * az, q4, 2 * ax, q4, 2 * az, q4, ax]; let q = s, e = 0; while (e < 8 && q > L[e]) q -= L[e++]; const arc = (cx: number, cz: number, a0: number): [number, number, number, number] => { const a = a0 - q / (IR + d), nx = Math.cos(a), nz = Math.sin(a); return [cx + nx * (IR + d), cz + nz * (IR + d), nx, nz]; };
+  return e === 0 ? [q, IZ + d, 0, 1] : e === 1 ? arc(ax, az, Math.PI / 2) : e === 2 ? [IX + d, az - q, 1, 0] : e === 3 ? arc(ax, -az, 0) : e === 4 ? [ax - q, -IZ - d, 0, -1] : e === 5 ? arc(-ax, -az, -Math.PI / 2) : e === 6 ? [-IX - d, -az + q, -1, 0] : e === 7 ? arc(-ax, az, -Math.PI) : [-ax + q, IZ + d, 0, 1];
+}
+export const ringLen = (d: number) => 4 * (IX - IR + IZ - IR) + 2 * Math.PI * (IR + d);
+/** the sector number of a point (aisles run where it is whole) */ export const sector = (x: number, z: number) => Math.atan2(z * 1.4, x) * 24 / Math.PI;
+/** how much of the floodlight reaches a row: the lamps are aimed at the grass, so the stands live on spill. Bright first rows, black back rows under the roof */
+export const rowLight = (lower: boolean, k: number) => lower ? 1.02 * Math.exp(-k * 0.036) * (1 - 0.55 * Math.max(0, (k - 17) / 6)) : 0.87 * Math.exp(-k * 0.055);
+/** openings in the terraces with the lit concourse behind them: [centre of the front edge], direction outward, first row */
+export interface Portal { x: number; z: number; nx: number; nz: number; row: number; lower: boolean; h: number }
+export const PORTALS: Portal[] = (() => { const o: Portal[] = []; for (const lower of [true, false]) for (let q = 0; q < 48; q++) { if ((q % 2 === 0) === lower) continue; const row = lower ? 11 : 7, d = lower ? rowD(row) : TIER2.d0 + row * TIER2.dd, want = (Math.PI / 2 - (q > 24 ? q - 48 : q) * Math.PI / 24 + Math.PI * 4) % (Math.PI * 2); let a = 0, b = ringLen(d); for (let i = 0; i < 40; i++) { const m = (a + b) / 2, [x, z] = ringAt(d, m), t = (Math.PI / 2 - Math.atan2(z * 1.4, x) + Math.PI * 4) % (Math.PI * 2); if (t < want) a = m; else b = m; }
+  const [x, z, nx, nz] = ringAt(d, a); if (lower && (z > 40 && x > -12 && x < 38 || x > 56 && Math.abs(z) < 25)) continue; o.push({ x, z, nx, nz, row, lower, h: lower ? rowH(row) : TIER2.h0 + row * TIER2.dh }); } return o; })();
+/** is this seat where an opening is? */
+export const atPortal = (x: number, z: number, row: number, lower: boolean) => PORTALS.some(p => p.lower === lower && row >= p.row - 0.5 && row <= p.row + 5 && Math.abs((x - p.x) * p.nz - (z - p.z) * p.nx) < 1.85 && Math.abs((x - p.x) * p.nx + (z - p.z) * p.nz) < 5);
 export const inTunnel = (x: number, z: number) => Math.abs(x) < TUNNEL.hw && z > IZ - 0.5 && z < TUNNEL.z1;
 export function groundAt(x: number, z: number) {
   if (z > 30 && Math.abs(x) < TUNNEL.hw + 0.3 && z < TUNNEL.z1 + 1) return 0;

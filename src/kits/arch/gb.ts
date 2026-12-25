@@ -32,12 +32,12 @@ export class GB {
   }
   /** box with chamfered front edges. skip: string of faces to omit among 'x','X','y','Y','z','Z' (lower = min side). Back face z is skipped by default */
   box(m: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: RGB, o: { bevel?: number; skip?: string; g?: number; gb?: number } = {}) {
-    if (x1 - x0 < 1e-5 || y1 - y0 < 1e-5 || z1 - z0 < 1e-5) return; const s = o.skip ?? 'z', e = Math.min(o.bevel ?? .006, (x1 - x0) * .3, (y1 - y0) * .3, (z1 - z0) * .6), g = o.g ?? 0, gb = o.gb ?? g; const Z = z1 - e, G = [gb, gb, g, g];
+    if (x1 - x0 < 1e-5 || y1 - y0 < 1e-5 || z1 - z0 < 1e-5) return; const s = o.skip ?? 'z', e = Math.min(o.bevel ?? .006, (x1 - x0) * .3, (y1 - y0) * .3, (z1 - z0) * .6), g = o.g ?? 0, gb = o.gb ?? g; const Z = z1 - e, G = [gb, gb, g, g], E: RGB = [Math.min(.82, c[0] * 1.13 + .004), Math.min(.82, c[1] * 1.13 + .004), Math.min(.82, c[2] * 1.12 + .004)] /* edges wear clean */;
     if (e > 0) {
       this.quad(m, [x0 + e, y0 + e, z1], [x1 - e, y0 + e, z1], [x1 - e, y1 - e, z1], [x0 + e, y1 - e, z1], c, G);
-      if (!s.includes('x')) { this.quad(m, [x0, y0, Z], [x0 + e, y0 + e, z1], [x0 + e, y1 - e, z1], [x0, y1, Z], c, G); this.quad(m, [x0, y0, z0], [x0, y0, Z], [x0, y1, Z], [x0, y1, z0], c, G); }
-      if (!s.includes('X')) { this.quad(m, [x1 - e, y0 + e, z1], [x1, y0, Z], [x1, y1, Z], [x1 - e, y1 - e, z1], c, G); this.quad(m, [x1, y0, Z], [x1, y0, z0], [x1, y1, z0], [x1, y1, Z], c, G); }
-      if (!s.includes('Y')) { this.quad(m, [x0 + e, y1 - e, z1], [x1 - e, y1 - e, z1], [x1, y1, Z], [x0, y1, Z], c, g); this.quad(m, [x0, y1, Z], [x1, y1, Z], [x1, y1, z0], [x0, y1, z0], c, g + .12); }
+      if (!s.includes('x')) { this.quad(m, [x0, y0, Z], [x0 + e, y0 + e, z1], [x0 + e, y1 - e, z1], [x0, y1, Z], E, G); this.quad(m, [x0, y0, z0], [x0, y0, Z], [x0, y1, Z], [x0, y1, z0], c, G); }
+      if (!s.includes('X')) { this.quad(m, [x1 - e, y0 + e, z1], [x1, y0, Z], [x1, y1, Z], [x1 - e, y1 - e, z1], E, G); this.quad(m, [x1, y0, Z], [x1, y0, z0], [x1, y1, z0], [x1, y1, Z], c, G); }
+      if (!s.includes('Y')) { this.quad(m, [x0 + e, y1 - e, z1], [x1 - e, y1 - e, z1], [x1, y1, Z], [x0, y1, Z], E, g); this.quad(m, [x0, y1, Z], [x1, y1, Z], [x1, y1, z0], [x0, y1, z0], c, g + .12); }
       if (!s.includes('y')) { this.quad(m, [x0, y0, Z], [x1, y0, Z], [x1 - e, y0 + e, z1], [x0 + e, y0 + e, z1], c, gb); this.quad(m, [x0, y0, z0], [x1, y0, z0], [x1, y0, Z], [x0, y0, Z], c, gb); }
     } else {
       if (!s.includes('Z')) this.quad(m, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], c, G);
@@ -70,9 +70,9 @@ export class GB {
   /** ellipsoid */
   blob(m: string, x: number, y: number, z: number, rx: number, ry: number, rz: number, c: RGB, seg = 8) { const st = Math.max(4, seg >> 1); let base = 0; for (let j = 0; j <= st; j++) { const f = j / st * Math.PI, sf = Math.sin(f), cf = -Math.cos(f); for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2; const nx = Math.sin(a) * sf, nz = Math.cos(a) * sf; const q = this.v(m, x + nx * rx, y + cf * ry, z + nz * rz, nx, cf, nz, a * rx, f * ry, c); if (!i && !j) base = q; } } const I = this.k(m).i, w = seg + 1; for (let j = 0; j < st; j++) for (let i = 0; i < seg; i++) { const q = base + j * w + i; I.push(q, q + 1, q + w + 1, q, q + w + 1, q + w); } }
   /** window pane with room data. rs = [seed, lit, roomW, roomH]; px/py = lower-left of the pane in room coords; full window span for curtains */
-  pane(m: string, x0: number, y0: number, x1: number, y1: number, z: number, room: { seed: number; lit: number; w: number; h: number; x: number; y: number; kind: number }, win: [number, number, number, number]) {
+  pane(m: string, x0: number, y0: number, x1: number, y1: number, z: number, room: { seed: number; lit: number; w: number; h: number; x: number; y: number; kind: number; /** columns and rows of glass between the bars: every pane sits a little differently and mirrors something else */ grid?: [number, number]; /** brightness 0..1 of joinery that the glass shader draws by itself (far windows without modelled frames) */ frame?: number }, win: [number, number, number, number]) {
     const b = this.k(m); const uv = (x: number, y: number): [number, number] => [(x - win[0]) / (win[2] - win[0]), (y - win[1]) / (win[3] - win[1])]; const P: [number, number][] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; let i0 = 0;
-    P.forEach(([x, y], i) => { const t = uv(x, y); const q = this.v(m, x, y, z, 0, 0, 1, t[0], t[1], [1, 1, 1]); if (!i) i0 = q; b.r.push(room.seed, room.lit, room.w, room.h); b.s.push(x - room.x, y - room.y, room.kind, win[2] - win[0]); }); b.i.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
+    P.forEach(([x, y], i) => { const t = uv(x, y); const q = this.v(m, x, y, z, 0, 0, 1, t[0], t[1], [1, 1, 1]); if (!i) i0 = q; b.r.push(room.seed, room.lit, room.w, room.h); b.s.push(x - room.x, y - room.y, room.kind + 8 * (room.grid?.[0] ?? 1) + 128 * (room.grid?.[1] ?? 1) + (room.frame === undefined ? 0 : 4 + .4 * Math.min(1, room.frame)), win[2] - win[0]); }); b.i.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
   }
   tris() { let t = 0; for (const b of this.b.values()) t += b.i.length / 3; return t; }
   geometry(m: string): THREE.BufferGeometry {

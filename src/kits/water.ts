@@ -13,7 +13,7 @@ export interface WaterOpts {
   /** m/s: constant or field */ flow?: { x: number; z: number } | ((x: number, z: number) => [number, number]) | number;
   /** deep water colour */ color?: number; /** metres you can see down (default 3) */ clarity?: number; /** 0 mirror .. 1 choppy (default 0.25) */ waves?: number;
   renderer?: THREE.WebGLRenderer; scene?: THREE.Scene; /** ground height, for depth tint and shore foam */ heightAt?: (x: number, z: number) => number; /** constant depth when heightAt is missing */ depth?: number;
-  /** default: planar when a renderer is given */ reflection?: 'planar' | 'env'; /** fraction of the drawing buffer (default 0.42) */ reflectionScale?: number; /** redraw the mirror every n-th frame (default 1). In between, the last mirror image stays in its place on the water */ mirrorEvery?: number; /** brightest sun glint and mirrored disc, in scene radiance (default: no limit on the glint). Keep it well below the sun's own disc */ glintMax?: number; foam?: number; /** bright net of light on shallow beds 0..1 */ caustics?: number;
+  /** default: planar when a renderer is given */ reflection?: 'planar' | 'env'; /** fraction of the drawing buffer (default 0.42) */ reflectionScale?: number; /** redraw the mirror every n-th frame (default 1). In between, the last mirror image stays in its place on the water */ mirrorEvery?: number; /** brightest sun glint and mirrored disc, in scene radiance (default: no limit on the glint). Keep it well below the sun's own disc */ glintMax?: number; foam?: number; /** bright net of light on shallow beds 0..1 */ caustics?: number; /** 0 even ripples (default) .. 1 glassy water with drifting patches of wind */ gusts?: number;
   /** rain rings 0..1 */ rain?: number;
 }
 export interface Water { mesh: THREE.Mesh; update(dt: number): void; /** ripple rings, e.g. an animal drinking or a fish */ splash(x: number, z: number, strength?: number): void; setRain(v: number): void; dispose(): void }
@@ -27,13 +27,13 @@ function waterNormals() {
 }
 const RING = 12;
 const FRAG_PARS = /* glsl */`
-uniform sampler2D tWN,tG,tMacro,tRefl; uniform mat4 uTM; uniform vec4 uGA,uW; uniform vec4 uW2; uniform float uPol; uniform vec3 uDeep; uniform vec4 uRings[${RING}]; varying vec3 vWP; varying vec2 vFlow,vPr; vec3 wN; float wT,wFoam,wF,wDepth;
+uniform sampler2D tWN,tG,tMacro,tRefl; uniform mat4 uTM; uniform vec4 uGA,uW; uniform vec4 uW2; uniform float uGu; uniform float uPol; uniform vec3 uDeep; uniform vec4 uRings[${RING}]; varying vec3 vWP; varying vec2 vFlow,vPr; vec3 wN; float wT,wFoam,wF,wDepth;
 ${WIND_GLSL}
 vec2 wnS(vec2 uv){ return texture2D(tWN,uv).xy*2.-1.; }
 vec2 rainN(vec2 p,float t){ vec2 r=vec2(0.); for(int k=0;k<2;k++){ vec2 q=p*(3.+float(k)*1.7)+float(k)*7.3; vec2 i=floor(q),f=fract(q)-.5; float h=wh(i+17.*float(k)); float c=t*(1.1+h*.5)+h*9.; vec2 o=(vec2(wh(i+floor(c)*3.1),wh(i-floor(c)*1.7))-.5)*.5; float a=fract(c),d=length(f-o); float w=sin((d-a*.42)*52.)*smoothstep(.09,.0,abs(d-a*.42))*(1.-a)*(1.-a); r+=(f-o)/max(d,.01)*w; } return r; }`;
 const NORMAL_F = /* glsl */`{ float dist=length(vViewPosition); vec2 p=vWP.xz; float g=gust(p); vec2 sl; float amp=uW.x; vec2 wd=uWindDir*uTime;
  float fl=length(vFlow); vec2 a=wnS(p*.061+wd*.021)+wnS(p*.043*mat2(.8,.6,-.6,.8)-wd*.017); vec2 b=wnS(p*.31*mat2(.6,.8,-.8,.6)+wd*.07)+wnS(p*.47+vec2(-wd.y,wd.x)*.06); vec2 c=wnS(p*1.45+wd*.21)+wnS(p*2.1*mat2(.7,-.71,.71,.7)-wd*.17);
- float calm=smoothstep(.25,.75,texture2D(tMacro,p*.0061+wd*.0006).r+.25*g-.05); float wa=amp*(.2+.8*calm)*(.45+.55*g);
+ float calm=smoothstep(.25,.75,texture2D(tMacro,p*.0061+wd*.0006).r+.25*g-.05); float wa=amp*(.2+.8*calm)*(.45+.55*g); if(uGu>0.){ float br=texture2D(tMacro,p*vec2(.0083,.0137)+wd*.0031).b*.62+texture2D(tMacro,p*vec2(.027,.041)-wd*.0052).r*.42; float pt=smoothstep(.50,.66,br+.10*(g-.5)); wa=mix(wa,amp*(.10+2.3*pt),uGu); }
  sl=a*.10*wa+b*.13*wa+c*.085*wa*smoothstep(130.,10.,dist);
  #ifdef FLOW
  { float t0=fract(uTime*.35),t1=fract(uTime*.35+.5); vec2 q=p*.42; vec2 f0=wnS(q-vFlow*t0*1.2)+wnS(q*2.7-vFlow*t0*3.2)*.8,f1=wnS(q+.37-vFlow*t1*1.2)+wnS(q*2.7+.71-vFlow*t1*3.2)*.8; vec2 f=mix(f0,f1,abs(t0*2.-1.)); sl+=f*(.04+.11*clamp(fl,0.,2.5))*max(amp,.3)*1.6; }
@@ -80,7 +80,7 @@ export function createWater(o: WaterOpts): Water {
   const planar = (o.reflection ?? (o.renderer ? 'planar' : 'env')) === 'planar'; const waves = o.waves ?? 0.25, deep = new THREE.Color(o.color ?? 0x0d3b40); const uW = { value: new THREE.Vector4(waves, o.depth ?? 1.5, 2.3 / (o.clarity ?? 3), o.glintMax ?? 0) }, uW2 = { value: new THREE.Vector4(planar ? 1 : 0, o.foam ?? 0.8, o.rain ?? 0, o.caustics ?? 0.5) }; const tRefl = { value: null as THREE.Texture | null };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0, transparent: false /* CustomBlending still blends; keeps the water out of the AO pass' transparency re-renders */, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }); m.defines = { ...m.defines, ...(hasFlow ? { FLOW: '' } : {}), ...(tG ? { GROUND: '' } : {}), ...(planar ? { PLANAR: '' } : {}) };
   const mesh = new THREE.Mesh(geo, m); mesh.name = 'water'; mesh.receiveShadow = true; mesh.renderOrder = 1; mesh.userData.water = true; const mir = planar ? new Mirror(o, mesh, mean, tRefl) : null; const uTM = { value: mir?.tm ?? new THREE.Matrix4() };
-  m.onBeforeCompile = s => { s.fragmentShader = fastShadow(s.fragmentShader); Object.assign(s.uniforms, wind, { uPol: POLAR, tWN: { value: waterNormals() }, tG: { value: tG }, tMacro: { value: macroTexture() }, tRefl, uTM, uGA: { value: ga }, uW, uW2, uDeep: { value: deep }, uRings });
+  m.onBeforeCompile = s => { s.fragmentShader = fastShadow(s.fragmentShader); Object.assign(s.uniforms, wind, { uGu: { value: o.gusts ?? 0 }, uPol: POLAR, tWN: { value: waterNormals() }, tG: { value: tG }, tMacro: { value: macroTexture() }, tRefl, uTM, uGA: { value: ga }, uW, uW2, uDeep: { value: deep }, uRings });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aFlow; varying vec3 vWP; varying vec2 vFlow,vPr;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP=(modelMatrix*vec4(position,1.)).xyz; vFlow=aFlow; vPr=vec2(projectionMatrix[0][0],projectionMatrix[1][1]);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_PARS).replace('#include <map_fragment>', NORMAL_F + /* glsl */`
       vec3 turb=mix(uDeep*1.9+vec3(.01,.03,.025),uDeep,smoothstep(.2,1.,1.-wT)); diffuseColor.rgb=mix(turb,vec3(.82,.86,.88),wFoam);`)

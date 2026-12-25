@@ -2,7 +2,7 @@
 import * as THREE from 'three'; import { Rng } from '../../core/rng'; import { noise3 } from './builder';
 
 export type Pattern = 'plain' | 'zebra' | 'giraffe' | 'cheetah' | 'elephant' | 'hide' | 'feather' | 'spots' | 'tabby';
-export interface CoatOpts { pattern: Pattern; /** second colour of the pattern */ dark?: number; light?: number; /** hairs: detail frequency (1/m of the noise tile) */ hairScale?: number; hairLen?: number; hairBump?: number; /** pattern cells per metre */ cell?: number; iris?: number; irisEdge?: number; pupil?: 'round' | 'bar' | 'slit' | 'dark'; pupilSize?: number; rim?: number; sheen?: number; bump?: number; /** crisp per-pixel bind-space marks (mouth line, nostrils, tear marks): [a, b, radius, colour, strength, depth m, softness] ; mirrored in x */ inks?: Ink[]; /** head origin f, y and scale: enables nose folds while the mouth is open */ snarl?: [number, number, number] }
+export interface CoatOpts { pattern: Pattern; /** second colour of the pattern */ dark?: number; light?: number; /** hairs: detail frequency (1/m of the noise tile) */ hairScale?: number; hairLen?: number; hairBump?: number; /** pattern cells per metre */ cell?: number; iris?: number; irisEdge?: number; pupil?: 'round' | 'bar' | 'slit' | 'dark'; pupilSize?: number; rim?: number; sheen?: number; bump?: number; /** crisp per-pixel bind-space marks (mouth line, nostrils, tear marks): [a, b, radius, colour, strength, depth m, softness] ; mirrored in x */ inks?: Ink[]; /** head origin f, y and scale: enables nose folds while the mouth is open */ snarl?: [number, number, number]; /** shell fur on the hero mesh: hair length m, thinner strands by this factor (1 = hairScale) */ fur?: number; furFine?: number; /** rib cage showing through: f front..back, y low..high, spacing, slant, relief m */ ribs?: { f0: number; f1: number; y0: number; y1: number; gap: number; slant: number; amp: number } }
 export type Ink = [[number, number, number?], [number, number, number?], number, number, number?, number?, number?];
 
 let noiseTex: THREE.Data3DTexture | null = null, hairTex: THREE.DataTexture | null = null;
@@ -24,10 +24,25 @@ function strands() {
 }
 const V_PARS = /* glsl */`
 attribute vec4 aCol; attribute vec4 aPat; attribute vec3 aMisc; attribute vec3 aFlow; varying vec4 vCol; varying vec4 vPat; varying vec3 vMisc; varying vec3 vFlow; varying vec3 vBind; varying vec2 vCUv;
+#ifdef SHELL
+uniform vec4 uFur; varying vec2 vSh;
+#endif
+`;
+/** shell fur: one instance per layer, outermost first (what it covers is rejected early); the hair leans along the coat and hangs a little */
+const V_SHELL = /* glsl */`
+#ifdef SHELL
+{ float h=1.-float(gl_InstanceID)/max(uFur.y,1.), L=uFur.x*uv.x; vSh=vec2(h,L); vec3 fd=aFlow-normal*dot(aFlow,normal); fd/=max(length(fd),1e-3); transformed+=normal*(L*h*.84)+(fd+vec3(0.,-.3,0.))*(L*h*h*.75); }
+#endif
 `;
 const F_PARS = /* glsl */`
 varying vec4 vCol; varying vec4 vPat; varying vec3 vMisc; varying vec3 vFlow; varying vec3 vBind; varying vec2 vCUv;
-uniform highp sampler3D tN; uniform sampler2D tHair; uniform vec4 uHair; /* scale, len, bump, contrast */ uniform vec3 uDark, uLight, uIris, uIrisEdge; uniform vec4 uP; /* cell, pupil type, pupil size, seed */ uniform vec4 uQ; /* rim, sheen, bump, fuzz */ uniform vec3 uTint; uniform vec4 uWr; float gH; float gHair;
+float gVe=0.; vec2 gDH=vec2(0.); /* bump slope measured per pixel, for relief too fine for 2x2 derivatives */ uniform highp sampler3D tN; uniform sampler2D tHair; uniform vec4 uHair; /* scale, len, bump, contrast */ uniform vec3 uDark, uLight, uIris, uIrisEdge; uniform vec4 uP; /* cell, pupil type, pupil size, seed */ uniform vec4 uQ; /* rim, sheen, bump, fuzz */ uniform vec3 uTint; uniform vec4 uWr; uniform float uUnder; float gH; float gHair;
+#ifdef SHELL
+uniform vec4 uFur; varying vec2 vSh;
+#endif
+#ifdef RIBS
+uniform vec4 uRib0, uRib1; /* z front, z back, y low, y high ; spacing, slant, relief */
+#endif
 #ifdef INKS
 uniform vec4 uInkA[INKS]; uniform vec4 uInkB[INKS]; uniform vec4 uInkC[INKS]; uniform float uInkS[INKS]; uniform float uInkZ;
 #endif
@@ -37,6 +52,9 @@ const mat3 RN=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6);
 float lic(vec3 p, vec3 d, float s){ p=RN*p; d=RN*d; float a=0.; d*=1.25/32.; p*=s; for(int i=-4;i<5;i++) a+=texture(tN,p+d*float(i)).g; return a/9.; }
 `;
 const F_COLOR = /* glsl */`
+#ifdef SHELL
+ float shA, shN; { vec3 q=RN*(vBind*uHair.x*uFur.z); /* short coats (face, legs) have finer hair; without this they look like pebbles */ float kf=smoothstep(.0035,.0095,vSh.y); shN=texture(tN,q).g; if(kf<.99) shN=mix(texture(tN,q*2.4+.4).g,shN,kf); float t=vSh.x/(.5+.85*texture(tN,vBind*uHair.x*.21+.37).r); shA=shN-mix(.12,.80,t*(.55+.45*t)); shA=clamp(shA/max(fwidth(shN),.04)+.5,0.,1.); if(vMisc.z>.1||vSh.y<.0011||shA<.12) discard; }
+#endif
 gH=0.; gHair=vMisc.y; diffuseColor.rgb=vCol.rgb*uTint; float aoV=vCol.a; vec3 P=vBind; vec3 fl=normalize(vFlow+1e-4); float px=length(fwidth(P)); vec4 nA=texture(tN,P*.55+uP.w), nB=texture(tN,P*2.3+uP.w*1.7);
 #ifdef CARDS
  if(vMisc.z>2.5){ float an=vPat.x, r=vPat.y, kind=vPat.z; float vn=abs(fract(an)-.5)*2.; float aa=fwidth(an)*2.+.02; vec3 w=diffuseColor.rgb; if(vMisc.z<3.5){ float vein=smoothstep(1.-.16-aa,1.-.05,vn)*step(.12,r)+smoothstep(.09,.05,abs(r-.5+.06*sin(an*6.28)))*.8*kind; float mar=smoothstep(.76,.82,r+.03*sin(an*6.283)); w*=mix(1.25,.8,r); w=mix(w,uDark,clamp(max(vein,mar),0.,1.)); vec2 q=vec2((fract(an*2.)-.5)*.16*r,0.); float d1=length(vec2(q.x,r-.94)), d2=length(vec2(q.x,r-.86)); w=mix(w,uLight,(1.-smoothstep(.014,.022,d1))+(1.-smoothstep(.016,.026,d2))*step(.3,kind+.5)); diffuseColor.a=1.; } else { float vein=smoothstep(.8,.95,vn)+smoothstep(.95,.98,r); diffuseColor.a=mix(.36+.12*texture(tN,P*200.).g,1.,vein); w=mix(vec3(.55,.5,.4),vec3(.12,.08,.04),vein); } diffuseColor.rgb=w; gHair=.35;
@@ -47,11 +65,16 @@ gH=0.; gHair=vMisc.y; diffuseColor.rgb=vCol.rgb*uTint; float aoV=vCol.a; vec3 P=
 #else
 if(vMisc.z>.5){ // eyeball
  vec3 e=normalize(vPat.xyz); float a=acos(clamp(e.z,-1.,1.)), an=atan(e.y,e.x); float fib=texture(tN,vec3(cos(an),sin(an),a*.25)*1.3).r; float R=.82; float pr=uP.z; vec2 q=e.xy; float pd= uP.y<.5? length(q)/pr : uP.y<1.5? length(q/vec2(1.75,.72))/pr : length(q/vec2(.34,1.5))/pr; 
- vec3 iris=mix(uIris*(.55+.9*fib),uIrisEdge,smoothstep(.45,.95,a/R)); vec3 c=mix(vec3(.10,.07,.055),iris,1.-smoothstep(R*.94,R,a)); c=mix(vec3(.002),c,smoothstep(.85,1.08,pd)); diffuseColor.rgb=c; aoV=1.; gHair=0.;
+ vec3 iris=mix(uIris*(.55+.9*fib),uIrisEdge,smoothstep(.45,.95,a/R)); iris*=mix(.5,2.1,smoothstep(.6,-.7,e.y)); /* the lid shades the top, the cornea gathers light below */ vec3 c=mix(vec3(.10,.07,.055),iris,1.-smoothstep(R*.94,R,a)); c=mix(vec3(.002),c,smoothstep(.85,1.08,pd)); diffuseColor.rgb=c; aoV=1.; gHair=0.;
 }
 #ifndef PAT_FEATHER
 else {
- float str=vPat.w; vec3 base=diffuseColor.rgb; float rag=lic(P,fl,uHair.x);
+ float str=vPat.w; vec3 base=diffuseColor.rgb;
+ #ifdef SHELL
+  float rag=shN;
+ #else
+  float rag=lic(P,fl,uHair.x);
+ #endif
  #ifdef PAT_ZEBRA
   float ph=vPat.x+(nA.r-.5)*.55+(nB.r-.5)*.16+(rag-.5)*.10; float duty=vPat.y; float fr=abs(fract(ph)-.5)*2.; float aa=max(fwidth(ph)*1.4,.05); float bl=smoothstep(duty-aa,duty+aa,fr); vec3 dk=uDark*(.8+.5*nB.b); diffuseColor.rgb=mix(base,mix(base,dk,bl),str); float sh=smoothstep(.0,.16,fr)-smoothstep(.0,.0,fr); diffuseColor.rgb=mix(diffuseColor.rgb*mix(vec3(1.),vec3(.80,.72,.62),(1.-smoothstep(.02,.2,fr))*vPat.z),diffuseColor.rgb,bl);
  #endif
@@ -69,9 +92,13 @@ else {
  #endif
  #if defined(PAT_ELEPHANT)||defined(PAT_HIDE)
   // folds: rings across the limb/trunk (phase aPat.x) + crazed skin + pores + dust
-  vec4 vh=voro(P*uP.x*2.6+(nB.rgb-.5)*.5+(nA.rgb-.5)*.6); float cr1=vh.y-vh.x, cr2=texture(tN,P*uP.x*1.7+nA.rgb*.1).a, pore=texture(tN,P*uP.x*4.1).g; float k1=(1.-smoothstep(.0,.10+px*uP.x*4.,cr1))*mix(.35,1.,nB.r), k2=1.-smoothstep(.0,.26,cr2); float ringP=vPat.x+(nB.r-.5)*.9+(nA.b-.5)*.9; float rg=abs(fract(ringP)-.5)*2.; float ring=pow(1.-rg,5.)*vPat.y; float f2=1.-smoothstep(.004,.012,px);
-  float fold=ring*(.6+.8*nB.b)+k1*.5*vPat.z+k2*.22*f2*vPat.z; gH-= fold*.012*uQ.z*(1.-smoothstep(.006,.02,px)); gH+=(pore-.5)*.0012*f2*uQ.z; diffuseColor.rgb*=1.-clamp(fold,0.,1.)*.42; diffuseColor.rgb*=.86+.28*nB.r; float du=smoothstep(.42,.7,nA.r*.6+nB.b*.4)*str; diffuseColor.rgb=mix(diffuseColor.rgb,uLight,du*.38*(1.-clamp(fold,0.,1.)*.7));
- #else
+  vec4 vh=voro(P*uP.x*2.6+(nB.rgb-.5)*.5+(nA.rgb-.5)*.6); float cr1=vh.y-vh.x, cr2=texture(tN,P*uP.x*1.7+nA.rgb*.1).a, pore=texture(tN,P*uP.x*4.1).g; vec3 pw=P+(nB.rgb-.5)*.05/uP.x; vec4 c1=texture(tN,pw*uP.x*4.7), c2=texture(tN,RN*pw*uP.x*10.3+.3); float pn=px*uP.x*.6, n1=(1.-smoothstep(.02,.36,c1.a))*.7*(1.-smoothstep(.003,.009,pn)), n2=(1.-smoothstep(.04,.42,c2.a))*.4*(1.-smoothstep(.0011,.0032,pn)), net=n1+n2, netB=n2*(1.-smoothstep(.0004,.0013,pn)); { vec3 q1=pw*uP.x*4.7, qx=dFdx(P)*uP.x*4.7, qy=dFdy(P)*uP.x*4.7; gDH-=(vec2(smoothstep(.02,.36,c1.a))-vec2(smoothstep(.02,.36,texture(tN,q1+qx).a),smoothstep(.02,.36,texture(tN,q1+qy).a)))*.0052*vPat.z*uQ.z*(1.-smoothstep(.0035,.008,pn)); } float k1=(1.-smoothstep(.0,.055+px*uP.x*4.,cr1))*smoothstep(.36,.68,nB.r), k2=1.-smoothstep(.0,.2,cr2); float ringP=vPat.x+(nB.r-.5)*.9+(nA.b-.5)*.9; float rg=abs(fract(ringP)-.5)*2.; float ring=pow(1.-rg,5.)*vPat.y; float f2=1.-smoothstep(.004,.012,px);
+  float fold=ring*(.6+.8*nB.b)+(k1*.26+k2*.12*f2+net*.62)*vPat.z; gH-=(fold+(netB-net)*.62*vPat.z)*.012*uQ.z*(1.-smoothstep(.006,.02,px)); gH+=(pore-.5)*.0012*uQ.z*(1.-smoothstep(.0004,.0014,px)); diffuseColor.rgb*=1.-clamp(fold,0.,1.)*.5; diffuseColor.rgb*=.84+.32*nB.r;
+  #ifdef PAT_ELEPHANT
+   if(vMisc.z>.15){ /* ear: blood vessels stand out, branching towards the edge */ float ve=1.-smoothstep(.02,.13,texture(tN,P*uP.x*.42+(nB.rgb-.5)*.09).a), v2=1.-smoothstep(.02,.16,texture(tN,RN*P*uP.x*.9+(nB.rgb-.5)*.07).a); ve=max(ve,v2*.55); gVe=ve; gH+=ve*.0035*(1.-smoothstep(.006,.02,px)); diffuseColor.rgb*=1.-.16*ve; }
+  #endif
+  float du=smoothstep(.42,.7,nA.r*.6+nB.b*.4)*str; diffuseColor.rgb=mix(diffuseColor.rgb,uLight,du*.38*(1.-clamp(fold,0.,1.)*.7));
+ #elif !defined(SHELL)
   float f=clamp(1.-px*uHair.x*3.2,0.,1.); float coarse=lic(P,fl,uHair.x*.28); float m=(rag-.5)*2.*f+(coarse-.5)*1.3; diffuseColor.rgb*=1.+m*uHair.w*gHair; gH+=m*.0016*uHair.z*gHair; diffuseColor.rgb*=.93+.14*nB.r;
  #endif
 }
@@ -85,21 +112,49 @@ if(uWr.w>.001&&vMisc.z<.5){ /* snarl: skin folds up both sides of the nose */ ve
 if(vMisc.z<.5&&P.z<uInkZ){ vec3 q=vec3(abs(P.x),P.yz); for(int i=0;i<INKS;i++){ vec3 a=uInkA[i].xyz,b=uInkB[i].xyz-a; float t=clamp(dot(q-a,b)/max(dot(b,b),1e-8),0.,1.); float d=length(q-a-b*t), r=uInkA[i].w*(1.-.45*t); float s_=max(uInkS[i],px*.8); float m=(1.-smoothstep(r-s_,r+s_,d))*uInkC[i].w; diffuseColor.rgb=mix(diffuseColor.rgb,uInkC[i].rgb,m); gH-=m*uInkB[i].w; gHair*=1.-m*.6; } }
 #endif
 #endif
+#ifdef RIBS
+if(vMisc.z<.1){ float g=uRib1.x*1.6, m=smoothstep(uRib0.x,uRib0.x+g*1.6,P.z)*smoothstep(uRib0.y,uRib0.y-g*1.6,P.z)*smoothstep(uRib0.z,uRib0.z+g*1.4,P.y)*smoothstep(uRib0.w,uRib0.w-g,P.y), w=.5+.5*cos((P.z-(uRib0.w-P.y)*uRib1.y)/uRib1.x*6.2832+(nA.r-.5)*2.4); w=sqrt(w); gH+=uRib1.z*m*w; diffuseColor.rgb*=1.+.11*m*(w-.72); }
+#endif
+#ifdef SHELL
+ diffuseColor.a=shA; diffuseColor.rgb*=mix(.46,1.2,vSh.x)*(.7+.6*shN); gHair=1.;
+#else
+ diffuseColor.rgb*=1.-uUnder*.45*vMisc.y*smoothstep(.1,.5,vCUv.x);
+#endif
 diffuseColor.rgb*=mix(.42,1.,aoV);
 `;
 const F_NORMAL = /* glsl */`
 #ifdef CARDS
  if(vMisc.z<1.5) normal=normalize(vNormal);
 #else
- { vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition); vec3 R1=cross(sy,normal), R2=cross(normal,sx); float det=dot(sx,R1); float sk=length(sx)/max(length(dFdx(vBind)),1e-9); sk=clamp(sk,.02,5.); vec2 dh=vec2(dFdx(gH),dFdy(gH))*sk; { float ml=length(dh)/max(sqrt(abs(det)),1e-9); dh*=1./(1.+ml*.7); } vec3 gr=sign(det)*(dh.x*R1+dh.y*R2); vec3 nn=abs(det)*normal-gr; float l=length(nn); if(l>1e-12) normal=nn/l; }
+ { vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition); vec3 R1=cross(sy,normal), R2=cross(normal,sx); float det=dot(sx,R1); float sk=length(sx)/max(length(dFdx(vBind)),1e-9); sk=clamp(sk,.02,5.); vec2 dh=(vec2(dFdx(gH),dFdy(gH))+gDH)*sk; { float ml=length(dh)/max(sqrt(abs(det)),1e-9); dh*=1./(1.+ml*.7); } vec3 gr=sign(det)*(dh.x*R1+dh.y*R2); vec3 nn=abs(det)*normal-gr; float l=length(nn); if(l>1e-12) normal=nn/l; }
 #endif
 `;
 const F_LIGHT = /* glsl */`
 { float nv=saturate(dot(normalize(vNormal)*(gl_FrontFacing?1.:-1.),geometryViewDir)); float fz=pow(1.-nv,2.6)*gHair;
+#if !defined(CARDS)
+ if(vMisc.z>.5&&vMisc.z<1.5){ /* wet eye: bright sky above a dark horizon, a small window of light that is always there, the sun when it finds it */ vec3 up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz), n=normalize(vNormal), r=reflect(-geometryViewDir,n), sky=reflectedLight.indirectDiffuse/(diffuseColor.rgb+1e-4); float h=dot(r,up); vec3 w=normalize(geometryViewDir*.62+up*.72+vec3(.28,0.,0.)); reflectedLight.directSpecular+=sky*((.05+.6*pow(1.-nv,3.))*mix(.25,2.6,smoothstep(-.1,.16,h))+2.4*smoothstep(.952,.978,dot(r,w)));
+ #if (NUM_SUN_LIGHTS+NUM_DIR_LIGHTS)>0
+  reflectedLight.directSpecular+=directLight.color*1.1*smoothstep(.985,.997,dot(r,directLight.direction));
+ #endif
+ }
+#endif
 #if (NUM_SUN_LIGHTS+NUM_DIR_LIGHTS)>0 /* the sky's sun is a SunLight, lamps are DirectionalLights; three replaces both names with numbers */
  float bk=saturate(dot(-directLight.direction,geometryViewDir)*.6+.4); reflectedLight.directDiffuse+=directLight.color*(diffuseColor.rgb*.75+.06)*fz*uQ.x*(.05+.95*bk*bk)*RECIPROCAL_PI*2.2;
  #ifdef CARDS
   reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*RECIPROCAL_PI*.55*bk*bk;
+ #endif
+ #ifdef SHELL /* hair tips let the low sun through */
+ { float bs=saturate(dot(-directLight.direction,geometryViewDir)); reflectedLight.directDiffuse+=directLight.color*(diffuseColor.rgb*.85+.05)*RECIPROCAL_PI*vSh.x*vSh.x*smoothstep(.8,.1,nv)*(.3+3.2*bs*bs*bs); }
+ #endif
+ #ifdef PAT_ELEPHANT /* thin ears glow when the sun stands behind them; the shadow is read a hand's breadth further on, past the ear itself */
+ if(vMisc.z>.15&&vMisc.z<.4){ float bt=saturate(dot(-normalize(vNormal),directLight.direction)), sh=1.; vec3 sc=directLight.color;
+  #if NUM_SUN_LIGHTS>0
+   sc=sunLights[0].color;
+   #if defined(USE_SHADOWMAP)&&NUM_SUN_LIGHT_SHADOWS>0&&defined(SHADOWMAP_TYPE_PCF)
+   { vec3 lw=normalize((vec4(directLight.direction,0.)*viewMatrix).xyz); float vd=vSunShadowWorldPosition.w; for(int i=SUN_LIGHT_CASCADES-1;i>=0;i--){ vec4 cs=sunShadowCascade[i]; if(vd>=cs.x&&vd<cs.y){ vec4 p=sunShadowMatrix[i]*vec4(vSunShadowWorldPosition.xyz+lw*.3,1.); sh=texture(sunShadowMap[0],p.xyz); } } }
+   #endif
+  #endif
+  reflectedLight.directDiffuse+=sc*sh*bt*vec3(1.,.74,.58)*(diffuseColor.rgb+.02)*(1.-.6*gVe)*RECIPROCAL_PI*.19; }
  #endif
  #ifdef HIDE_RIM
  { float rn=saturate(dot(normal,geometryViewDir)), rb=saturate(dot(-directLight.direction,geometryViewDir)), rl=smoothstep(-.3,.3,dot(normal,directLight.direction)); reflectedLight.directDiffuse+=directLight.color*vec3(1.,.88,.7)*(diffuseColor.rgb*.75+.05)*pow(1.-rn,2.1)*rl*rb*rb*uBack*(1.-.94*step(.985,vMisc.x)); }
@@ -118,20 +173,20 @@ mat4 bkF(float f){ return bk(f,skinIndex.x)*skinWeight.x+bk(f,skinIndex.y)*skinW
 /** strength of the warm edge on hides and coats that stand against the sun; shared by every animal */
 export const BACKLIGHT = { value: 1.6 };
 const col = (h: number) => new THREE.Color(h);
-export function animalMaterial(o: CoatOpts, cards: boolean, inst?: { tex: THREE.DataTexture; width: number }): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: cards ? THREE.DoubleSide : THREE.FrontSide }); if (cards) { m.alphaTest = 0.35; m.alphaToCoverage = true; }
-  const u = { tN: { value: noise3D() }, tHair: { value: strands() }, uHair: { value: new THREE.Vector4(o.hairScale ?? 9, o.hairLen ?? 0.006, o.hairBump ?? 1, 0.55) }, uDark: { value: col(o.dark ?? 0x1c1613) }, uLight: { value: col(o.light ?? 0xe8dcc4) }, uIris: { value: col(o.iris ?? 0x3a2212) }, uIrisEdge: { value: col(o.irisEdge ?? 0x120a06) }, uP: { value: new THREE.Vector4(o.cell ?? 4, o.pupil === 'bar' ? 1 : o.pupil === 'slit' ? 2 : 0, o.pupilSize ?? (o.pupil === 'dark' ? 0.6 : 0.34), 0) }, uQ: { value: new THREE.Vector4(o.rim ?? 1, o.sheen ?? 0.5, o.bump ?? 1, 0) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uWr: { value: new THREE.Vector4(...(o.snarl ?? [0, 0, 1]), 0) } };
+export function animalMaterial(o: CoatOpts, cards: boolean, inst?: { tex: THREE.DataTexture; width: number }, shell = false): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: cards ? THREE.DoubleSide : THREE.FrontSide }); if (cards || shell) { m.alphaTest = shell ? 0.25 : 0.35; m.alphaToCoverage = true; } const rb = cards ? undefined : o.ribs;
+  const u = { tN: { value: noise3D() }, tHair: { value: strands() }, uHair: { value: new THREE.Vector4(o.hairScale ?? 9, o.hairLen ?? 0.006, o.hairBump ?? 1, 0.55) }, uDark: { value: col(o.dark ?? 0x1c1613) }, uLight: { value: col(o.light ?? 0xe8dcc4) }, uIris: { value: col(o.iris ?? 0x3a2212) }, uIrisEdge: { value: col(o.irisEdge ?? 0x120a06) }, uP: { value: new THREE.Vector4(o.cell ?? 4, o.pupil === 'bar' ? 1 : o.pupil === 'slit' ? 2 : 0, o.pupilSize ?? (o.pupil === 'dark' ? 0.6 : 0.34), 0) }, uQ: { value: new THREE.Vector4(o.rim ?? 1, o.sheen ?? 0.5, o.bump ?? 1, 0) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uWr: { value: new THREE.Vector4(...(o.snarl ?? [0, 0, 1]), 0) }, uUnder: { value: 0 }, uFur: { value: new THREE.Vector4(o.fur ?? 0, 8, o.furFine ?? 1.5, 0) }, uRib0: { value: rb ? new THREE.Vector4(-rb.f0, -rb.f1, rb.y0, rb.y1) : new THREE.Vector4() }, uRib1: { value: rb ? new THREE.Vector4(rb.gap, rb.slant, rb.amp, 0) : new THREE.Vector4() } };
   const nk = cards ? 0 : o.inks?.length ?? 0; if (nk) Object.assign(u, { uInkA: { value: o.inks!.map(k => new THREE.Vector4(k[0][2] ?? 0, k[0][1], -k[0][0], k[2])) }, uInkB: { value: o.inks!.map(k => new THREE.Vector4(k[1][2] ?? 0, k[1][1], -k[1][0], k[5] ?? 0)) }, uInkC: { value: o.inks!.map(k => { const c = col(k[3]); return new THREE.Vector4(c.r, c.g, c.b, k[4] ?? 1); }) }, uInkS: { value: o.inks!.map(k => k[6] ?? k[2] * 0.5) }, uInkZ: { value: Math.max(...o.inks!.map(k => -Math.min(k[0][0], k[1][0]) + k[2] * 3)) } });
   m.userData.uniforms = u; const def = 'PAT_' + o.pattern.toUpperCase();
   m.onBeforeCompile = function (this: any, s) { /* a stage that adds its own hide rim marks the material `rimmed`: then ours stays out */
     const rim = !((this ?? m).userData.rimmed); (s.uniforms as any).uBack = BACKLIGHT;
-    Object.assign(s.uniforms, u); if (inst) injectInstancing(s, inst); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + V_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol=aCol; vPat=aPat; vMisc=aMisc; vFlow=aFlow; vBind=position; vCUv=uv;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#define ${def}\n${rim ? '#define HIDE_RIM\nuniform float uBack;\n' : ''}${nk ? `#define INKS ${nk}\n` : ''}${cards ? '#define CARDS\n' : ''}#include <common>\n` + F_PARS).replace('#include <color_fragment>', F_COLOR).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMisc.x,.04,1.);').replace('#include <normal_fragment_maps>', F_NORMAL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + F_LIGHT);
-  }; m.customProgramCacheKey = () => 'animal-' + (inst ? 'i-' : '') + def + nk + (cards ? '-c' : ''); return m;
+    Object.assign(s.uniforms, u); if (inst) injectInstancing(s, inst); s.vertexShader = s.vertexShader.replace('#include <common>', (shell ? '#define SHELL\n' : '') + '#include <common>\n' + V_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\nvCol=aCol; vPat=aPat; vMisc=aMisc; vFlow=aFlow; vBind=position; vCUv=uv;' + V_SHELL);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#define ${def}\n${rim ? '#define HIDE_RIM\nuniform float uBack;\n' : ''}${nk ? `#define INKS ${nk}\n` : ''}${cards ? '#define CARDS\n' : ''}${shell ? '#define SHELL\n' : ''}${rb ? '#define RIBS\n' : ''}#include <common>\n` + F_PARS).replace('#include <color_fragment>', F_COLOR).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMisc.x,.04,1.);').replace('#include <normal_fragment_maps>', F_NORMAL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + F_LIGHT);
+  }; m.customProgramCacheKey = () => 'animal-' + (inst ? 'i-' : '') + def + nk + (cards ? '-c' : '') + (shell ? '-s' : '') + (rb ? 'r' : ''); return m;
 }
 /** per-individual clone: same program, own seed + tint */
 export function cloneMaterial(m: THREE.MeshStandardMaterial, seed: number, tint = 0.06): THREE.MeshStandardMaterial {
-  const c = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: m.side, alphaTest: m.alphaTest }); c.alphaToCoverage = m.alphaToCoverage; const r = new Rng(seed * 7919 + 13); const s = m.userData.uniforms, u: any = {}; for (const k in s) u[k] = { value: s[k].value }; u.uP = { value: s.uP.value.clone() }; u.uWr = { value: s.uWr.value.clone() }; u.uP.value.w = r.next(); const k = 1 + r.range(-tint, tint); u.uTint = { value: new THREE.Vector3(k * (1 + r.range(-tint, tint) * 0.3), k, k * (1 + r.range(-tint, tint) * 0.4)) };
+  const c = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: m.side, alphaTest: m.alphaTest }); c.alphaToCoverage = m.alphaToCoverage; const r = new Rng(seed * 7919 + 13); const s = m.userData.uniforms, u: any = {}; for (const k in s) u[k] = { value: s[k].value }; u.uP = { value: s.uP.value.clone() }; u.uWr = { value: s.uWr.value.clone() }; u.uFur = { value: s.uFur.value.clone() }; u.uP.value.w = r.next(); const k = 1 + r.range(-tint, tint); u.uTint = { value: new THREE.Vector3(k * (1 + r.range(-tint, tint) * 0.3), k, k * (1 + r.range(-tint, tint) * 0.4)) };
   c.userData = { uniforms: u }; const base = m.onBeforeCompile; c.onBeforeCompile = (sh, rd) => { base.call(c, sh, rd); Object.assign(sh.uniforms, u); }; c.customProgramCacheKey = m.customProgramCacheKey; return c;
 }
-export { noise3 };
+export { noise3, noise3D };

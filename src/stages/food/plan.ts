@@ -1,6 +1,8 @@
 /** Lantern Market, plan. North = -Z. The lane runs from the south gate (z +50) to the restaurant (z -40); the canal runs along its east side. */
-import * as THREE from 'three'; import type { Rng } from '../../core/rng';
-export { cyl, clamp, lerp, ss, bell, yawTo, glow } from '../street/util'; import { box as box0, sign as sign0, yawTo } from '../street/util';
+import * as THREE from 'three'; import type { Rng } from '../../core/rng'; import { tm } from '../street/compact';
+export { clamp, lerp, ss, bell, yawTo, glow } from '../street/util'; import { box as box0, cyl as cyl0, sign as sign0, yawTo } from '../street/util';
+/** pots, lids and stools can be photographed from half a metre: no corners on them */
+export const cyl: typeof cyl0 = (g, m, r1, r2, h, x, y, z, seg, ...o) => cyl0(g, m, r1, r2, h, x, y, z, h < .75 && Math.max(r1, r2) > .045 ? Math.max(seg ?? 0, 44) : seg, ...o);
 /** thin sticks (rails, posts, battens) get plain boxes: a bevel costs nine times the triangles and is less than a pixel wide */
 export const box: typeof box0 = (g, m, w, h, d, x, y, z, ry, bevel = .012, o) => { const s = [w, h, d].sort((a, b) => a - b); return box0(g, m, w, h, d, x, y, z, ry, s[1] < .125 ? 0 : bevel, o); };
 /** all lit signs share one 2048 x 4096 atlas; keep each picture modest so that everything fits */
@@ -37,8 +39,10 @@ export const jitter = (r: Rng, k: number) => r.range(-k, k);
 /** exponential envelope: 0 → 1 between a and b, back to 0 between c and d */
 export const env = (t: number, a: number, b: number, c: number, d: number) => { const s = (p: number, q: number) => { const x = Math.max(0, Math.min(1, (t - p) / (q - p))); return x * x * (3 - 2 * x); }; return s(a, b) * (1 - s(c, d)); };
 
+/** sheets, awnings, towels */
+export const fabric = (c: number) => tm('fabric', { scale: .17, color: c });
 /** what light each stall has. A real market is a patchwork: bulbs, daylight tubes, a neon sign somebody is proud of */
-export const LIGHT: Record<StallKind, { l: number; tube?: boolean; neon?: [string, number] }> = { skewers: { l: 0xffd6a8, neon: ['炭\n火', 0xff5a2a] }, fruit: { l: 0xe6f0ff, tube: true, neon: ['果\n物', 0x3dff9a] }, dumplings: { l: 0xfff0dc }, taco: { l: 0xffe0b8, neon: ['TA\nCO', 0x35dfff] }, wok: { l: 0xffdcb4 }, noodles: { l: 0xeaf2ff, tube: true, neon: ['麺', 0x2ff0d0] }, ramen: { l: 0xffe0bc, neon: ['らー\nめん', 0xff4a7a] }, pizza: { l: 0xffd8ac }, tea: { l: 0xffeacc, neon: ['茶', 0x5dff9a] }, sweets: { l: 0xf6f0ff, tube: true, neon: ['甘\n味', 0xff6ad8] }, icecream: { l: 0xdcecff, tube: true, neon: ['ICE', 0x40d8ff] }, bar: { l: 0xffdcb8, neon: ['BAR', 0x28e6ff] }, lanterns: { l: 0xffe2c0 }, spice: { l: 0xf0f4ff, tube: true, neon: ['香\n辛', 0x7dff6a] } };
+export const LIGHT: Record<StallKind, { l: number; /** how much of it: some stalls blaze, some live off their fire */ k: number; tube?: boolean; neon?: [string, number] }> = { skewers: { l: 0xffb468, k: .7, neon: ['炭\n火', 0xff5a2a] }, fruit: { l: 0xe2eeff, k: 1.75, tube: true, neon: ['果\n物', 0x3dff9a] }, dumplings: { l: 0xffdca6, k: .82 }, taco: { l: 0xffc078, k: .85, neon: ['TA\nCO', 0x35dfff] }, wok: { l: 0xffae5c, k: .42 }, noodles: { l: 0xe6f0ff, k: 1.35, tube: true, neon: ['麺', 0x2ff0d0] }, ramen: { l: 0xffb466, k: .75, neon: ['らー\nめん', 0xff4a7a] }, pizza: { l: 0xffac5e, k: .7 }, tea: { l: 0xffcb84, k: .9, neon: ['茶', 0x5dff9a] }, sweets: { l: 0xffeef8, k: 1.45, tube: true, neon: ['甘\n味', 0xff6ad8] }, icecream: { l: 0xd2e6ff, k: 1.4, tube: true, neon: ['ICE', 0x40d8ff] }, bar: { l: 0xffa850, k: .85, neon: ['BAR', 0x28e6ff] }, lanterns: { l: 0xffb868, k: .9 }, spice: { l: 0xf0f4ff, k: 1.1, tube: true, neon: ['香\n辛', 0x7dff6a] } };
 /** hand carts that fill the gaps between the stalls */
 export interface Cart { side: -1 | 1; z: number; name: string; c: number; l: number; tube?: boolean; neon?: [string, number]; food: [string, string, string]; prop?: 'cooler' | 'crate-fruit' | 'steamer-basket' }
 export const CARTS: Cart[] = [

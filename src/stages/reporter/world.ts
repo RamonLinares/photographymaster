@@ -1,12 +1,12 @@
 /** Assembly Square: city hall on its terrace (north), fountain, four rows of facades, the march avenue (south) and Tanner Street (east, the fire). */
-import * as THREE from 'three';
+import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng } from '../../core/rng'; import type { StageContext } from '../../core/types';
 import { addBuildingColliders, batch, createBuilding, createRoad, createSidewalk, createSkyline, type BuildingOpts } from '../../kits/architecture';
 import { mat, makeTexture, signTexture } from '../../kits/materials';
 import { instancedProp, prop, type PropName, type PropOpts } from '../../kits/props';
 import { createVehicle, type Vehicle } from '../../kits/vehicles';
 import { scatter } from '../../kits/vegetation';
-import { Cull, type Zone } from './zones';
+import { Cull, type Zone } from './zones'; import { weather } from './ground';
 import { createHuman } from '../../kits/human'; import { createAnimal } from '../../kits/animals';
 
 export const Y0 = 0.14, TERRACE = 1.34, FOUNTAIN = { x: 12, z: 6, r: 4.4 }, FIRE = { x: 71, z: 13 };
@@ -37,7 +37,7 @@ export async function buildWorld(ctx: StageContext): Promise<World> {
 
   // ---------- ground ----------
   await ctx.progress(0.04, 'Closing the roads');
-  const pave = mat('paving', { color: 0x77726a, scale: 2.4, worldUV: true, wet: 0.16 }), slab = mat('paving', { color: 0x968e80, scale: 1.6, worldUV: true, wet: 0.1 }), cobble = mat('cobble', { color: 0x5f5a53, scale: 2.2, worldUV: true, wet: 0.22 }), kerb = mat('concrete', { color: 0x9b968c, scale: 1.5 }), stone = mat('ashlar', { color: 0xb8ae9a, scale: 2.4 }), smooth = mat('concrete', { color: 0xbdb4a2, scale: 2 });
+  const pave = weather(mat('paving', { color: 0x757068, scale: 2.4, worldUV: true, wet: 0.17 })), slab = weather(mat('paving', { color: 0x928a7d, scale: 1.6, worldUV: true, wet: 0.11 })), cobble = weather(mat('cobble', { color: 0x5b5650, scale: 2.2, worldUV: true, wet: 0.23 })), kerb = mat('concrete', { color: 0x9b968c, scale: 1.5 }), stone = mat('ashlar', { color: 0xb8ae9a, scale: 2.4 }), smooth = mat('concrete', { color: 0xbdb4a2, scale: 2 });
   const plane = (x0: number, x1: number, z0: number, z1: number, y: number, m: THREE.Material) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); return mesh(g, m, (x0 + x1) / 2, y, (z0 + z1) / 2, 0, false); };
   plane(-30, 30, -70, 30, Y0, pave);
   // paving pattern: a pale processional way, bands and a ring round the fountain (each a few mm proud)
@@ -46,8 +46,8 @@ export async function buildWorld(ctx: StageContext): Promise<World> {
   for (const s of [-1, 1]) box(0.3, Y0 + 0.012, 100, kerb, s * 29.86, 0, -20, 0, false); box(60, Y0 + 0.012, 0.3, kerb, 0, 0, 29.86, 0, false);
   // roads
   const road = (len: number, w: number, x: number, z: number, yaw: number, o: object) => put(createRoad({ length: len, width: w, rng: rng.fork(x + z), ...o }), x, 0, z, yaw);
-  road(108, 8, -34, -16, 0, { center: 'dashed', patches: 0, wet: 0.3, crosswalks: [40], drains: true }); road(108, 8, 34, -16, 0, { center: 'dashed', patches: 0, wet: 0.3, crosswalks: [-7], drains: true }); road(60, 8, 0, 34, Math.PI / 2, { center: 'dashed', patches: 0, wet: 0.3, crosswalks: [-14, 18] });
-  road(36, 8, -14, 56, 0, { center: 'dashed', patches: 0, wet: 0.32, manholes: 3 }); road(72, 8, 74, 6, Math.PI / 2, { center: 'none', wet: 0.55, manholes: 4, patches: 2, surface: 'asphalt' }); road(40, 8, -58, -13, Math.PI / 2, { center: 'dashed', patches: 0, wet: 0.3 }); road(110, 10, -10, 79, Math.PI / 2, { center: 'dashed', patches: 0, wet: 0.3 });
+  road(108, 8, -34, -16, 0, { center: 'dashed', patches: 0, wet: 0.46, crosswalks: [40], drains: true }); road(108, 8, 34, -16, 0, { center: 'dashed', patches: 0, wet: 0.5, crosswalks: [-7], drains: true }); road(60, 8, 0, 34, Math.PI / 2, { center: 'dashed', patches: 0, wet: 0.5, crosswalks: [-14, 18] });
+  road(36, 8, -14, 56, 0, { center: 'dashed', patches: 0, wet: 0.5, manholes: 3 }); road(72, 8, 74, 6, Math.PI / 2, { center: 'none', wet: 0.64, manholes: 4, patches: 2, surface: 'asphalt' }); road(40, 8, -58, -13, Math.PI / 2, { center: 'dashed', patches: 0, wet: 0.3 }); road(110, 10, -10, 79, Math.PI / 2, { center: 'dashed', patches: 0, wet: 0.3 });
   plane(-80, 110, 38, 100, -0.03, mat('asphalt', { color: 0x4a4a4b, scale: 4, worldUV: true, wet: 0.3 })); plane(-90, -38, -72, 38, -0.03, mat('asphalt', { color: 0x4a4a4b, scale: 4, worldUV: true, wet: 0.3 })); plane(38, 125, -72, 38, -0.03, mat('asphalt', { color: 0x4a4a4b, scale: 4, worldUV: true, wet: 0.3 }));
   let lift = 0; /* pavements meet at the corners: each a hair higher than the last */ const walk = (len: number, w: number, x: number, z: number, yaw: number, side: 1 | -1) => put(createSidewalk({ length: len, width: w, side, surface: 'paving', wet: 0.18, rng: rng.fork(x * 3 + z) }), x, (lift++) * 0.0012, z, yaw);
   walk(47, 3, -38, 14.5, 0, -1); walk(53, 3, -38, -43.5, 0, -1); walk(28, 3, 38, 24, 0, 1); walk(69, 3, 38, -35.5, 0, 1);
@@ -57,7 +57,7 @@ export async function buildWorld(ctx: StageContext): Promise<World> {
 
   // ---------- city hall ----------
   await ctx.progress(0.12, 'Raising city hall');
-  const hall = createBuilding(rng.fork('hall'), { w: 44, d: 20, floors: 3, style: 'civic', color: 0xcfc4ad, lit: 0.3, signs: false, sides: { left: true, right: true, back: false } }); put(hall.group, 0, TERRACE, HALL_Z - 10, Math.PI); { const p = { ...hall, boxes: hall.boxes.filter(b => b.y1 > 1.5) }; addBuildingColliders(col, p); }
+  const hall = createBuilding(rng.fork('hall'), { w: 44, d: 20, floors: 3, style: 'civic', color: 0xcfc4ad, lit: 0.5, signs: false, sides: { left: true, right: true, back: false } }); put(hall.group, 0, TERRACE, HALL_Z - 10, Math.PI); { const p = { ...hall, boxes: hall.boxes.filter(b => b.y1 > 1.5) }; addBuildingColliders(col, p); }
   { const t = signTexture('CITY HALL', { w: 1024, h: 110, bg: null, fg: '#4c4336', font: 'display', kind: 'plain', spacing: 0.25 }); const m = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 0.62), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 })); m.position.set(0, TERRACE + 1.35 + 9.5 + 0.55, HALL_Z + 3.62); m.receiveShadow = true; scene.add(m); }
   // terrace: retaining wall, broad flight of 8 steps, cheek walls with lamps
   box(38.8, TERRACE, 14.2, stone, 0, 0, -35.3); plane(-19.4, 19.4, -42, -28.2, TERRACE + 0.004, slab); box(3.4, 0.16, 0.5, smooth, -17.7, TERRACE - 0.16 + 0.02, -28.05); box(3.4, 0.16, 0.5, smooth, 17.7, TERRACE - 0.16 + 0.02, -28.05);
@@ -68,9 +68,10 @@ export async function buildWorld(ctx: StageContext): Promise<World> {
 
   // ---------- facades ----------
   await ctx.progress(0.24, 'Building the square');
-  const W2 = Math.PI / 2; let bi = 0; const build = (x: number, z: number, yaw: number, o: Partial<BuildingOpts> & { w: number }) => { const b = createBuilding(rng.fork('b' + bi++), { d: 13, floors: 5, style: 'haussmann', detail: 0.42, lit: 0.22, ...o }); const d = (o.d ?? 13) / 2; put(b.group, x + Math.sin(yaw) * d, Y0, z + Math.cos(yaw) * d, yaw); addBuildingColliders(col, b);
+  const W2 = Math.PI / 2; let bi = 0; const build = (x: number, z: number, yaw: number, o: Partial<BuildingOpts> & { w: number }) => { const b = createBuilding(rng.fork('b' + bi++), { d: 13, floors: 5, style: 'haussmann', detail: 0.42, lit: x === 41 || z === 41 || x > 45 ? 0.4 : 0.2 /* lamps are on where the storm light does not reach */, ...o }); const d = (o.d ?? 13) / 2; put(b.group, x + Math.sin(yaw) * d, Y0, z + Math.cos(yaw) * d, yaw); addBuildingColliders(col, b);
     if (Math.abs(x) === 41 ? [-10, 20, 1, -27.5].includes(z) : z === 41 && x < 5) b.group.userData.zone = 'always';
-    if (!(x === -41 && z < 38)) { const bb = new THREE.Box3().setFromObject(b.group), s = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3()); b.group.traverse(q => { q.castShadow = false; }); const g = mesh(new THREE.BoxGeometry(Math.max(1, s.x - 1.6), s.y - 0.8, Math.max(1, s.z - 1.6)), ghost, c.x, c.y - 0.4, c.z); g.receiveShadow = false; g.userData.zone = b.group.userData.zone; } // facades in open shade only need a silhouette to cast
+    if (!(x === -41 && z < 38)) { const bb = new THREE.Box3().setFromObject(b.group), s = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3()); b.group.traverse(q => { q.castShadow = false; }); const low = Math.abs(x) === 41 || z === 41 ? 0.56 : 0.9, H = (s.y - 0.8) * low, W0 = Math.max(1, s.x - 1.6), D0 = Math.max(1, s.z - 1.6), long = Math.max(W0, D0), alongX = W0 > D0; const parts = [new THREE.BoxGeometry(W0, H, D0).translate(0, H / 2, 0)]; for (let i = 0; i < 5; i++) { const k = (i + 0.5) / 5 - 0.5 + rng.range(-0.06, 0.06), h = rng.range(0.5, i % 2 ? 1.1 : 2.4), w = rng.range(0.7, 2); parts.push(new THREE.BoxGeometry(alongX ? w : 1, h, alongX ? 1 : w).translate(alongX ? k * long : 0, H + h / 2, alongX ? 0 : k * long)); }
+      const g = mesh(mergeGeometries(parts)!, ghost, c.x, bb.min.y, c.z); g.receiveShadow = false; g.userData.zone = b.group.userData.zone; } // facades in open shade only need a silhouette to cast. It is lower than the house, so that the low sun still reaches the square; chimneys give the shadow a roof line
     return b; };
   const C = [0xd6c7a6, 0xcdbb98, 0xdccfb4, 0xc7b797, 0xd2c5ae];
   // west (faces +X)
@@ -129,7 +130,7 @@ export async function buildWorld(ctx: StageContext): Promise<World> {
     for (const [k, g] of Object.entries(Z)) { batch(g, { cell: 200 }); scene.add(g); g.updateMatrixWorld(true); cull.addAll(g, k as Zone); } for (const v of [engine, ambulance]) cull.add(v.root, 'east'); }
   const sky = createSkyline(rng.fork('sky'), { radius: 170, count: 150, minH: 16, maxH: 54, depth: 160, color: 0x9a968e }); scene.add(sky);
   // end-of-street haze is handled by fog; lights at the fire
-  const fireLight = new THREE.PointLight(0xff7a2a, 90, 26, 2); fireLight.position.set(71, 3.2, 11.2); const doorLight = new THREE.PointLight(0xff8a3a, 60, 14, 2); doorLight.position.set(71, 2.2, 16); scene.add(fireLight, doorLight);
+  const fireLight = new THREE.PointLight(0xff9a48, 70, 30, 2); fireLight.position.set(71.2, 3.3, 9.4); /* the flames lean out over the street: close to the crew, not to the wall */ const doorLight = new THREE.PointLight(0xffa050, 50, 14, 2); doorLight.position.set(71, 2.2, 16); scene.add(fireLight, doorLight);
   const hallBox = new THREE.Box3(new THREE.Vector3(-22, TERRACE, -37.8), new THREE.Vector3(22, TERRACE + 15.6, -37.4));
   return { vehicles: { engine, ambulance, van, police }, hall: hallBox, statue, statueBox: new THREE.Box3(new THREE.Vector3(FOUNTAIN.x - 1.1, Y0 + 0.6, FOUNTAIN.z - 1.1), new THREE.Vector3(FOUNTAIN.x + 1.1, Y0 + 6.1, FOUNTAIN.z + 1.1)), fireBox: new THREE.Box3(new THREE.Vector3(64.4, 0.2, 12.4), new THREE.Vector3(77.6, 9.4, 13.4)), fireLight, doorLight,
     dispose() { statue.traverse(o => { (o as THREE.SkinnedMesh).skeleton?.dispose(); }); },

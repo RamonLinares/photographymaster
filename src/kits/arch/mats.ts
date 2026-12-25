@@ -13,7 +13,8 @@ export const archUniforms = { kNight: { value: 0 }, kStreet: { value: 17 }, kInt
 
 const GLASS_PARS = /* glsl */`
 varying vec3 vWP;varying vec3 vWN;varying vec2 vU;varying vec4 vR;varying vec4 vS;
-uniform float kNight,kStreet,kInterior,kSkyline;uniform sampler2D kRooms,kMac;
+uniform float kNight,kStreet,kInterior,kSkyline;uniform sampler2D kRooms,kMac;float kKd=0.,kEd=1.,kShut=0.;vec3 kSun=vec3(0.);float kWh=2.;
+float kBar(float d,float w,float px){return (1.-smoothstep(w-px*.5,w+px*.5,d))*min(1.,2.*w/px);}vec2 kPn=vec2(1.);
 float kh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 kpal(float h){return h<.2?vec3(.80,.74,.64):h<.4?vec3(.62,.66,.66):h<.55?vec3(.74,.60,.47):h<.7?vec3(.50,.55,.47):h<.85?vec3(.82,.80,.76):vec3(.56,.40,.36);}
 /* what the pane mirrors below the skyline: the facades across the street */
@@ -21,47 +22,56 @@ vec4 kOpposite(vec3 P,vec3 N,vec3 R,vec3 T,vec3 irr){
  float rn=dot(R,N);if(rn<.02)return vec4(0);float t=kStreet/rn;vec3 H=P+R*t;float u=dot(H,T),v=H.y;float b=floor(u/9.+.5*sin(floor(u/27.)));float h1=kh(vec2(b,3.)),h2=kh(vec2(b,9.));
  float H0=(9.+11.*h1)*kSkyline;float fw=max(fwidth(v),.01);float m=1.-smoothstep(H0-fw,H0+fw,v);if(m<=0.)return vec4(0);
  vec3 w=kpal(h2)*(.55+.45*h1);vec2 g=vec2(u/1.9,v/3.3);vec2 id=floor(g),f=fract(g);vec2 aa=max(fwidth(g),vec2(.001));vec2 e=smoothstep(vec2(.24,.20),vec2(.24,.20)+aa*1.5,f)*(1.-smoothstep(vec2(.76,.78),vec2(.76,.78)+aa*1.5,f));float win=e.x*e.y*(1.-smoothstep(.5,1.4,max(aa.x,aa.y)));
- vec3 c=w*irr*.36*(.8+.25*smoothstep(0.,6.,v));float hl=kh(id+b);vec3 wc=irr*.10+kNight*step(.58,hl)*vec3(1.1,.72,.36)*(.4+1.2*kh(id+7.));wc*=.55+.9*fract(hl*13.)*smoothstep(1.,.3,f.y);if(v<3.6)wc=irr*.12+kNight*step(.45,h2)*vec3(1.1,.74,.40)*(.25+1.3*textureLod(kMac,vec2(u,v)*.21,2.).g)*smoothstep(3.6,1.2,v);c=mix(c,wc,win);
+ vec3 c=w*irr*.36*(.8+.25*smoothstep(0.,6.,v));float hl=kh(id+b);vec3 wc=irr*.10+kNight*step(.58,hl)*vec3(1.1,.72,.36)*(.4+1.2*kh(id+7.));wc*=.55+.9*fract(hl*13.)*smoothstep(1.,.3,f.y);if(v<3.6)wc=irr*.12+kNight*step(.45,h2)*vec3(1.1,.74,.40)*(.2+.8*textureLod(kMac,vec2(u,v)*.21,2.).g)*smoothstep(3.6,1.2,v);c=mix(c,wc,win);
  float gr=smoothstep(fw,-fw,v);c=mix(c,irr*.10+kNight*vec3(.05,.035,.02),gr);return vec4(c,m);}
 `;
 const ROOM = /* glsl */`
 vec3 kRoom(vec3 V,vec3 N,vec3 T,vec3 irr,out float cover){
- vec3 d=vec3(dot(V,T),V.y,max(.02,-dot(V,N)));float sd=vR.x,lit=vR.y;float W=vR.z,Hh=vR.w;float h1=kh(vec2(sd,1.7)),h2=kh(vec2(sd,4.1)),h3=kh(vec2(sd,8.3)),h4=kh(vec2(sd,12.9)),h5=kh(vec2(sd,21.));float D=mix(2.8,4.6,h1);if(vS.z>1.5)D=7.;
+ vec3 d=vec3(dot(V,T),V.y,max(.02,-dot(V,N)));float sd=vR.x,lit=vR.y;float W=vR.z,Hh=vR.w;float h1=kh(vec2(sd,1.7)),h2=kh(vec2(sd,4.1)),h3=kh(vec2(sd,8.3)),h4=kh(vec2(sd,12.9)),h5=kh(vec2(sd,21.));float D=mix(2.8,4.6,h1);if(kKd>1.5)D=7.;
  vec3 p=vec3(vS.xy,0.);vec3 inv=1./(abs(d)+1e-5);float tx=(d.x>0.?W-p.x:p.x)*inv.x,ty=(d.y>0.?Hh-p.y:p.y)*inv.y,tz=D*inv.z;tx=max(tx,0.);ty=max(ty,0.);float t=min(tx,min(ty,tz));vec3 q=p+d*t;
- vec3 warm=mix(vec3(1.,.60,.27),vec3(1.,.78,.50),h2);if(vS.z>.5&&vS.z<2.5)warm=mix(vec3(1.,.86,.66),vec3(.86,.95,1.),h2);
- vec3 wall=kpal(h3);vec3 c,n;float cell=floor(h4*4.);if(vS.z>.5)cell=4.+floor(h4*4.);
+ vec3 warm=mix(vec3(1.,.60,.27),vec3(1.,.78,.50),h2);if(kKd>.5&&kKd<2.5)warm=mix(vec3(1.,.86,.66),vec3(.86,.95,1.),h2);
+ vec3 wall=kpal(h3);vec3 c,n;float cell=floor(h4*4.);if(kKd>.5)cell=4.+floor(h4*4.);
  if(t==tz){vec2 a=clamp(q.xy/vec2(W,Hh),.004,.996);if(h5>.5)a.x=1.-a.x;c=textureLod(kRooms,vec2((cell+a.x)/8.,.5+a.y*.5),1.2).rgb;c=c*c*mix(vec3(1.),wall*1.5,.55);n=vec3(0,0,-1);}
- else if(t==ty){if(d.y>0.){c=vec3(.72);if(vS.z>.5)c*=.85+.3*step(.1,fract(q.x*.8))*step(.1,fract(q.z*.8));n=vec3(0,-1,0);}else{c=mix(vec3(.30,.19,.11),vec3(.34,.33,.32),step(.5,vS.z))*(.8+.35*step(.5,fract(q.x*3.5)));n=vec3(0,1,0);}}
+ else if(t==ty){if(d.y>0.){c=vec3(.72);if(kKd>.5)c*=.85+.3*step(.1,fract(q.x*.8))*step(.1,fract(q.z*.8));n=vec3(0,-1,0);}else{c=mix(vec3(.30,.19,.11),vec3(.34,.33,.32),step(.5,kKd))*(.8+.35*step(.5,fract(q.x*3.5)));n=vec3(0,1,0);}}
  else{c=wall*.62;c=mix(c,vec3(.32,.22,.14),step(abs(q.z-D*.55),.42)*step(q.y,2.05)*step(.5,h5));n=vec3(-sign(d.x),0,0);}
  vec3 L=vec3(W*.5,Hh-.35,D*.5);vec3 l=L-q;float dl=dot(l,l);float e=(.13+1.25*max(0.,dot(normalize(l),n)*.75+.25)/(1.+.55*dl));
- vec3 day=irr*(.05+.34*exp(-q.z*.62)*(.55+.45*max(0.,-n.z*.6+n.y)));vec3 amb=day+warm*lit*e;c*=amb;
- /* lamp */ {float tl=max(0.,dot(L-p,d));vec3 cl=p+d*tl;float r=length(cl-L);if(tl<t){float g=smoothstep(.17,.13,r);c=mix(c,(warm*(lit*7.)+day*.6),g*step(vS.z,.5));c+=warm*lit*.10*exp(-r*4.);if(vS.z>.5&&vS.z<2.5){float tc=(Hh-.02-p.y)*inv.y;if(d.y>0.&&tc<=t+.01){vec3 qc=p+d*tc;float s=step(abs(fract(qc.x*.42)-.5),.24)*step(abs(fract(qc.z*.55)-.5),.09);c+=warm*lit*5.*s;}}}}
- /* furniture cut-outs at mid depth */ {float zm=mix(.7,1.9,h2),tm=zm*inv.z;if(tm<t){vec3 m=p+d*tm;float sz=1.55;float x0=mix(.2,max(.25,W-sz-.2),h1);vec2 a=vec2((m.x-x0)/sz,m.y/sz);if(a.x>0.&&a.x<1.&&a.y>0.&&a.y<1.&&h5>.22){float ce=floor(fract(h5*7.7)*4.)+step(.5,vS.z)*4.;vec4 k=textureLod(kRooms,vec2((ce+clamp(a.x,.01,.99))/8.,clamp(a.y,.01,.99)*.5),1.);float em=.12+.8/(1.+1.2*dot(L-m,L-m));c=mix(c,k.rgb*k.rgb*(irr*.30*exp(-zm*.5)+warm*lit*em),k.a);}}}
+ vec3 day=irr*(.018+.26*exp(-q.z*.85)*(.45+.55*max(0.,-n.z*.6+n.y)))+kSun*.09*exp(-q.z*.5);vec3 amb=day+warm*lit*e;c*=amb;
+ /* lamp */ {float tl=max(0.,dot(L-p,d));vec3 cl=p+d*tl;float r=length(cl-L);if(tl<t){float g=smoothstep(.17,.13,r);c=mix(c,(warm*(lit*7.)+day*.6),g*step(kKd,.5));c+=warm*lit*.10*exp(-r*4.);if(kKd>.5&&kKd<2.5){float tc=(Hh-.02-p.y)*inv.y;if(d.y>0.&&tc<=t+.01){vec3 qc=p+d*tc;float s=step(abs(fract(qc.x*.42)-.5),.24)*step(abs(fract(qc.z*.55)-.5),.09);c+=warm*lit*5.*s;}}}}
+ /* furniture cut-outs at mid depth */ {float zm=mix(.7,1.9,h2),tm=zm*inv.z;if(tm<t){vec3 m=p+d*tm;float sz=1.55;float x0=mix(.2,max(.25,W-sz-.2),h1);vec2 a=vec2((m.x-x0)/sz,m.y/sz);if(a.x>0.&&a.x<1.&&a.y>0.&&a.y<1.&&h5>.22){float ce=floor(fract(h5*7.7)*4.)+step(.5,kKd)*4.;vec4 k=textureLod(kRooms,vec2((ce+clamp(a.x,.01,.99))/8.,clamp(a.y,.01,.99)*.5),1.);float em=.12+.8/(1.+1.2*dot(L-m,L-m));c=mix(c,k.rgb*k.rgb*(irr*.30*exp(-zm*.5)+warm*lit*em),k.a);}}}
  /* curtains and blinds just behind the pane */
- cover=0.;{float ww=vS.w;float tc=.13*inv.z;vec2 a=vU+vec2(d.x*tc/ww,d.y*tc/(ww*1.7));float sh=1.;vec3 cc=vec3(0);
-  if(vS.z<.5){float op=h4<.22?0.:mix(.08,.42,fract(h4*9.3));float x=min(a.x,1.-a.x);if(fract(h4*31.)>.8)x=a.x<.5?a.x:9.;float f=mix(sin(x*ww*46.+3.*sin(a.y*1.3+sd))*.5+.5,.5,smoothstep(1.,3.,fwidth(x*ww*46.)));float edge=op+.02*sin(a.y*5.+sd*9.);cover=smoothstep(edge+.012,edge-.012,x);vec3 k=h3<.45?vec3(.80,.78,.73):h3<.6?vec3(.52,.36,.26):h3<.75?vec3(.36,.43,.47):h3<.88?vec3(.70,.63,.50):vec3(.44,.18,.15);cc=k*(.50+.50*f);if(h3<.45)cover*=.80+.15*f;
+ cover=0.;{float ww=vS.w;float tc=.13*inv.z;vec2 a=vU+vec2(d.x*tc/ww,d.y*tc/kWh);float sh=1.;vec3 cc=vec3(0);
+  if(kKd<.5){float op=h4<.20?0.:h4>.90?.56:mix(.08,.40,fract(h4*9.3));float x=min(a.x,1.-a.x);if(fract(h4*31.)>.8)x=a.x<.5?a.x:9.;float f=mix(sin(x*ww*46.+3.*sin(a.y*1.3+sd))*.5+.5,.5,smoothstep(1.,3.,fwidth(x*ww*46.)));float edge=op+.02*sin(a.y*5.+sd*9.);cover=smoothstep(edge+.012,edge-.012,x);vec3 k=h3<.62?mix(vec3(.80,.78,.73),vec3(.74,.70,.61),h1):h3<.72?vec3(.52,.36,.26):h3<.80?vec3(.36,.43,.47):h3<.88?vec3(.70,.63,.50):vec3(.44,.18,.15);cc=k*(.50+.50*f);if(h3<.62)cover*=.74+.22*f;
    if(cover<.01&&fract(h2*17.)>.72){float ln=1.-fract(h1*13.)*.55;if(a.y>ln){cover=.96;cc=vec3(.74,.69,.58)*(.9+.1*sin(a.y*3.));cc*=1.-.5*smoothstep(.02,.0,abs(a.y-ln-.01));}}}
-  else if(vS.z<1.5){float ln=mix(1.05,-.1,step(.30,h4)*fract(h4*5.7));if(a.y>ln&&a.y<1.02){float sk=a.y*ww*1.7/.045,s=fract(sk),sf=smoothstep(.25,.9,fwidth(sk));s=mix(s,.5,sf);cover=mix(smoothstep(.0,.12,s),.92,sf)*.93;cc=vec3(.74,.735,.71)*(.55+.45*s);}}
-  c=mix(c,cc*(irr*.30+warm*warm*lit*.62),cover);}
+  if(kKd<.5&&fract(h1*23.7)>.86){ /* outside roller shutter, part of the way down */ float ln=fract(h2*7.3)*.9,sk=vU.y*kWh/.042,sf=smoothstep(.25,.9,fwidth(sk));kShut=smoothstep(ln-.002,ln+.004,vU.y);vec3 sc=mix(vec3(.60,.585,.55),vec3(.42,.43,.42),step(.5,h5))*(.62+.38*mix(smoothstep(0.,.35,fract(sk)),.8,sf))*(1.-.35*smoothstep(.02,.0,vU.y-ln));cc=mix(cc,sc*1.65,kShut);cover=max(cover,kShut);}
+  else if(kKd>.5&&kKd<1.5){float ln=mix(1.05,-.1,step(.30,h4)*fract(h4*5.7));if(a.y>ln&&a.y<1.02){float sk=a.y*kWh/.045,s=fract(sk),sf=smoothstep(.25,.9,fwidth(sk));s=mix(s,.5,sf);cover=mix(smoothstep(.0,.12,s),.92,sf)*.93;cc=vec3(.74,.735,.71)*(.55+.45*s);}}
+  c=mix(c,cc*(irr*.42+kSun*.58+warm*warm*lit*.62),cover);}
  return c*kInterior;}
 `;
 const POST_LIGHTS = /* glsl */`
-{ vec3 gN=normalize(vWN);vec3 V=normalize(vWP-cameraPosition);vec3 T=normalize(vec3(gN.z,0.,-gN.x));float sd=vR.x;
- vec3 wob=(textureLod(kMac,vec2(dot(vWP,T),vWP.y)*.16+sd,5.).rgb-.5)*WOB;vec2 pj=vec2(kh(vec2(floor(sd*91.),floor(vU.x*2.)+floor(vU.y*2.)*3.)),kh(vec2(floor(sd*57.),floor(vU.x*2.)-floor(vU.y*2.)*5.)))-.5;
- vec3 n2=normalize(gN+T*(wob.x+pj.x*.022)+vec3(0,1,0)*(wob.y+pj.y*.022));vec3 R=reflect(V,n2);vec3 irr=max(getIBLIrradiance(normalize((viewMatrix*vec4(gN,0.)).xyz))/PI,vec3(0.))*1.2;
- float ct=max(0.,-dot(V,n2));float F0=.085;
+{ /* white base: what the lamps and the sun put on it (shadows included) lights curtains, shutters and dust */ kSun=reflectedLight.directDiffuse;vec3 gN=normalize(vWN);vec3 V=normalize(vWP-cameraPosition);vec3 T=normalize(vec3(gN.z,0.,-gN.x));float sd=vR.x;float zz=floor(vS.z+.5);kKd=mod(zz,8.);float fl=step(3.5,kKd);kKd-=4.*fl;{vec2 a=vec2(dFdx(vWP.y),dFdy(vWP.y)),b=vec2(dFdx(vU.y),dFdy(vU.y));float l=dot(b,b);kWh=l>1e-14&&abs(gN.y)<.8?clamp(sqrt(dot(a,a)/l/max(.1,1.-gN.y*gN.y)),.2,12.):vS.w*1.7; /* real height of the opening, from how fast it runs past the pixels */}float px=max(length(dFdx(vWP)),length(dFdy(vWP)))+.0005;kPn=max(vec2(1.),vec2(mod(floor(zz/8.),16.),floor(zz/128.)));
+ /* every sheet of glass sits at its own angle, is a little wavy, and here and there a leaf stands ajar */
+ vec2 pc=vU*kPn,pi=min(floor(pc),kPn-1.),pf=pc-pi;vec2 pe=min(pf,1.-pf)*vec2(vS.w,kWh)/kPn;kEd=max(0.,min(pe.x,pe.y));
+ vec2 wq=vec2(dot(vWP,T),vWP.y);vec2 wob=(vec2(sin(wq.x*1.7+wq.y*.9+sd*37.),sin(wq.y*2.1-wq.x*.7+sd*53.))+.45*vec2(sin(wq.x*4.3-wq.y*2.9+sd*91.+pi.x*2.),sin(wq.y*5.1+wq.x*2.3+sd*17.+pi.y*3.)))*WOB*.13;vec2 pj=vec2(kh(vec2(floor(sd*91.)+pi.x*3.,pi.y*7.+1.)),kh(vec2(floor(sd*57.)+pi.y*5.,pi.x*11.+4.)))-.5;
+ float aj=kPn.x>1.5&&kPn.x<2.5?step(.84,kh(vec2(floor(sd*133.),pi.x+9.)))*mix(.10,.42,kh(vec2(floor(sd*71.),pi.x+2.)))*(pi.x<.5?1.:-1.):0.;
+ vec3 n2=normalize(gN+T*(wob.x+pj.x*.045+aj)+vec3(0,1,0)*(wob.y+pj.y*.040));vec3 R=reflect(V,n2);vec3 irr=max(getIBLIrradiance(normalize((viewMatrix*vec4(gN,0.)).xyz))/PI,vec3(0.))*1.2;
+ float ct=max(0.,-dot(V,n2));float F0=.13;
 #ifdef K_COAT
- F0=.26;
+ F0=.28;
 #endif
  float F=F0+(1.-F0)*pow(1.-ct,5.);vec3 env=getIBLRadiance(-normalize((viewMatrix*vec4(V,0.)).xyz),normalize((viewMatrix*vec4(n2,0.)).xyz),.02);
- vec4 op=kOpposite(vWP,gN,R,T,irr);env=mix(env,op.rgb,op.a);float dirt=texture2D(kMac,vWP.xy*vec2(.7,.11)+vWP.z).g;
- vec3 film=irr*vec3(.55,.53,.49)*(.012+.045*smoothstep(.45,.75,dirt));
- reflectedLight.indirectSpecular=env*F+film;reflectedLight.indirectDiffuse=vec3(0);reflectedLight.directDiffuse=vec3(0);
+ vec4 op=kOpposite(vWP,gN,R,T,irr);env=mix(env,op.rgb*1.25,op.a);float dirt=texture2D(kMac,vec2(dot(vWP,T),vWP.y)*vec2(.7,.11)+sd).g,dt2=texture2D(kMac,vec2(dot(vWP,T),vWP.y)*1.7+sd).r;float rim=exp(-kEd*30.);
+ vec3 film=(irr+kSun)*vec3(.55,.53,.49)*(.007+.028*smoothstep(.45,.75,dirt)+.13*rim*smoothstep(.30,.62,dt2+.25*(1.-pf.y)));
 #ifdef K_PANE
- kA=clamp(F+.05,0.,1.);
+ reflectedLight.indirectSpecular=env*F+film;kA=clamp(F+.05,0.,1.);
 #else
- float cov;vec3 rm=kRoom(V,gN,T,irr,cov);totalEmissiveRadiance=rm*(1.-F)*GTINT;
+ float cov;vec3 rm=kRoom(V,gN,T,irr,cov);env*=1.-.45*exp(-kEd*22.);
+ /* far windows: outer frame, middle post, meeting rail and glazing bars are painted here instead of modelled */ float fr=0.;vec3 fc=vec3(0.);
+ if(fl>.5){vec2 oq=min(vU,1.-vU)*vec2(vS.w,kWh);fr=max(kBar(min(oq.x,oq.y),.06,px),kBar(kEd,.015,px));if(kPn.x>1.5&&kPn.x<2.5)fr=max(fr,kBar(abs(vU.x-.5)*vS.w,.045,px));if(kPn.y>1.5&&kPn.y<2.5)fr=max(fr,kBar(abs(vU.y-.5)*kWh,.03,px));
+  fr*=1.-kShut;fc=max(.03,(vS.z-zz)*2.5)*vec3(1.02,1.,.95)*(irr*.95+kSun)*(.70+.30*smoothstep(0.,.3,(1.-vU.y)*kWh));}
+ F*=(1.-kShut)*(1.-fr);reflectedLight.directSpecular*=(1.-kShut)*(1.-fr);
+ reflectedLight.indirectSpecular=env*F+film*(1.-fr);totalEmissiveRadiance=mix(rm*(1.-F)*(1.-.45*rim*(1.-kShut))*GTINT,fc,fr);
 #endif
+ reflectedLight.indirectDiffuse=vec3(0);reflectedLight.directDiffuse=vec3(0);
 }`;
 function glassHook(m: THREE.MeshStandardMaterial, pane: boolean, coat: boolean, tint: string) {
   interiorTex ??= (() => { const t = makeTexture(2048, 1024, g => drawInteriorAtlas(g, new Rng(5)), { shared: true }); t.generateMipmaps = true; return t; })();
@@ -77,7 +87,7 @@ function glassHook(m: THREE.MeshStandardMaterial, pane: boolean, coat: boolean, 
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${GLASS_PARS}\n${pane ? 'float kA=0.;' : ROOM}`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n#ifdef USE_ENVMAP\n${POST_LIGHTS}\n#endif`);
     if (pane) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor=vec4(outgoingLight,kA);').replace('#include <premultiplied_alpha_fragment>', '');
   };
-  const key = `aw8${pane}${coat}${tint}`; m.customProgramCacheKey = () => key; return m;
+  const key = `aw14${pane}${coat}${tint}`; m.customProgramCacheKey = () => key; return m;
 }
 export const SIGN_SIZE = 2048;
 interface Page { g: CanvasRenderingContext2D; tex: THREE.CanvasTexture; x: number; y: number; row: number; mat: THREE.MeshStandardMaterial; cut: THREE.MeshStandardMaterial }
@@ -103,9 +113,9 @@ export function archMat(key: string): THREE.Material {
   let wet = 0; const q = key.indexOf('~'); if (q > 0) { wet = +key.slice(q + 1); key = key.slice(0, q); }
   const wall = (n: any, o: any = {}) => mat(n, { proj: 'metric', vertexColors: true, ...(wet ? { wet } : {}), ...o });
   switch (key) {
-    case 'window': return keep(key, () => glassHook(new THREE.MeshStandardMaterial({ color: 0, roughness: .06 }), false, false, 'vec3(.90,.95,.92)'));
-    case 'curtainwall': return keep(key, () => glassHook(new THREE.MeshStandardMaterial({ color: 0, roughness: .06 }), false, true, 'vec3(.46,.58,.60)'));
-    case 'pane': return keep(key, () => glassHook(new THREE.MeshStandardMaterial({ color: 0, roughness: .05, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.FrontSide }), true, false, 'vec3(1.)'));
+    case 'window': return keep(key, () => glassHook(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .06 }), false, false, 'vec3(.90,.95,.92)'));
+    case 'curtainwall': return keep(key, () => glassHook(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .06 }), false, true, 'vec3(.46,.58,.60)'));
+    case 'pane': return keep(key, () => glassHook(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .05, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.FrontSide }), true, false, 'vec3(1.)'));
     case 'interior': return keep(key, () => { shopTex ??= makeTexture(2048, 1024, g => drawShopAtlas(g, new Rng(9)), { shared: true }); return new THREE.MeshBasicMaterial({ map: shopTex, vertexColors: true }); });
     case 'spill': return keep(key, () => { const t = makeTexture(64, 64, g => { const d = g.createImageData(64, 64); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = (x + .5) / 32 - 1, v = y / 63; const a = Math.pow(Math.max(0, 1 - Math.abs(u) ** 2.4), 1.5) * Math.pow(v, 1.8); const i = (y * 64 + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255 * a; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }, { shared: true }); return new THREE.MeshBasicMaterial({ map: t, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 }); });
     case 'iron': return keep(key, () => { const t = makeTexture(512, 512, drawIron, { repeat: true, shared: true }); return new THREE.MeshStandardMaterial({ map: t, vertexColors: true, alphaTest: .45, side: THREE.DoubleSide, roughness: .5, metalness: .2 }); });

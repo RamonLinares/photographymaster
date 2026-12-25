@@ -13,4 +13,4 @@ export const STAGE_CARDS: StageCard[] = [
   { id: 'event', title: 'Glasshouse', genre: 'Events', place: 'Garden wedding and after-party', time: 'Sunset into night', tagline: 'It happens once. Be in the right place.', about: 'The vows, the first dance, then a band under stage lights. Bright garden to dark dance floor, with no second takes.', palette: ['#2c3b34', '#e2a0a0', '#fbe6b8'], difficulty: 2, learn: ['Changing light', 'Anticipation', 'Flash and stage light'], lens: { classes: ['zoom', 'portrait', 'tele'], focal: [35, 200], why: 'A fast zoom handles the ceremony and the crowd. A bright 85 mm earns its place at the first dance.' }, tip: 'Know what happens next and stand there before it does.' },
 ];
 export const cardOf = (id: StageId) => STAGE_CARDS.find(c => c.id === id)!;
-export const DIFFICULTY = ['', 'Gentle', 'Moderate', 'Demanding'];
+export const DIFFICULTY = ['', 'Easy', 'Medium', 'Hard'];

@@ -1,9 +1,10 @@
 /** Chunked heightfield with height-blended procedural PBR layers. See docs/kits/nature.md */
 import * as THREE from 'three';
 import { FN, clamp, fs, getFields, h2, lerp, perlin, sstep } from './veg/noise';
-import { fastShadow, canvas, css, dataTex, normalFromHeight, share } from './veg/mats';
+import { fastShadow, canvas, css, dataTex, normalFromHeight, share } from './veg/mats'; import { retry } from '../core/grab';
 
-export type LayerMat = 'grass' | 'dirt' | 'rock' | 'sand' | 'snow' | 'forest' | 'savanna' | 'gravel';
+/** the last four come from photographed ground (await loadGround() first) */
+export type LayerMat = 'grass' | 'dirt' | 'rock' | 'sand' | 'snow' | 'forest' | 'savanna' | 'gravel' | 'turf' | 'needles' | 'path' | 'shingle';
 export interface TerrainLayer { mat: LayerMat; weight: (x: number, z: number, h: number, slope: number) => number; /** multiply tint */ color?: number; /** metres per tile */ scale?: number }
 export interface TerrainOpts {
   size: number; /** quads per side */ segments: number; height: (x: number, z: number) => number; layers: TerrainLayer[];
@@ -13,8 +14,22 @@ export interface TerrainOpts {
 }
 export interface Terrain { mesh: THREE.Group; heightAt(x: number, z: number): number; normalAt(x: number, z: number, out?: THREE.Vector3): THREE.Vector3; /** 0 flat .. 1 vertical */ slopeAt(x: number, z: number): number; dispose(): void }
 
-const KINDS: LayerMat[] = ['grass', 'dirt', 'rock', 'sand', 'snow', 'forest', 'savanna', 'gravel'];
-const DEF: Record<LayerMat, { scale: number; tri: number; hs: number }> = { grass: { scale: 2.2, tri: 0, hs: 0.5 }, dirt: { scale: 2.6, tri: 0, hs: 0.45 }, rock: { scale: 6, tri: 1, hs: 0.9 }, sand: { scale: 2.4, tri: 0, hs: 0.3 }, snow: { scale: 4, tri: 0, hs: 0.35 }, forest: { scale: 2.2, tri: 0, hs: 0.6 }, savanna: { scale: 3, tri: 0, hs: 0.45 }, gravel: { scale: 1.5, tri: 0, hs: 0.7 } };
+const KINDS: LayerMat[] = ['grass', 'dirt', 'rock', 'sand', 'snow', 'forest', 'savanna', 'gravel', 'turf', 'needles', 'path', 'shingle'];
+const DEF: Record<LayerMat, { scale: number; tri: number; hs: number }> = { grass: { scale: 2.2, tri: 0, hs: 0.5 }, dirt: { scale: 2.6, tri: 0, hs: 0.45 }, rock: { scale: 6, tri: 1, hs: 0.9 }, sand: { scale: 2.4, tri: 0, hs: 0.3 }, snow: { scale: 4, tri: 0, hs: 0.35 }, forest: { scale: 2.2, tri: 0, hs: 0.6 }, savanna: { scale: 3, tri: 0, hs: 0.45 }, gravel: { scale: 1.5, tri: 0, hs: 0.7 }, turf: { scale: 2.1, tri: 0, hs: 0.5 }, needles: { scale: 2.3, tri: 0, hs: 0.5 }, path: { scale: 1.9, tri: 0, hs: 0.6 }, shingle: { scale: 2.7, tri: 0, hs: 0.7 } };
+const PICS = { lawn_c: new URL('../assets/event/lawn_c.webp', import.meta.url).href, lawn_n: new URL('../assets/event/lawn_n.webp', import.meta.url).href, gravel_c: new URL('../assets/event/gravel_c.webp', import.meta.url).href, gravel_n: new URL('../assets/event/gravel_n.webp', import.meta.url).href }; let pics: Record<keyof typeof PICS, Uint8ClampedArray> | null = null;
+/** decodes the photographed ground (Poly Haven, already part of the game) once */
+export async function loadGround() { if (pics) return; const o = {} as Record<keyof typeof PICS, Uint8ClampedArray>; await Promise.all((Object.keys(PICS) as (keyof typeof PICS)[]).map(k => retry(async () => { const r = await fetch(PICS[k]); if (!r.ok) throw new Error('missing file ' + PICS[k]); const im = await createImageBitmap(await r.blob(), { resizeWidth: FN, resizeHeight: FN, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), { g } = canvas(FN, FN); g.drawImage(im, 0, 0); im.close(); o[k] = g.getImageData(0, 0, FN, FN).data; }))); pics = o; }
+/** photographed layers: graded to alpine colours, height read from brightness, slopes from the scanned normals */
+function photoPixels(kind: 'turf' | 'needles' | 'path' | 'shingle') {
+  const N = FN, F = getFields(), A = new Uint8Array(N * N * 4), n = new Uint8Array(N * N * 4), P = pics!; const gravel = kind === 'path' || kind === 'shingle', C = gravel ? P.gravel_c : P.lawn_c, Q = gravel ? P.gravel_n : P.lawn_n, LC = P.lawn_c, LQ = P.lawn_n;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, j = i * 4; let r = C[j], g = C[j + 1], b = C[j + 2], nx = Q[j], ny = 255 - Q[j + 1], h: number, ro = 0.94, ao: number; const l = (r * 0.3 + g * 0.6 + b * 0.1) / 255, a = F.fbm[i], c = fs(F.fbm2, x, y, 1, 90), fine = fs(F.fbm2, x, y, 4, 33);
+    if (kind === 'turf') { const lit = sstep(-4, 22, r - g), L = l * 255; r = lerp(r, L * 0.90, lit * 0.85) * 0.73; g = lerp(g, L * 0.98, lit * 0.85) * 0.76; b = lerp(b, L * 0.50, lit * 0.85) * 0.72; h = clamp(0.12 + (l - 0.2) * 1.7); ao = clamp(0.45 + l * 1.5, 0.35, 1); }
+    else if (kind === 'needles') { const gr = sstep(4, 26, g - r), L = l * 255; r = lerp(L * 0.74, L * 0.46, gr); g = lerp(L * 0.60, L * 0.58, gr); b = lerp(L * 0.45, L * 0.26, gr); const k = 0.66 + 0.55 * a; r *= k; g *= k; b *= k; h = clamp(0.1 + (l - 0.2) * 1.8); ao = clamp(0.4 + l * 1.5, 0.3, 1); }
+    else if (kind === 'path') { const e = 0.50 + 0.36 * fine + 1.15 * (LC[j + 1] / 255 - 0.16), bury = sstep(0.60, 0.76, a * 0.42 + c * 0.34 + (l - 0.30) * 1.25); const er = (100 + 18 * c) * e, eg = (87 + 14 * c) * e, eb = (70 + 9 * c) * e, gk = 0.62 + l * 0.62; r = lerp(er, l * 255 * 1.02 * gk + r * 0.12, bury); g = lerp(eg, l * 255 * 0.98 * gk + g * 0.10, bury); b = lerp(eb, l * 255 * 0.90 * gk + b * 0.08, bury); nx = lerp(lerp(128, LQ[j], 0.55), nx, bury); ny = lerp(lerp(128, 255 - LQ[j + 1], 0.55), ny, bury); h = clamp(lerp(0.2 + fine * 0.2, 0.28 + (l - 0.25) * 1.5, bury)); ao = clamp(lerp(0.8 + fine * 0.2, 0.3 + l * 1.6, bury), 0.25, 1); ro = lerp(0.96, 0.84, bury); }
+    else { const L = l * 255, k = 0.60 + 0.42 * a; r = lerp(L, r, 0.5) * k * 0.98; g = lerp(L, g, 0.5) * k; b = lerp(L, b, 0.5) * k * 0.96; h = clamp(0.1 + (l - 0.2) * 1.7); ao = clamp(0.05 + l * 1.9, 0.15, 1); ro = 0.8; }
+    A[j] = clamp(r, 0, 255); A[j + 1] = clamp(g, 0, 255); A[j + 2] = clamp(b, 0, 255); A[j + 3] = h * 255; n[j] = nx; n[j + 1] = ny; n[j + 2] = ro * 255; n[j + 3] = ao * 255; }
+  return { a: A, n };
+}
 
 type Px = { r: number; g: number; b: number; h: number; ro: number; ao: number };
 function strokes(kind: LayerMat) { // canvas overlay drawn with wrap-around
@@ -30,7 +45,7 @@ function strokes(kind: LayerMat) { // canvas overlay drawn with wrap-around
 }
 const CACHE = new Map<LayerMat, { a: Uint8Array; n: Uint8Array }>();
 export function layerPixels(kind: LayerMat) {
-  const hit = CACHE.get(kind); if (hit) return hit; const N = FN, F = getFields(), A = new Uint8Array(N * N * 4), H = new Float32Array(N * N), RO = new Float32Array(N * N), ov = ['grass', 'forest', 'savanna', 'dirt'].includes(kind) ? strokes(kind) : null; const p: Px = { r: 0, g: 0, b: 0, h: 0, ro: 0.9, ao: 1 };
+  const hit = CACHE.get(kind); if (hit) return hit; if (kind === 'turf' || kind === 'needles' || kind === 'path' || kind === 'shingle') { if (!pics) throw new Error('await loadGround() before using photographed ground'); const r = photoPixels(kind); CACHE.set(kind, r); return r; } const N = FN, F = getFields(), A = new Uint8Array(N * N * 4), H = new Float32Array(N * N), RO = new Float32Array(N * N), ov = ['grass', 'forest', 'savanna', 'dirt'].includes(kind) ? strokes(kind) : null; const p: Px = { r: 0, g: 0, b: 0, h: 0, ro: 0.9, ao: 1 };
   const set = (a: number[], b: number[], t: number, k: number) => { p.r = lerp(a[0], b[0], t) * k; p.g = lerp(a[1], b[1], t) * k; p.b = lerp(a[2], b[2], t) * k; };
   const stones = (x: number, y: number, k: number, o: number, cut: number) => { const e = fs(F.edge, x, y, k, o), id = fs(F.id, x, y, k, o); return id > cut ? { h: Math.sqrt(sstep(0.02, 0.75, e)) * clamp(1.25 - fs(F.f1, x, y, k, o) * 1.1), id: (id - cut) / (1 - cut) } : { h: 0, id: 0 }; };
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -48,7 +63,7 @@ export function layerPixels(kind: LayerMat) {
     if (ov) { const j = i * 4, al = ov[j + 3] / 255; if (al > 0.02) { p.r = lerp(p.r, ov[j], al); p.g = lerp(p.g, ov[j + 1], al); p.b = lerp(p.b, ov[j + 2], al); p.h = lerp(p.h, 0.3 + (ov[j] + ov[j + 1]) / 510 * (kind === 'grass' ? 0.45 : 0.9), al * 0.9); p.ro = lerp(p.ro, 0.78, al * 0.6); } }
     const j = i * 4; A[j] = clamp(p.r, 0, 255); A[j + 1] = clamp(p.g, 0, 255); A[j + 2] = clamp(p.b, 0, 255); H[i] = clamp(p.h); A[j + 3] = H[i] * 255; RO[i] = p.ro;
   }
-  const nk = { grass: 1.5, dirt: 3.2, rock: 5, sand: 2.4, snow: 1.6, forest: 3.4, savanna: 2.4, gravel: 3.4 }[kind]; const n = normalFromHeight(H, N, N, nk);
+  const nk = { grass: 1.5, dirt: 3.2, rock: 5, sand: 2.4, snow: 1.6, forest: 3.4, savanna: 2.4, gravel: 3.4 }[kind as 'grass']; const n = normalFromHeight(H, N, N, nk);
   // b = roughness, a = cavity AO (height versus a wide neighbourhood)
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; let m = 0; for (const [ox, oy] of [[7, 0], [-7, 0], [0, 7], [0, -7], [4, 4], [-4, -4], [4, -4], [-4, 4]]) m += H[((y + oy) & 511) * N + ((x + ox) & 511)]; m /= 8; n[i * 4 + 2] = clamp(RO[i]) * 255; n[i * 4 + 3] = clamp(1 - Math.max(0, m - H[i]) * 2.4, 0.2, 1) * 255; }
   const r = { a: A, n }; CACHE.set(kind, r); return r;
@@ -62,11 +77,13 @@ function layerArrays(kinds: LayerMat[]) {
 let macroT: THREE.DataTexture | null = null;
 let mesoT: THREE.DataTexture | null = null;
 /** rg = gradient, b = value of a ridged height field: large rock relief in one fetch */
-function mesoTexture() { if (mesoT) return mesoT; const F = getFields(), d = new Uint8Array(FN * FN * 4), h = (x: number, y: number) => { const i = ((y & 511) << 9) | (x & 511); return F.ridge[i] + F.fbm[i] * 0.7; }; for (let y = 0; y < FN; y++) for (let x = 0; x < FN; x++) { const i = (y * FN + x) * 4, v = h(x, y); d[i] = clamp(0.5 + (v - h(x + 2, y)) * 2.5) * 255; d[i + 1] = clamp(0.5 + (v - h(x, y + 2)) * 2.5) * 255; d[i + 2] = clamp(v / 1.7) * 255; d[i + 3] = 255; } return (mesoT = dataTex(d, FN, FN)); }
+export function mesoTexture() { if (mesoT) return mesoT; const F = getFields(), d = new Uint8Array(FN * FN * 4), h = (x: number, y: number) => { const i = ((y & 511) << 9) | (x & 511); return F.ridge[i] + F.fbm[i] * 0.7; }; for (let y = 0; y < FN; y++) for (let x = 0; x < FN; x++) { const i = (y * FN + x) * 4, v = h(x, y); d[i] = clamp(0.5 + (v - h(x + 2, y)) * 2.5) * 255; d[i + 1] = clamp(0.5 + (v - h(x, y + 2)) * 2.5) * 255; d[i + 2] = clamp(v / 1.7) * 255; d[i + 3] = 255; } return (mesoT = dataTex(d, FN, FN)); }
 /** r,g,b: independent tileable noises; a: ridges */
 export function macroTexture() { if (macroT) return macroT; const F = getFields(), d = new Uint8Array(FN * FN * 4); for (let y = 0; y < FN; y++) for (let x = 0; x < FN; x++) { const i = y * FN + x; d[i * 4] = F.fbm[i] * 255; d[i * 4 + 1] = fs(F.fbm, x, y, 1, 217) * 255; d[i * 4 + 2] = F.fbm2[i] * 255; d[i * 4 + 3] = F.ridge[i] * 255; } const t = new THREE.DataTexture(d, FN, FN, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return (macroT = share(t)); }
 
-const lean = (g: string) => g.replace('Smp stoch(', 'bool gLean=false;\nSmp stoch(').replace('if(f<.34||f>.66)', 'if(gLean||f<.34||f>.66)').replace('float dist=length(vViewPosition);', 'float dist=length(vViewPosition); gLean=dist>11.;').replace('if(W[i]<.03)', 'if(W[i]<.09)').replace('if(uL[i].y>.5&&gN.y<.93)', 'if(!gLean&&uL[i].y>.5&&gN.y<.82)').replace('else if(gN.y<.45)', 'else if(gN.y<.62)');
+const lean = (g: string) => g.replace('Smp stoch(', 'bool gLean=false;\nSmp stoch(').replace('if(f<.34||f>.66)', 'if(gLean||f<.34||f>.66)').replace('float dist=length(vViewPosition);', 'float dist=length(vViewPosition); gLean=dist>11.;').replace('if(W[i]<.03)', 'if(W[i]<.09)').replace('if(uL[i].y>.5&&gN.y<.93)', 'if(!gLean&&uL[i].y>.5&&gN.y<.82)').replace('else if(gN.y<.45)', 'else if(gN.y<.62)')
+  // ragged seams between path and turf, down to the size of a tuft; the bed of the lake silts up with depth
+  .replace('+(m0.gb-.5)*1.2;', '+(m0.gb-.5)*1.2+(texture2D(tMacro,vTW.xz*.77).br-.5)*.85;').replace('tRough=mix(tRough,.34,wet*.8);', 'tRough=mix(tRough,.34,wet*.8); { float ud=uWater-vTW.y,sl=smoothstep(.22,.95,ud+(m0.b-.5)*.55+(m0.r-.5)*.35-(tAO-.7)*.25); c=mix(c,vec3(.068,.070,.048)*(.6+.8*m0.g),sl*.9); tN=normalize(mix(tN,gN,sl*.75)); }');
 /** backdrop shader: `sn` = index of the snow layer or -1 */
 const MAP_FAR = (n: number, sn: number) => /* glsl */`{ vec3 gN=normalize(vTN); vec4 m0=texture2D(tMacro,vTW.xz*.0121),m1=texture2D(tMacro,vTW.zx*.0021+.3); vec2 wuv=(vTW.xz+(m0.gb-.5)*26.-uArea.xy)/uArea.zw; vec4 w0=texture2D(tW0,wuv);
  vec3 px=dFdx(vTW),py=dFdy(vTW),an=abs(gN); bool top=gN.y>.74,sx=an.x>an.z; vec2 uv=top?vTW.xz:sx?vTW.zy:vTW.xy,dx=top?px.xz:sx?px.zy:px.xy,dy=top?py.xz:sx?py.zy:py.xy;
@@ -123,7 +140,7 @@ export function createTerrain(o: TerrainOpts): Terrain {
   const L = o.layers.slice(0, 8), WN = Math.min(1024, Math.max(128, S * 2)), W0 = new Uint8Array(WN * WN * 4), W1 = L.length > 4 ? new Uint8Array(WN * WN * 4) : null; const ww = new Float32Array(8);
   for (let j = 0; j < WN; j++) for (let i = 0; i < WN; i++) { const x = x0 + (i + 0.5) / WN * size, z = z0 + (j + 0.5) / WN * size, h = heightAt(x, z), s = slopeAt(x, z); let t = 0; for (let k = 0; k < L.length; k++) t += ww[k] = Math.max(0, L[k].weight(x, z, h, s)); if (t < 1e-5) { ww[0] = t = 1; } const p = (j * WN + i) * 4; for (let k = 0; k < L.length; k++) (k < 4 ? W0 : W1!)[p + (k & 3)] = ww[k] / t * 255; }
   const wt = (d: Uint8Array) => { const t = new THREE.DataTexture(d, WN, WN, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; const tW0 = wt(W0), tW1 = W1 ? wt(W1) : null;
-  const arr = layerArrays(L.map(l => l.mat)); const uL = Array.from({ length: 8 }, (_, i) => { const l = L[i]; if (!l) return new THREE.Vector4(1, 0, 0, 0); const d = DEF[l.mat]; return new THREE.Vector4(l.scale ?? d.scale, d.tri, d.hs, l.mat === 'grass' ? 1 : l.mat === 'savanna' ? 0.45 : 0); }), uTint = Array.from({ length: 8 }, (_, i) => new THREE.Color(L[i]?.color ?? 0xffffff));
+  const arr = layerArrays(L.map(l => l.mat)); const uL = Array.from({ length: 8 }, (_, i) => { const l = L[i]; if (!l) return new THREE.Vector4(1, 0, 0, 0); const d = DEF[l.mat]; return new THREE.Vector4(l.scale ?? d.scale, d.tri, d.hs, l.mat === 'grass' || l.mat === 'turf' ? 1 : l.mat === 'savanna' ? 0.45 : 0); }), uTint = Array.from({ length: 8 }, (_, i) => new THREE.Color(L[i]?.color ?? 0xffffff));
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   m.onBeforeCompile = s => { s.fragmentShader = fastShadow(s.fragmentShader, o.fast ? 4 : 8);
     Object.assign(s.uniforms, { tAlb: { value: arr.a }, tNrm: { value: arr.n }, tW0: { value: tW0 }, tW1: { value: tW1 }, tMacro: { value: macroTexture() }, tMeso: { value: mesoTexture() }, uL: { value: uL }, uTint: { value: uTint }, uArea: { value: new THREE.Vector4(x0, z0, size, size) }, uMeadow: { value: new THREE.Color(o.meadowColor ?? 0x6c7d38) }, uWater: { value: o.waterLevel ?? -1e4 } });

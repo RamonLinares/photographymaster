@@ -27,7 +27,7 @@ export class Kit {
   steelWindow(x: number, h: Hole, cols: number, rows: number, color = 0x1c2322, o: { glass?: number; frame?: number } = {}) {
     const b = new Builder(), f = PM.paint(color, { r: .5, w: .4 }), W = h.a1 - h.a0, H = h.y1 - h.y0, k = o.frame ?? .06; for (const s of [-1, 1]) { b.add(rbox(.09, H, k, .008), f, at(0, H / 2, s * (W / 2 - k / 2))); b.add(rbox(.09, k, W, .008), f, at(0, H / 2 + s * (H / 2 - k / 2), 0)); }
     for (let i = 1; i < cols; i++) b.add(rbox(.05, H, .026, .005), f, at(0, H / 2, -W / 2 + W * i / cols)); for (let j = 1; j < rows; j++) b.add(rbox(.05, .026, W, .005), f, at(0, H * j / rows, 0));
-    b.add(rbox(.008, H - .02, W - .02, .001), PM.glass(0xdfeae6, o.glass ?? .07), at(0, H / 2, 0)); return this.add(b.build('steel-window'), x, h.y0, (h.a0 + h.a1) / 2);
+    b.add(rbox(.008, H - .02, W - .02, .001), PM.glass(0xdfeae6, o.glass ?? .07, { n: .02, w: 0 }), at(0, H / 2, 0)); return this.add(b.build('steel-window'), x, h.y0, (h.a0 + h.a1) / 2);
   }
   /** flat printed panel that faces -Z at yaw 0. alpha: cut-out paint on a wall */
   poster(tex: THREE.Texture, w: number, h: number, x: number, y: number, z: number, yaw: number, o: { alpha?: boolean; rough?: number; emissive?: number } = {}) { const m = new THREE.MeshStandardMaterial({ map: tex, roughness: o.rough ?? .85, transparent: !!o.alpha, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); if (o.emissive) { m.emissive.setHex(0xffffff); m.emissiveMap = tex; m.emissiveIntensity = o.emissive; } const g = new THREE.PlaneGeometry(w, h); g.rotateY(Math.PI); const e = this.mesh(g, m, x, y, z, yaw, false); if (o.alpha) e.renderOrder = 1; return e; }

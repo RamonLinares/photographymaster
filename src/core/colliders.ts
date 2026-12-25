@@ -19,12 +19,12 @@ export class Colliders {
   /** moving circle: mutate x/z freely each frame */
   mover(x: number, z: number, r: number): Circle { const c: Circle = { t: 'c', x, z, r, y0: -1e3, y1: 1e3, on: true }; this.dynamic.push(c); return c; }
   /** pushes a circle at p out of everything. feetY/headY select by height; step = max climbable ledge */
-  resolve(p: { x: number; z: number }, r: number, feetY = 0, headY = 1.8, ignore?: Collider) {
+  resolve(p: { x: number; z: number }, r: number, feetY = 0, headY = 1.8, ignore?: Collider, /** 1 = what stands still, 2 = what moves, 3 = both */ what = 3) {
     let hit = false;
     for (let it = 0; it < 3; it++) {
       const a = this.grid.get(this.key(Math.floor(p.x / CELL), Math.floor(p.z / CELL)));
       let moved = false;
-      for (const list of [a, this.dynamic]) if (list) for (const c of list) {
+      for (const list of [what & 1 ? a : undefined, what & 2 ? this.dynamic : undefined]) if (list) for (const c of list) {
         if (!c.on || c === ignore || c.y0 > headY || c.y1 < feetY + 0.35) continue;
         if (c.t === 'c') {
           const dx = p.x - c.x, dz = p.z - c.z, R = r + c.r, d2 = dx * dx + dz * dz;

@@ -1,4 +1,4 @@
-import './styles/base.css'; import './styles/menus.css'; import './styles/gear.css'; import './styles/hud.css'; import './styles/pages.css';
+import './styles/base.css'; import './styles/menus.css'; import './styles/gear.css'; import './styles/result.css'; /* before the HUD: its small-screen rules have the last word on the shot card */ import './styles/hud.css'; import './styles/pages.css';
 import type { Game } from '../core/game'; import type { Article } from '../core/types'; import { UI } from './app'; import { Hud } from './hud'; import { mountGamepad } from './gamepad';
 import { titleScreen, aboutScreen } from './screens/title'; import { stagesScreen } from './screens/stages'; import { gearScreen } from './screens/gear'; import { loadingScreen } from './screens/loading'; import { pauseScreen, journalScreen, helpScreen, settingsScreen } from './screens/pause';
 import { reviewScreen } from './screens/review'; import { galleryScreen } from './screens/gallery'; import { academyScreen } from './screens/academy';

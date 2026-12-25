@@ -17,3 +17,22 @@ export const LOOKS: Look[] = [
   L({ id: 'phone', name: 'Phone HDR', blurb: 'Computational: lifted shadows, crisp colour.', contrast: 0.9, saturation: 1.16, fade: 0.03, css: '#5aa9e6' }),
 ];
 export const lookById = (id: string) => LOOKS.find(l => l.id === id) ?? LOOKS[0];
+
+/** The print of a place: a light grade under every look, so that each stage has its own photographic character. The tone `mid` stays where it is, so exposure and scores do not move. */
+export interface Grade {
+  /** 0..0.05: how far the darkest tones are pulled down to black */ black: number; /** 0..0.4: steeper around the middle, soft at both ends */ contrast: number; /** 0..1: the tone (as displayed) that contrast turns around, about the mean of the pictures taken here */ mid: number; /** 0..0.3: contrast between a spot and its surroundings */ clarity: number;
+  /** 1 = as rendered */ saturation: number; /** 0..0.5: extra colour for pale tones only */ vibrance: number; /** added to dark and to bright tones */ shadow: [number, number, number]; high: [number, number, number];
+  /** 1 = normal glow around lights */ bloom: number; /** 0..2: visible sun beams in the air */ shafts: number; /** 1..2: darkness where things touch; higher where many lamps leave no shadow of their own */ contact: number;
+}
+const gr = (o: Partial<Grade>): Grade => ({ black: 0.01, contrast: 0.1, mid: 0.44, clarity: 0.12, saturation: 1, vibrance: 0.12, shadow: [0, 0, 0], high: [0, 0, 0], bloom: 1, shafts: 1, contact: 1, ...o });
+export const GRADES: Record<string, Grade> = {
+  default: gr({}),
+  /* wet blue hour: ink-blue shadows against amber windows */ street: gr({ black: 0.008, contrast: 0.1, mid: 0.28, clarity: 0.15, shadow: [-0.01, 0.002, 0.02], high: [0.028, 0.012, -0.016], bloom: 1.25, vibrance: 0.1, contact: 1.5 }),
+  /* floodlights: clean, cool and hard */ sports: gr({ black: 0.018, contrast: 0.15, mid: 0.4, clarity: 0.15, shadow: [-0.01, 0, 0.012], high: [0.004, 0.006, 0.01], vibrance: 0.06, bloom: 1.1, shafts: 0.4, contact: 1.4 }),
+  /* first light: cool hollows, peach on the peaks, gentle */ nature: gr({ black: 0.008, contrast: 0.09, mid: 0.36, clarity: 0.15, saturation: 0.95, shadow: [-0.012, 0.004, 0.014], high: [0.026, 0.012, -0.01], vibrance: 0.1, shafts: 0.7 }),
+  /* late sun on brick: warm lights, slightly green shadows, like print film */ hipster: gr({ black: 0.008, contrast: 0.09, mid: 0.42, clarity: 0.12, shadow: [-0.01, 0.006, 0.008], high: [0.028, 0.014, -0.014], vibrance: 0.1 }),
+  /* dust and gold */ wildlife: gr({ black: 0.014, contrast: 0.12, mid: 0.46, clarity: 0.16, shadow: [0.004, -0.002, 0.006], high: [0.02, 0.012, -0.012], vibrance: 0.14 }),
+  /* news: neutral, crisp, a little cool in the shade */ reporter: gr({ black: 0.01, contrast: 0.12, mid: 0.44, clarity: 0.17, saturation: 1.02, vibrance: 0.2, shadow: [-0.008, 0, 0.012], high: [0.014, 0.008, -0.004] }),
+  /* night market: deep blacks, glowing reds, teal in the dark */ food: gr({ black: 0.012, contrast: 0.12, mid: 0.32, clarity: 0.15, shadow: [-0.012, 0.004, 0.01], high: [0.024, 0.01, -0.012], bloom: 1.2, vibrance: 0.05, contact: 1.7 }),
+  /* wedding: creamy lights, airy, soft */ event: gr({ black: 0.006, contrast: 0.08, mid: 0.36, clarity: 0.12, shadow: [0, 0.002, 0.008], high: [0.024, 0.014, -0.006], vibrance: 0.16, contact: 1.25 }),
+};

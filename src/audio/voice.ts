@@ -1,5 +1,5 @@
 /** Human voices by source-filter synthesis: talkers, laughs, crowds, choirs. Never intelligible, always human-shaped. */
-import { type Buf, Rnd, Svf, TAU, add, apply, bank, buf, burst, clamp, curve, drift, drive, fade, filt, loopify, midi, norm, normRms, peakEq, pink, room, saw, smooth, thump, white } from './dsp.ts';
+import { type Buf, Rnd, Svf, TAU, add, apply, bank, buf, burst, clamp, curve, drift, drive, fade, filt, loopify, midi, modal, norm, normRms, peakEq, pink, room, saw, smooth, thump, white } from './dsp.ts';
 import { applause, clapOne } from './mech.ts';
 
 type Vowel = 'a' | 'o' | 'O' | 'u' | 'e' | 'i' | '@' | 'E' | 'm';
@@ -80,3 +80,7 @@ export function horn(x: Buf, sr: number): Buf { filt(x, 'hp', 520, 0.8, sr); nor
 export function megaphone(r: Rnd, sr: number, dur: number): Buf { const o = buf(sr, dur); talk(o, 0.12, dur - 0.3, r, sr, { f0: 168, tract: 1.02, gain: 1, effort: 1, phrase: [1.2, 2.4], pause: [1, 2.4], rate: 0.86 }); horn(o, sr); const s = Math.round(0.02 * sr), n = Math.round(0.11 * sr); for (let i = 0; i < n; i++) o[s + i] += Math.sin((TAU * 2150 * i) / sr) * 0.05 * Math.sin((Math.PI * i) / n); return fade(room(o, sr, 0.9, 0.22).slice(0, o.length), 0.01, 0.1, sr); }
 /** speech over a PA in a garden or a square */
 export function speech(r: Rnd, sr: number, dur: number): Buf { const o = buf(sr, dur); talk(o, 0.1, dur - 0.4, r, sr, { f0: 122, tract: 0.99, gain: 1, effort: 0.55, phrase: [1.4, 3.2], pause: [0.7, 1.8], rate: 0.88 }); filt(o, 'hp', 140, 0.7, sr); peakEq(o, 2800, 0.9, 1.5, sr); return fade(room(o, sr, 0.8, 0.25).slice(0, o.length), 0.01, 0.1, sr); }
+/** two notes, then an announcement nobody understands, over old horns */
+export function pa(r: Rnd, sr: number): Buf { const o = buf(sr, 10), s = buf(sr, 10), f0 = r.range(168, 205); modal(o, 0.02, [[659, 1.2, 0.6], [1318, 0.6, 0.2]], 0.5, r, sr, { attack: 0.004, detune: 0.001 }); modal(o, 0.55, [[523, 1.6, 0.6], [1046, 0.8, 0.2]], 0.5, r, sr, { attack: 0.004, detune: 0.001 }); talk(s, 1.6, 8.2, r, sr, { f0, tract: 1.13, gain: 1, effort: 0.5, phrase: [1.2, 2.6], pause: [0.3, 0.8], rate: 0.92 }); horn(s, sr); add(o, norm(s), 0, 0.55, sr); return fade(room(o, sr, 2.2, 0.7, { damp: 2000, size: 1.9 }).slice(0, o.length), 0.005, 1.2, sr); }
+/** one person calling out */
+export function shout(r: Rnd, sr: number): Buf { const o = buf(sr, 2.2), p = person(r); talk(o, 0.01, r.range(0.75, 1.35), r, sr, { f0: p.f0 * 1.55, tract: p.tract, gain: 1, effort: 1, phrase: [0.35, 0.9], pause: [0.5, 0.8], rate: 0.82 }); return fade(room(o, sr, 0.9, 0.22).slice(0, o.length), 0.003, 0.4, sr); }

@@ -65,6 +65,8 @@ The main menu, the wedding, the record shop and the busker play recorded tracks 
 
 Only the converted files are in `src/assets`. The `tools/convert-*.mjs` scripts make them from the originals. The licences are in `public/licenses.txt`, which ships with the build.
 
+The light that bounces between walls, ground and people is calculated beforehand and stored in `src/assets/gi`. After you change walls, big objects, the sky or the lamps of a stage, run `node tools/bake-gi.mjs <stage>` again with the dev server running. It takes about a minute per stage. Add `?nogi` to the address to see a stage without it.
+
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the project fits together, and its rules
 - [docs/STAGE_GUIDE.md](docs/STAGE_GUIDE.md): how to build a stage
 - [docs/kits](docs/kits): people, animals, plants, buildings, sky and sound

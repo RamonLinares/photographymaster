@@ -6,7 +6,7 @@ export interface Body { species: string; clip: string; height: number; length: n
 export const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)); export const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 
 export function skinned(species: SpeciesName, seed: number, scale: number, w: World, scene: THREE.Scene): Body {
-  const a = createAnimal(species, { seed, scale }); scene.add(a.root); a.setGround(w.heightAt); let sh = true; const meshes: THREE.SkinnedMesh[] = []; a.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
+  const a = createAnimal(species, { seed, scale }); scene.add(a.root); a.setGround(w.heightAt); let sh = true; const meshes: THREE.SkinnedMesh[] = []; a.root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !o.userData.shell) meshes.push(o as THREE.SkinnedMesh); });
   return { species, animal: a, get clip() { return a.clip; }, height: a.height, length: a.length, width: a.length * 0.3, speeds: a.speeds, play: (c, o) => a.setClip(c, o), put(x, y, z, yaw) { a.root.position.set(x, y, z); a.root.rotation.y = yaw; }, step(dt) { a.update(dt); const d2 = (a.root.position.x - shadowEye.x) ** 2 + (a.root.position.z - shadowEye.z) ** 2, tele = eyeInfo.fov < 32; const near = tele || d2 < 58 * 58; if (near !== sh) { sh = near; meshes.forEach((m, i) => { if (i === 0) m.castShadow = near; else m.visible = near; }); } }, head: o => a.headWorld(o), face: o => a.facing(o), bounds: o => a.bounds(o), look: p => a.lookAt(p) };
 }
 export const shadowEye = new THREE.Vector3(); /** live field of view: distant animals drop fur cards and shadows unless a long lens is looking */ export const eyeInfo = { fov: 60 };
@@ -34,6 +34,8 @@ export class Agent {
   hold(on: boolean) { if (on === this.held) return; this.held = on; if (on) { this.saved = { moving: this.moving, still: this.still }; this.moving = false; this.b.play(this.b.species === 'elephant' || this.b.clip === 'rest' && this.b.species.startsWith('lion') ? (this.b.clip === 'rest' ? 'rest' : 'alert') : 'alert', { fade: 0.3 }); } else if (this.saved) { this.moving = this.saved.moving; this.still = this.saved.still; this.b.play(this.moving ? this.gait : this.still, { fade: 0.6, speed: this.moving ? this.mul : 1 }); this.saved = null; } }
   forget() { this.held = false; this.saved = null; }
   look(p: THREE.Vector3 | null) { this.lookT = p; this.b.look(p); }
+  /** now and then a calm animal lifts its eyes to the photographer for a moment, each in its own time; never while something else holds its gaze */ private gl = false;
+  glance(eye: THREE.Vector3, near: boolean) { const u = (this.time + this.phase * 31) % (12 + this.phase * 9), on = near && !this.hidden && u < 1.8 + this.phase * 1.8 && (this.b.clip === 'idle' || this.b.clip === 'rest'); if (on === this.gl) return; if (on) { if (this.lookT) return; this.look(eye); } else if (this.lookT === eye) this.look(null); this.gl = on; }
   dist(x: number, z: number) { return Math.hypot(this.x - x, this.z - z); }
   update(dt: number, others: Agent[], blocks: { x: number; z: number; r: number }[]) {
     this.time += dt; this.stillT += dt; let want = 0; if (this.moving) {
@@ -63,7 +65,7 @@ export class Group {
     else if (this.fear >= 1 && this.o.onFlee) { this.members.forEach(m => { m.look(null); m.forget(); }); this.state = 'flee'; this.fleeT = 9; this.caused = true; this.o.onFlee(S); }
     else if (this.state === 'calm' && this.fear > 0.4) { this.state = 'alert'; this.caused = true; this.members.forEach(m => { if (m.gait !== 'run' || !m.moving) { m.hold(true); m.look(S.eye); } }); this.o.onAlert?.(); }
     else if (this.state === 'alert' && this.fear < 0.15) { this.state = 'calm'; this.members.forEach(m => { m.hold(false); m.look(null); }); this.o.onCalm?.(); }
-    if (this.state === 'calm') this.caused = false;
+    if (this.state === 'calm') { this.caused = false; const near = !S.hide && this.dist < this.o.range * 1.5; for (const m of this.members) m.glance(S.eye, near); }
   }
   get calm() { return this.state === 'calm'; }
 }

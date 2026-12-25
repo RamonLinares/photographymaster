@@ -14,8 +14,8 @@ export function noise3(x: number, y: number, z: number) { const i = Math.floor(x
 export class VertexInfo {
   f = 0; y = 0; x = 0; nx = 0; ny = 0; nf = 0; ao = 1; tag = ''; t = 0; flow = [0, 0, 1]; names: string[] = []; oi: number[] = []; ow: number[] = [];
   // outputs
-  r = 0.5; g = 0.5; b = 0.5; rough = 0.8; /** 0 bare skin .. 1 fur */ hair = 1; /** pattern coords */ pat = [0, 0, 0]; /** pattern strength */ str = 1; /** 1 = eyeball */ eye = 0;
-  reset(f: number, y: number, x: number, nx: number, ny: number, nz: number, ao: number) { this.f = f; this.y = y; this.x = x; this.nx = nx; this.ny = ny; this.nf = -nz; this.ao = ao; this.rough = 0.8; this.hair = 1; this.str = 1; this.eye = 0; this.pat[0] = f; this.pat[1] = y; this.pat[2] = x; }
+  r = 0.5; g = 0.5; b = 0.5; rough = 0.8; /** 0 bare skin .. 1 fur */ hair = 1; /** pattern coords */ pat = [0, 0, 0]; /** pattern strength */ str = 1; /** 1 = eyeball */ eye = 0; /** share of the coat's hair length (shell fur) */ fur = 1;
+  reset(f: number, y: number, x: number, nx: number, ny: number, nz: number, ao: number) { this.f = f; this.y = y; this.x = x; this.nx = nx; this.ny = ny; this.nf = -nz; this.ao = ao; this.rough = 0.8; this.hair = 1; this.str = 1; this.eye = 0; this.fur = 1; this.pat[0] = f; this.pat[1] = y; this.pat[2] = x; }
   set(hex: number) { [this.r, this.g, this.b] = lin(hex); return this; }
   /** blend towards a colour */ mix(hex: number, t: number) { if (t <= 0) return this; t = Math.min(1, t); const c = lin(hex); this.r = lerp(this.r, c[0], t); this.g = lerp(this.g, c[1], t); this.b = lerp(this.b, c[2], t); return this; }
   mul(k: number) { this.r *= k; this.g *= k; this.b *= k; return this; }

@@ -69,7 +69,20 @@ export const BANK: Record<string, Recipe> = {
   speech: { kind: 'loop', db: -23, sr: LO, ref: 7, len: 6, cap: 2, make: (r, sr) => V.speech(r, sr, 21) },
   fireworks: { kind: 'shot', db: -17, sr: R, variants: 5, ref: 50, cap: 5, gap: [0.7, 3.2], make: N.fireworks },
   confetti: { kind: 'shot', db: -22, variants: 2, ref: 6, cap: 4, gap: [6, 14], make: M.confetti },
+  // far and small things the ambience scatters around the listener
+  dog: { kind: 'shot', db: -22, sr: R, variants: 4, ref: 14, cap: 2, gap: [12, 40], wet: 1.3, make: N.dog },
+  frog: { kind: 'shot', db: -27, sr: R, variants: 5, ref: 6, cap: 3, gap: [4, 14], make: N.frog },
+  plane: { kind: 'shot', db: -25, sr: LO, variants: 2, ref: 80, cap: 1, gap: [60, 180], wet: 0.5, make: N.plane },
+  'bell-tower': { kind: 'shot', db: -23, sr: LO, variants: 3, ref: 45, cap: 1, gap: [90, 240], wet: 1.2, make: N.bellTower },
+  gust: { kind: 'shot', db: -26, sr: R, variants: 4, ref: 10, cap: 2, gap: [12, 40], wet: 0.4, make: (r, sr, v) => N.gust(r, sr, v % 2 ? 1 : 0.35) },
+  drip: { kind: 'shot', db: -30, sr: R, variants: 6, ref: 3, cap: 4, gap: [2, 9], make: N.drip },
+  bee: { kind: 'shot', db: -33, sr: R, variants: 3, ref: 1.5, cap: 1, gap: [20, 60], wet: 0.2, make: N.bee },
+  dishes: { kind: 'shot', db: -27, click: true, variants: 6, ref: 4, cap: 3, gap: [5, 18], make: M.dishes },
+  rustle: { kind: 'shot', db: -30, sr: R, variants: 5, ref: 4, cap: 2, gap: [9, 30], wet: 0.5, make: M.rustle },
+  shout: { kind: 'shot', db: -22, sr: R, variants: 8, ref: 8, cap: 3, gap: [6, 20], wet: 1.2, make: V.shout },
+  pa: { kind: 'shot', db: -23, sr: LO, variants: 2, ref: 30, cap: 1, gap: [50, 140], wet: 1.4, make: V.pa },
   // ambience beds (not positional)
+  'bed:patter': { kind: 'loop', db: -33, sr: R, make: (r, sr) => N.patter(r, sr, 11, 1.5) },
   'bed:crowd': { kind: 'loop', db: -28, sr: LO, make: (r, sr) => V.crowdBed(r, sr, 15, 2, 0.6) },
   'bed:chant': { kind: 'loop', db: -28, sr: LO, make: V.terrace },
   'bed:wind': { kind: 'loop', db: -32, sr: LO, make: (r, sr) => N.wind(r, sr, 21, 3, 0.25) },
@@ -85,22 +98,26 @@ export const BANK: Record<string, Recipe> = {
 /** short fades so tunes and event reels loop without a step */
 function blendEnds(o: Buf, sr: number): Buf { const xf = Math.round(0.6 * sr), n = o.length - xf, y = o.slice(0, n); for (let i = 0; i < xf; i++) { const u = (i / xf) * Math.PI * 0.5; y[i] = o[i] * Math.sin(u) + o[n + i] * Math.cos(u); } return y; }
 
-const SHUTTER_DB: Record<M.ShutterKind, number> = { mirrorless: -21.5, dslr: -19, leaf: -30, 'film-slr': -18.5, phone: -25, instant: -20.5, rangefinder: -25.5, medium: -16.5 };
+const SHUTTER_DB: Record<M.ShutterKind, number> = { mirrorless: -21.5, dslr: -19, leaf: -27.5, 'film-slr': -18.5, phone: -25, instant: -20.5, rangefinder: -25.5, medium: -18 };
 const STEP_DB: Record<M.Surface, number> = { asphalt: -33, grass: -35, wood: -31.5, gravel: -31, water: -30, snow: -32.5, sand: -36, tile: -32 };
 const UI_DB: Record<M.UiId, number> = { dial: -30, raise: -34, lower: -34, focus: -34, click: -31, hover: -39, back: -32, success: -27, level: -24, error: -29 };
 /** instrument samples for the live menu music */ export const EP_NOTES = [41, 45, 49, 53, 57, 61, 65, 69, 73, 77, 81, 85], BASS_NOTES = [28, 33, 38, 43, 48];
-export const SHUTTER_VARIANTS = 6, STEP_VARIANTS = 7;
+export const SHUTTER_VARIANTS = 6, STEP_VARIANTS = 7, BODY_VARIANTS = 6, FOLEY_VARIANTS = 5;
+const BODY_DB: Record<M.BodyId, number> = { cloth: -43, gear: -40, wet: -35 };
 
 export interface Rendered { ch: Buf[]; sr: number; loop: boolean; /** shutters: [openEnd, closeEnd, lag, gap] */ cuts?: number[] }
 /** gain to the target loudness, then round off peaks that would exceed full scale */
 function level(x: Buf, sr: number, target: number, window: number): Buf { const g = db(target - loudness([x], sr, window)); gain(x, g); if (peak(x) > 0.72) for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > 0.6) x[i] = Math.sign(x[i]) * (0.6 + 0.34 * Math.tanh((a - 0.6) / 0.34)); } return x; }
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
-/** key: '<id>#<variant>' with id from BANK, or 'shutter:<kind>', 'step:<surface>', 'ui:<id>', 'ep:<note>:<vel>', 'bass:<note>', 'brush', 'swirl', 'ride', 'ir:<stage>:<rate>' (a convolver needs the context's own rate) */
+/** key: '<id>#<variant>' with id from BANK, or 'shutter:<kind>', 'step:<surface>', 'heel:<surface>', 'toe:<surface>', 'body:<cloth|gear|wet>', 'foley:<shutter kind>:<act>', 'ui:<id>', 'ep:<note>:<vel>', 'bass:<note>', 'brush', 'swirl', 'ride', 'ir:<stage>:<rate>' (a convolver needs the context's own rate) */
 export function render(key: string): Rendered | null {
   const [id, vs] = key.split('#'), v = +(vs ?? 0), r = new Rnd(hash(id) ^ Math.imul(v + 1, 0x9e3779b1)), [p, a, b] = id.split(':'), H = 44100;
   if (p === 'shutter') { const s = M.shutter(a as M.ShutterKind, r, H); return { ch: [level(s.x, H, SHUTTER_DB[a as M.ShutterKind], 0.1)], sr: H, loop: false, cuts: [...s.cuts, s.lag, s.gap] }; }
   if (p === 'step') return { ch: [level(M.step(a as M.Surface, r, H), H, STEP_DB[a as M.Surface], 0.1)], sr: H, loop: false };
+  if (p === 'heel' || p === 'toe') return { ch: [level(M.stepPart(a as M.Surface, p, r, H), H, STEP_DB[a as M.Surface] - (p === 'toe' ? 4 : 0), 0.1)], sr: H, loop: false };
+  if (p === 'body') return { ch: [level(M.body(a as M.BodyId, r, H), H, BODY_DB[a as M.BodyId], 0.1)], sr: H, loop: false };
+  if (p === 'foley') return { ch: [level(M.foley(a as M.ShutterKind, b as M.FoleyAct, r, H), H, UI_DB[b as M.FoleyAct], 0.1)], sr: H, loop: false };
   if (p === 'ui') return { ch: [level(M.uiSound(a as M.UiId, r, H), H, UI_DB[a as M.UiId], 0.1)], sr: H, loop: false };
   if (p === 'ep') { const x = T.epiano(+a, +b, 4.2, r, R); return { ch: [level(x, R, -24, 0.4)], sr: R, loop: false }; }
   if (p === 'bass') return { ch: [level(T.upright(+a, 2, 0.75, r, R), R, -24, 0.4)], sr: R, loop: false };
@@ -112,16 +129,33 @@ export function render(key: string): Rendered | null {
 }
 
 /** spaces: t60 low/high bands, early reflections (seconds, gain), density of the tail */
-export const SPACES: Record<string, { t: [number, number]; pre: number; er: [number, number][]; wet: number; tail: number }> = {
-  sports: { t: [2.6, 1.3], pre: 0.035, er: [[0.06, 0.5], [0.11, 0.42], [0.19, 0.4], [0.28, 0.3]], wet: 0.5, tail: 1 }, street: { t: [1.5, 0.75], pre: 0.012, er: [[0.021, 0.7], [0.037, 0.55], [0.062, 0.45], [0.118, 0.3], [0.17, 0.16]], wet: 0.42, tail: 0.8 },
-  nature: { t: [1.3, 0.6], pre: 0.03, er: [[0.045, 0.25], [0.083, 0.22], [0.14, 0.2], [0.23, 0.14]], wet: 0.24, tail: 0.6 }, hipster: { t: [0.5, 0.36], pre: 0.003, er: [[0.007, 0.8], [0.011, 0.7], [0.017, 0.6], [0.024, 0.45], [0.033, 0.3]], wet: 0.4, tail: 1 },
-  wildlife: { t: [0.9, 0.35], pre: 0.05, er: [[0.16, 0.12], [0.31, 0.08]], wet: 0.12, tail: 0.4 }, reporter: { t: [1.9, 0.85], pre: 0.02, er: [[0.034, 0.55], [0.071, 0.5], [0.13, 0.4], [0.22, 0.28]], wet: 0.42, tail: 0.8 },
-  food: { t: [0.8, 0.45], pre: 0.006, er: [[0.011, 0.8], [0.019, 0.6], [0.031, 0.5], [0.052, 0.3]], wet: 0.36, tail: 0.9 }, event: { t: [1.2, 0.6], pre: 0.018, er: [[0.028, 0.4], [0.061, 0.32], [0.1, 0.22]], wet: 0.3, tail: 0.7 },
-  studio: { t: [1.9, 1.1], pre: 0.018, er: [[0.013, 0.5], [0.022, 0.42], [0.035, 0.34]], wet: 0.4, tail: 1 },
+interface Space { t: [number, number]; pre: number; er: [number, number][]; wet: number; tail: number; /** a sound thrown to and fro between two parallel walls: seconds per bounce, first level, what each bounce keeps */ flutter?: [every: number, first: number, keep: number]; /** no walls but trunks, leaves and people: many faint short returns */ scatter?: number; /** treble limit of the tail, Hz */ top?: number }
+export const SPACES: Record<string, Space> = {
+  // bowl of concrete: the stand opposite answers late
+  sports: { t: [2.8, 1.2], pre: 0.045, er: [[0.06, 0.42], [0.11, 0.4], [0.19, 0.42], [0.29, 0.36], [0.42, 0.24]], wet: 0.85, tail: 1, top: 6500 },
+  // canyon of facades
+  street: { t: [1.7, 0.7], pre: 0.012, er: [[0.021, 0.65], [0.037, 0.5]], flutter: [0.049, 0.5, 0.7], wet: 0.71, tail: 0.75, top: 7000 },
+  nature: { t: [1.5, 0.45], pre: 0.03, er: [[0.083, 0.14], [0.23, 0.1]], scatter: 0.3, wet: 0.44, tail: 0.5, top: 4800 },
+  // brick yard, open to the sky
+  hipster: { t: [1, 0.55], pre: 0.008, er: [[0.014, 0.6], [0.026, 0.5], [0.041, 0.4]], flutter: [0.066, 0.28, 0.6], wet: 0.54, tail: 0.7, top: 7500 },
+  wildlife: { t: [0.9, 0.3], pre: 0.05, er: [[0.31, 0.06]], scatter: 0.12, wet: 0.22, tail: 0.35, top: 4500 },
+  reporter: { t: [2, 0.85], pre: 0.02, er: [[0.034, 0.5], [0.071, 0.45], [0.22, 0.26]], flutter: [0.112, 0.36, 0.6], wet: 0.68, tail: 0.8, top: 6500 },
+  food: { t: [0.9, 0.5], pre: 0.006, er: [[0.011, 0.75], [0.019, 0.55]], flutter: [0.027, 0.42, 0.68], wet: 0.61, tail: 0.85, top: 8000 },
+  event: { t: [1.1, 0.5], pre: 0.018, er: [[0.028, 0.36], [0.061, 0.28]], scatter: 0.2, wet: 0.48, tail: 0.6, top: 6500 },
+  // under a roof
+  shop: { t: [0.45, 0.34], pre: 0.002, er: [[0.005, 0.8], [0.009, 0.7], [0.014, 0.6], [0.021, 0.45], [0.03, 0.3]], wet: 0.68, tail: 1, top: 9500 }, hut: { t: [0.24, 0.17], pre: 0.001, er: [[0.004, 0.8], [0.007, 0.7], [0.011, 0.45]], wet: 0.54, tail: 1, top: 7000 },
+  glass: { t: [1.5, 1.3], pre: 0.006, er: [[0.009, 0.8], [0.016, 0.7], [0.027, 0.55]], flutter: [0.021, 0.34, 0.78], wet: 0.68, tail: 1, top: 13000 }, arcade: { t: [1.9, 1.1], pre: 0.008, er: [[0.012, 0.8], [0.02, 0.65], [0.034, 0.5]], flutter: [0.036, 0.45, 0.78], wet: 0.75, tail: 1, top: 9000 },
+  tunnel: { t: [2.2, 1.1], pre: 0.004, er: [[0.008, 0.9], [0.016, 0.75]], flutter: [0.013, 0.5, 0.88], wet: 0.85, tail: 1, top: 7000 }, hall: { t: [1.9, 1.1], pre: 0.012, er: [[0.017, 0.6], [0.029, 0.5], [0.048, 0.4]], wet: 0.71, tail: 1, top: 8000 },
+  studio: { t: [1.9, 1.1], pre: 0.018, er: [[0.013, 0.5], [0.022, 0.42], [0.035, 0.34]], wet: 0.68, tail: 1 },
 };
+/** normalised: what is sent in comes back equally loud (250 to 2000 Hz, both sides together), so the wet values are true proportions */
 function impulse(space: string, r: Rnd, sr: number): Buf[] {
-  const s = SPACES[space] ?? SPACES.street, T = s.t[0] * 0.95 + s.pre; return [0, 1].map(() => {
-    const n = Math.round(T * sr), lo = filt(white(n, r), 'lp', 1400, 0.6, sr), hi = filt(filt(white(n, r), 'hp', 1400, 0.6, sr), 'lp', 9000, 0.6, sr), o = buf(sr, T); const kl = -6.9 / s.t[0], kh = -6.9 / s.t[1]; for (let i = 0; i < n; i++) { const t = i / sr - s.pre; if (t < 0) continue; const on = 0.25 + 0.75 * smooth(0, 0.045, t); o[i] = (lo[i] * 1.4 * Math.exp(kl * t) + hi[i] * 0.75 * Math.exp(kh * t)) * s.tail * on; }
-    let e = 0; for (let i = 0; i < o.length; i++) e += o[i] * o[i]; const g = 0.75 / Math.sqrt(e); for (let i = 0; i < o.length; i++) o[i] *= g; for (const [t, a] of s.er) { const k = Math.round(t * r.jit(0.09) * sr), sgn = r.chance(0.5) ? 1 : -1; for (let j = 0; j < 24; j++) o[k + j] += a * sgn * Math.exp(-j / 5) * (r.next() * 0.6 + 0.4) * 0.5; } filt(o, 'hp', 120, 0.7, sr); return fade(o, 0, 0.1, sr);
+  const s = SPACES[space] ?? SPACES.street, T = s.t[0] * 0.95 + s.pre, both = [0, 1].map(side => {
+    const n = Math.round(T * sr), lo = filt(white(n, r), 'lp', 1400, 0.6, sr), hi = filt(filt(white(n, r), 'hp', 1400, 0.6, sr), 'lp', s.top ?? 9000, 0.6, sr), o = buf(sr, T); const kl = -6.9 / s.t[0], kh = -6.9 / s.t[1]; for (let i = 0; i < n; i++) { const t = i / sr - s.pre; if (t < 0) continue; const on = 0.25 + 0.75 * smooth(0, 0.045, t); o[i] = (lo[i] * Math.exp(kl * t) + hi[i] * 0.95 * Math.exp(kh * t)) * s.tail * on; }
+    let e = 0; for (let i = 0; i < o.length; i++) e += o[i] * o[i]; const g = 0.75 / Math.sqrt(e); for (let i = 0; i < o.length; i++) o[i] *= g; /** one return, longer and softer the more often it was reflected */ const slapAt = (t: number, a: number, w: number) => { const k = Math.round(t * sr), sgn = r.chance(0.5) ? 1 : -1; for (let j = 0; j < w * 5; j++) if (k + j < o.length) o[k + j] += a * sgn * Math.exp(-j / w) * (r.next() * 0.6 + 0.4) * 0.5; };
+    for (const [t, a] of s.er) slapAt(t * r.jit(0.09), a, 5); if (s.flutter) { const [every, first, keep] = s.flutter; for (let i = 0, a = first; a > 0.02 && every * (i + 1) < T - 0.05; i++, a *= keep) slapAt(every * (i + 1) * r.jit(0.012), a * (i % 2 === side ? 1.2 : 0.55), 5 + i * 2.5); }
+    if (s.scatter) for (let i = 0; i < 150; i++) { const u = r.next(); slapAt(0.012 + 0.32 * u, s.scatter * Math.exp(-3.4 * u) * r.next(), 4 + 14 * u); }
+    filt(o, 'hp', 140, 0.7, sr); return fade(o, 0, 0.1, sr);
   });
+  let e = 0; for (const o of both) for (const v of filt(filt(o.slice(), 'hp', 250, 0.7, sr), 'lp', 2000, 0.7, sr)) e += v * v; const g = 1 / Math.sqrt((e * sr) / (2 * 1750)); for (const o of both) gain(o, g); return both;
 }

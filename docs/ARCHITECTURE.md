@@ -21,6 +21,12 @@ Three.js r187 (WebGL2) + TypeScript + Vite. Target machine: Apple M1, 1440x810, 
 - `src/core/types.ts` all contracts (Subject, StageDef, StageContext, Mission, CameraBody, Lens, PhotoMeta...). `game.ts` orchestration, `pipeline.ts` rendering + capture, `player.ts`, `colliders.ts`, `exposure.ts`, `analyse.ts`, `events.ts`.
 - `src/kits/*` reusable world building blocks. `src/stages/<id>.ts` (+ optional folder `src/stages/<id>/`). `src/ui`, `src/audio`, `src/learn`, `src/data`.
 
+## Baked bounce light
+Every stage has a 3D grid of indirect light in `src/assets/gi/<stage>.bin`: how much sky is seen from each point, light thrown back by ground and walls, glow of signs, windows and lamps. All lit materials read it instead of the flat light of the whole sky (`src/core/gi.ts`); people and cars that walk through it are lit by it too. So: no fill lights to brighten corners, they are lit by what is around them.
+- After changing walls, big objects, sky, sun or lamps of a stage: `node tools/bake-gi.mjs street` (one to two minutes per stage, `--fast 1` for a try). Area and grid size per stage are at the top of that file, the method is described in `src/core/gibake.ts`.
+- `scene.userData.giLamps` lists all lamps of a stage that has more lamps than real light objects (street). `scene.userData.giStates` + `scene.userData.gi.mix` are for light that changes with time (nature: three moments of the morning; event: one grid per chapter).
+- `?nogi` in the address shows a stage without it.
+
 ## Kit APIs (exact names; owners may add optional params/exports but must keep these)
 ```ts
 // kits/sky.ts  (rendering agent)

@@ -45,6 +45,7 @@ Automatic. Each camera that draws an animal reports its size on screen (focal le
 `createAnimal('lioness', { scale })` below 0.62 uses the `lion-cub` mesh (bigger head, short muzzle); `species` stays `lioness`.
 
 ## Light on coats
+`coat.fur` is the length of the fur on the hero mesh in metres (`furFine`: how many times thinner the strands are) and `coat.ribs` lets the rib cage show through. `QuadSpec.lean` and `relief` (or `S.relief([...])` while sculpting) shape the mesh itself: see the comments there.
 The coat shader lights rims from both `SunLight` (the sky kit) and `DirectionalLight`. Bare hides get a warm edge when they stand against the sun; `BACKLIGHT.value` (default 1.6) sets its strength for all animals. A stage that adds its own rim must set `material.userData.rimmed = true` before the first render; the kit's hide rim then stays out. Vertices with roughness 1 (`v.rough = 1`) are matt: no sun glare and no rim.
 
 ## Costs

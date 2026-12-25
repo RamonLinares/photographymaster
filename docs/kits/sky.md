@@ -21,6 +21,8 @@ With `night: true`, `sunElevation > -1` is the elevation of the **moon** (which 
 | city night | `{ sunElevation: -14, sunAzimuth: 20, night: true, moon: true, clouds: .25, cityGlow: .7 }` |
 | wild night | `{ sunElevation: 30, sunAzimuth: 20, night: true, moon: true, clouds: .12, stars: 1 }` |
 
+`cloudType`: 'cumulus' is heaps of fair-weather cloud, 'cirrus' is a layer of small puffs with thin ice clouds above it, and 'overcast' is a closed grey deck that breaks up when `clouds` is below 0.8. The clouds are drawn once into a picture around the camera when the stage loads, so many of them cost no frame time.
+
 Lamps that worked with the night presets: emissiveIntensity 26 on the bulb, PointLight intensity 42 / distance 16 / decay 2.
 
 ## Atmosphere effects (all `Fx = { object, update(dt, cameraPos), dispose() }` unless noted)

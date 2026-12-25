@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import type { StageDef, Subject } from '../core/types';
 import { createSky } from '../kits/sky'; import { prewarmMaterials } from '../kits/materials'; import { lods, stats } from './sports/proxy'; import { prop } from '../kits/props'; import { humanSubject } from '../kits/human';
-import { loadScans } from '../kits/human'; import { createBowl } from './sports/bowl'; import { createStands, STAND_CAST } from './sports/crowd'; import { createColours, TIFO } from './sports/tifo'; import { createPeople, FRONT, PEOPLE_CAST } from './sports/people'; import { MATCH_CAST, Match, type MatchEvent } from './sports/match'; import { MISSIONS } from './sports/missions';
+import { loadScans } from '../kits/human'; import { createBowl } from './sports/bowl'; import { createSurround } from './sports/surround'; import { createStands, STAND_CAST } from './sports/crowd'; import { createColours, TIFO } from './sports/tifo'; import { createPeople, FRONT, PEOPLE_CAST } from './sports/people'; import { MATCH_CAST, Match, type MatchEvent } from './sports/match'; import { MISSIONS } from './sports/missions';
 import { adAtlas, adU, createPitch, FloodShadows, Goal, LIGHTS, netMaterial } from './sports/pitch';
-import { Blades } from './sports/grass'; import { Breath, createFlares, createHaze, Spray } from './sports/fx'; import { kneeSlide, strike } from './sports/poses';
+import { Blades } from './sports/grass'; import { Breath, createConfetti, createFlares, createHaze, Spray } from './sports/fx'; import { kneeSlide, strike } from './sports/poses';
 import { BALL_R, bowlD, DECK, GANTRY, GANTRY_H, GANTRY_Z, GOAL_H, GOAL_W, groundAt, HL, HW, inTunnel, IX, IZ, LINE_X, LINE_Z, STAIR, TUNNEL } from './sports/layout';
 
 const def: StageDef = {
@@ -12,20 +12,20 @@ const def: StageDef = {
   recommendedLenses: ['aurelle-70-200', 'halden-400', 'halden-300', 'halden-100-400', 'aurelle-14-24', 'halden-135'], learn: ['genre-sports', 'shutter-speed', 'focus-modes', 'panning', 'decisive-moment'], missions: MISSIONS,
   async build(ctx) {
     lods.length = 0; stats.before = stats.after = 0;
-    const { scene, colliders, addSubject } = ctx; await ctx.progress(0.03, 'Collecting your bib'); await prewarmMaterials(['grass', 'concrete', 'metal-painted', 'metal-brushed', 'wood-planks']);
+    const { scene, colliders, addSubject } = ctx; await ctx.progress(0.03, 'Collecting your bib'); await prewarmMaterials(['asphalt', 'concrete', 'metal-painted', 'metal-brushed', 'wood-planks']);
     await ctx.progress(0.1, 'Switching on the floodlights');
-    const K = LIGHTS[0], rig = createSky(ctx, { sunElevation: Math.asin(K.y) * 57.29578, sunAzimuth: Math.atan2(K.x, -K.z) * 57.29578, night: true, moon: false, clouds: 0.12, cloudType: 'cirrus', stars: 0.03, cityGlow: 0.4, sunIntensity: 2.7, envIntensity: 1, fogDensity: 0.0014, fogColor: 0x2c3947, shadowRange: 90, seed: 5 }); rig.sun.color.set(0xf3f7ff);
-    for (const [i, k] of [1.8, 1.6, 1.6].entries()) { const l = new THREE.DirectionalLight([0xeef4ff, 0xf6f8ff, 0xeaf2ff][i], k); l.position.copy(LIGHTS[i + 1]).multiplyScalar(100); scene.add(l); } scene.add(new THREE.HemisphereLight(0xc4d4ec, 0x3c5230, 0.95));
+    const K = LIGHTS[0], rig = createSky(ctx, { sunElevation: Math.asin(K.y) * 57.29578, sunAzimuth: Math.atan2(K.x, -K.z) * 57.29578, night: true, moon: false, clouds: 0.1, cloudType: 'cirrus', stars: 0, cityGlow: 0.07, sunIntensity: 2.6, envIntensity: 1, fogDensity: 0.0011, fogColor: 0x131c29, shadowRange: 90, seed: 5 }); rig.sun.color.set(0xf3f7ff);
+    /* the other three banks are cones aimed at the grass: a light pool on the pitch, spill on the stands */ for (const [i, k] of [2.15, 1.95, 1.95].entries()) { const l = new THREE.SpotLight([0xeef4ff, 0xf6f8ff, 0xeaf2ff][i], k, 0, 0.53, 0.45, 0); l.position.copy(LIGHTS[i + 1]).multiplyScalar(150); scene.add(l, l.target); } scene.add(new THREE.HemisphereLight(0x9fb4d6, 0x3c5230, 0.5));
     { const l = new THREE.PointLight(0xfff1dc, 130, 15, 1.6); l.position.set(-21.5, 5.2, 38.6); scene.add(l); } // the camera light the broadcaster keeps on the front row
-    adU.tAds.value = adAtlas(); const pitch = createPitch(); scene.add(pitch);
-    await ctx.progress(0.18, 'Pouring forty thousand seats'); const bowl = createBowl(ctx); scene.add(bowl.group);
+    adU.tAds.value = adAtlas(); const pitch = createPitch(ctx.renderer); scene.add(pitch.mesh);
+    await ctx.progress(0.18, 'Pouring forty thousand seats'); const bowl = createBowl(ctx); scene.add(bowl.group, createSurround(ctx));
     await ctx.progress(0.34, 'Letting the supporters in'); await loadScans([...new Set([...MATCH_CAST, ...PEOPLE_CAST, ...STAND_CAST])]); const stands = createStands(ctx, FRONT.map(([x, z]) => ({ x, z, r: 0.62 }))); scene.add(stands.group); const colours = createColours(ctx.rng.fork('colours')); scene.add(colours.group);
     await ctx.progress(0.55, 'Naming the line-ups'); const team = new THREE.Group(); team.name = 'teams'; scene.add(team); const match = new Match(ctx.rng.fork('match'), team, 'hero');
     await ctx.progress(0.75, 'Filling the dugouts'); const people = createPeople(ctx, match);
     await ctx.progress(0.92, 'Hanging the nets'); const net = netMaterial(), post = new THREE.MeshStandardMaterial({ color: 0xf4f5f3, roughness: 0.35 }); const goals = [new Goal(1, net, post), new Goal(-1, net, post)]; for (const g of goals) scene.add(g.group);
     const ball = prop('football', ctx.rng); const ballRoot = new THREE.Group(); ball.position.y = -BALL_R; ballRoot.add(ball); ball.traverse(o => { o.castShadow = true; }); scene.add(ballRoot); const shadows = new FloodShadows(34); scene.add(shadows.mesh);
-    const blades = new Blades(), haze = createHaze(bowl.masts), flares = createFlares(ctx.rng.fork('flares')), breath = new Breath(ctx.rng.fork('breath')), spray = new Spray(ctx.rng.fork('spray')); scene.add(blades.mesh, haze.group, flares.group, breath.mesh, spray.mesh); const foot = new THREE.Vector3(), phases = new Map<object, number>();
-    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const f = prop('corner-flag', ctx.rng, { color: 0xd8202a }); f.position.set(x * HL, 0, z * HW); f.rotation.y = x > 0 ? 0.4 : 2.6; f.traverse(o => { o.castShadow = true; }); scene.add(f); const b = new THREE.Box3(new THREE.Vector3(x * HL - 0.3, 0, z * HW - 0.3), new THREE.Vector3(x * HL + 0.3, 1.52, z * HW + 0.3)); addSubject({ id: `flag${x}${z}`, label: 'Corner flag', kind: 'object', tags: ['corner-flag'], interest: 0.2, bounds: o => o.copy(b), focus: o => o.set(x * HL, 1.3, z * HW) }); }
+    const blades = new Blades(), haze = createHaze(bowl.masts, bowl.shafts), paper = createConfetti(ctx.rng.fork('paper')), flares = createFlares(ctx.rng.fork('flares')), breath = new Breath(ctx.rng.fork('breath')), spray = new Spray(ctx.rng.fork('spray')); scene.add(blades.mesh, haze.group, paper.mesh, flares.group, breath.mesh, spray.mesh); const foot = new THREE.Vector3(), phases = new Map<object, number>();
+    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const b = new THREE.Box3(new THREE.Vector3(x * HL - 0.3, 0, z * HW - 0.3), new THREE.Vector3(x * HL + 0.3, 1.52, z * HW + 0.3)); addSubject({ id: `flag${x}${z}`, label: 'Corner flag', kind: 'object', tags: ['corner-flag'], interest: 0.2, bounds: o => o.copy(b), focus: o => o.set(x * HL, 1.3, z * HW) }); }
     // the line nobody crosses without boots: a tall collider that sight lines ignore
     colliders.box(0, 0, LINE_X, LINE_Z);
 
@@ -41,19 +41,22 @@ const def: StageDef = {
     let mood = 0.25, moodA = 0.25, flash: { t: number; s: string } | null = null, ooh = -9; const P0 = new THREE.Vector3(); const far = (x: number, y: number, z: number) => P0.set(x, y, z).clone();
     match.onEvent = (e: MatchEvent, tm, at) => {
       people.on(e, tm); const d = tm === 0 ? 1 : -1;
-      if (e === 'kickoff') colours.raise(); if (e === 'kickoff' || e === 'whistle') ctx.sound('whistle', match.officials[0].h.headWorld(new THREE.Vector3()), { volume: 1 }); else if (e === 'pass') ctx.sound('ball-kick', at, { volume: 0.7 }); else if (e === 'kick') ctx.sound('ball-kick', at, { volume: 1 }); else if (e === 'shot') ctx.sound('ball-kick', at, { volume: 1.35 }); else if (e === 'header') ctx.sound('ball-kick', at, { volume: 0.6, rate: 0.8 });
+      if (e === 'kickoff') { colours.raise(); paper.throw(); } if (e === 'kickoff' || e === 'whistle') ctx.sound('whistle', match.officials[0].h.headWorld(new THREE.Vector3()), { volume: 1 }); else if (e === 'pass') ctx.sound('ball-kick', at, { volume: 0.7 }); else if (e === 'kick') ctx.sound('ball-kick', at, { volume: 1 }); else if (e === 'shot') ctx.sound('ball-kick', at, { volume: 1.35 }); else if (e === 'header') ctx.sound('ball-kick', at, { volume: 0.6, rate: 0.8 });
       else if (e === 'save') { ctx.sound('crowd-ooh', far(d * -55, 12, 0), { volume: 1.1 }); ooh = match.t; mood = Math.max(mood, 0.55); moodA = Math.max(moodA, 0.5); } else if (e === 'goal') { ctx.sound('net', at, { volume: 1.2 }); ctx.sound('crowd-roar', far(tm ? -60 : 60, 12, 0), { volume: tm ? 0.7 : 1.3 }); ctx.sound('cheer', far(tm ? -58 : 10, 4, tm ? -10 : 46), { volume: 1 }); if (tm) moodA = 1; else { mood = 1; flares.goal(); } flash = { t: match.t, s: 'GOAL!' }; } else if (e === 'tackle') { ctx.sound('crowd-ooh', far(at.x, 6, Math.sign(at.z) * 50), { volume: 0.8 }); mood = Math.max(mood, 0.45); } else if (e === 'corner') { ctx.sound('clap', far(at.x, 4, at.z * 1.4), { volume: 1 }); mood = Math.max(mood, 0.4); }
     }; void ooh;
     const breathers = [...match.all, ...people.list]; const v = new THREE.Vector3(); let warn = -99, close = false, cued = -99, wetT = 0;
+    let skid = 0, fall = 0;
     const update = (dt: number, t: number) => {
       match.viewer.copy(ctx.player.position); match.update(dt); ballRoot.position.copy(match.ball); ballRoot.quaternion.copy(match.ballQ); for (const g of goals) g.deform(match.netHit, match.ball, t); adU.adT.value += dt; if (flash && match.t - flash.t > 7) flash = null; adU.adGoal.value = flash ? 1 : 0;
-      const danger = Math.max(0, (Math.abs(match.ball.x) - 20) / 32) * 0.3; const base = 0.16 + danger, dA = match.poss ? danger : 0; mood += (base - mood) * (1 - Math.exp(-dt * 0.22)); moodA += (0.2 + dA - moodA) * (1 - Math.exp(-dt * 0.22)); stands.setMood(mood, moodA); stands.update(dt); colours.update(dt, Math.max(mood, moodA)); people.update(dt, ctx.camera.position); for (const l of lods) l.select(ctx.camera); for (const c of bowl.cones) c.userData.update?.(dt);
+      const danger = Math.max(0, (Math.abs(match.ball.x) - 20) / 32) * 0.3; const base = 0.16 + danger, dA = match.poss ? danger : 0; mood += (base - mood) * (1 - Math.exp(-dt * 0.22)); moodA += (0.2 + dA - moodA) * (1 - Math.exp(-dt * 0.22)); stands.setMood(mood, moodA); stands.update(dt); colours.update(dt, Math.max(mood, moodA)); people.update(dt, ctx.camera.position); for (const l of lods) l.select(ctx.camera);
       const s = Math.floor(match.t); bowl.screen.draw({ clock: `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, score: [...match.score], flash: flash?.s ?? null });
       shadows.begin(); for (const p of match.all) shadows.person(p.h); shadows.person(people.coaches[0].h); shadows.person(people.coaches[1].h); shadows.ball(match.ball); shadows.end(); rig.update(dt, v.copy(ctx.player.position)); void wetT;
       // boots and knees tear the wet turf
       for (const p of match.players) { const sn = Math.sin(p.yaw), cs = Math.cos(p.yaw); if (p.pose === strike && p.act) { const a = phases.get(p) ?? 0, b = p.h.clipPhase; phases.set(p, b); if (a < 0.41 && b >= 0.41) { p.h.footWorld('left', foot); spray.burst(foot.x, foot.z, -sn, -cs, 16, 2.1); } if (a < 0.52 && b >= 0.52) { p.h.footWorld('right', foot); spray.burst(foot.x, foot.z, -sn, -cs, 34, 4.4); } } else phases.delete(p);
         if ((p.pose === kneeSlide || p.act?.clip === 'slide' && p.h.clipPhase > 0.2) && p.speed > 0.9) { const k = p.pose === kneeSlide; p.h.footWorld(k ? 'left' : 'right', foot); const f = k ? 0.42 : 0; spray.burst(foot.x - sn * f + cs * 0.1, foot.z - cs * f - sn * 0.1, -sn, -cs, 3, 1.4 + p.speed * 0.45); } }
-      spray.update(dt); blades.update(ctx.camera as THREE.PerspectiveCamera); haze.update(dt); flares.update(dt); breath.update(dt, match.t, ctx.camera as THREE.PerspectiveCamera, breathers);
+      // the ball draws dew from the grass: a thread while it skids, a crown where it lands
+      if (dt > 0) { const b = match.ball, V = match.ballV, sp = Math.hypot(V.x, V.z), k = 1 / (sp + 1e-3); if (b.y < 0.16 && sp > 7 && (skid += sp * dt) > 0.5) { skid = 0; spray.burst(b.x, b.z, V.x * k, V.z * k, 2, 0.8 + sp * 0.08, true); } if (fall < -2.2 && V.y > fall + 1.5 && b.y < 0.45) spray.burst(b.x, b.z, V.x * k, V.z * k, 12, 2.2, true); fall = V.y; }
+      spray.update(dt); blades.update(ctx.camera as THREE.PerspectiveCamera); haze.update(dt); paper.update(dt); flares.update(dt); breath.update(dt, match.t, ctx.camera as THREE.PerspectiveCamera, breathers);
       const p = ctx.player.position; if (Math.abs(p.x) < LINE_X + 0.36 && Math.abs(p.z) < LINE_Z + 0.36 && t - warn > 20 && !close) { warn = t; ctx.toast('Steward: “Behind the dashed line, please. That is as close as the bib gets you.”'); }
       close = Math.abs(p.x) < LINE_X + 0.9 && Math.abs(p.z) < LINE_Z + 0.9;
       // a word in time: the shot and the header last a tenth of a second
@@ -66,7 +69,7 @@ const def: StageDef = {
       viewpoints: [
         { name: 'spawn', x: 0, z: 45.4, yaw: 0, pitch: 0.07 }, { name: 'touchline', x: 4, z: 36.4, yaw: 0.75, pitch: 0.06 }, { name: 'gantry', x: 26.5, z: GANTRY_Z + 0.5, yaw: 0.35, pitch: -0.1, fov: 70 }, { name: 'behind-goal', x: 58, z: 6, yaw: Math.PI / 2 - 0.15, pitch: 0.05 }, { name: 'corner-deck', x: DECK.x + 0.3, z: DECK.z - 0.8, yaw: -Math.PI / 4 - 0.25, pitch: -0.02 }, { name: 'benches', x: -5.5, z: 36.4, yaw: 2.15, pitch: 0 }, { name: 'press-row', x: -57, z: 4.5, yaw: Math.PI + 0.35, pitch: -0.05, fov: 50 }, { name: 'far-side', x: 8, z: -37.4, yaw: Math.PI + 0.25, pitch: 0.12 }, { name: 'corner-flag', x: 54.8, z: 36.6, yaw: 0.95, pitch: 0.03 }, { name: 'front-row', x: -21.3, z: 39.6, yaw: Math.PI, pitch: 0.08, fov: 45 },
       ],
-      dispose() { for (const t of match.wear) t.dispose(); adU.tAds.value?.dispose(); adU.tAds.value = null; stands.dispose(); rig.dispose(); for (const l of lods) l.dispose(); lods.length = 0; },
+      dispose() { pitch.dispose(); for (const t of match.wear) t.dispose(); adU.tAds.value?.dispose(); adU.tAds.value = null; stands.dispose(); rig.dispose(); for (const l of lods) l.dispose(); lods.length = 0; },
     }; void GANTRY; void TUNNEL; return inst;
   },
 };

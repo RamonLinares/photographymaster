@@ -5,7 +5,7 @@ const whisk = (S: any, B: any, f: number, y: number, x: number, L: number) => { 
 
 // meerkat: long slim body, drawn on all fours; 'alert' = sentinel upright
 register('meerkat', { height: 0.3, length: 0.34, width: 0.12, label: 'Meerkat', tags: ['meerkat', 'mammal', 'sentinel'], interest: 0.85, k: 0.013, s: 0.0075, size: 0.17, grid: 1.065, lidDir: [0.8, 0.1, 0.6], tint: 0.05,
-  coat: { pattern: 'plain', hairScale: 40, hairLen: 0.0028, iris: 0x3a2010, irisEdge: 0x120804, pupilSize: 0.42, rim: 1.5, sheen: 1, hairBump: 0.5, inks: [[[0.243, 0.198, 0], [0.205, 0.2, 0.011], 0.0014, 0x120a08, 0.9, 0.0008]] },
+  coat: { pattern: 'plain', fur: 0.0085, furFine: 0.95, hairScale: 40, hairLen: 0.0028, iris: 0x3a2010, irisEdge: 0x120804, pupilSize: 0.42, rim: 1.5, sheen: 1, hairBump: 0.5, inks: [[[0.243, 0.198, 0], [0.205, 0.2, 0.011], 0.0014, 0x120a08, 0.9, 0.0008]] },
   sculpt: (S, B, H, rng) => {
     const e: P3 = [0.2, 0.2215, 0.0145]; buildQuad(S, B, { k: 0.02, j: { body: [0, 0.128], hips: [-0.075, 0.135], chest: [0.05, 0.138], belly: [-0.01, 0.118], neck: [[0.105, 0.165], [0.13, 0.188]], head: [0.152, 0.21], jaw: [0.178, 0.204], ear: [0.158, 0.225, 0.024], eye: e, tail: [[-0.135, 0.125], [-0.175, 0.095], [-0.215, 0.07], [-0.26, 0.05]],
         front: [[0.075, 0.155, 0.012], [0.105, 0.118, 0.02], [0.072, 0.088, 0.021], [0.082, 0.032, 0.02], [0.086, 0.009, 0.02], [0.108, 0, 0.02]], hind: [[-0.1, 0.128, 0.016], [-0.062, 0.084, 0.026], [-0.128, 0.045, 0.021], [-0.112, 0.009, 0.021], [-0.082, 0, 0.021]] },
@@ -18,7 +18,7 @@ register('meerkat', { height: 0.3, length: 0.34, width: 0.12, label: 'Meerkat', 
 
 // rabbit
 register('rabbit', { height: 0.3, length: 0.38, width: 0.14, label: 'Rabbit', tags: ['rabbit', 'mammal', 'forest'], interest: 0.75, k: 0.014, s: 0.008, size: 0.17, lidDir: [0.25, 0.1, 1], tint: 0.08,
-  coat: { pattern: 'plain', hairScale: 34, hairLen: 0.003, iris: 0x3a2010, irisEdge: 0x120804, pupilSize: 0.55, rim: 1.6, sheen: 1, hairBump: 0.6, inks: [[[0.196, 0.166, 0], [0.19, 0.157, 0.004], 0.0016, 0x2a1512, 0.85, 0.001], [[0.19, 0.157, 0.003], [0.172, 0.155, 0.013], 0.0013, 0x2a1512, 0.7, 0.0008]] },
+  coat: { pattern: 'plain', fur: 0.011, furFine: 0.95, hairScale: 34, hairLen: 0.003, iris: 0x3a2010, irisEdge: 0x120804, pupilSize: 0.55, rim: 1.6, sheen: 1, hairBump: 0.6, inks: [[[0.196, 0.166, 0], [0.19, 0.157, 0.004], 0.0016, 0x2a1512, 0.85, 0.001], [[0.19, 0.157, 0.003], [0.172, 0.155, 0.013], 0.0013, 0x2a1512, 0.7, 0.0008]] },
   sculpt: (S, B, H, rng) => {
     const e: P3 = [0.158, 0.194, 0.0185]; buildQuad(S, B, { k: 0.026, j: { body: [0, 0.105], hips: [-0.07, 0.115], chest: [0.05, 0.11], belly: [-0.01, 0.085], neck: [[0.09, 0.135], [0.105, 0.155]], head: [0.122, 0.175], jaw: [0.145, 0.166], ear: [0.118, 0.212, 0.012], eye: e, tail: [[-0.148, 0.08], [-0.165, 0.085]],
         front: [[0.068, 0.12, 0.014], [0.095, 0.09, 0.022], [0.065, 0.065, 0.022], [0.08, 0.024, 0.018], [0.083, 0.008, 0.018], [0.103, 0, 0.018]], hind: [[-0.095, 0.105, 0.022], [-0.035, 0.065, 0.036], [-0.125, 0.026, 0.028], [-0.06, 0.009, 0.028], [-0.02, 0, 0.028]] },
@@ -31,7 +31,7 @@ register('rabbit', { height: 0.3, length: 0.38, width: 0.14, label: 'Rabbit', ta
 
 // red squirrel
 register('squirrel', { height: 0.2, length: 0.24, width: 0.09, label: 'Red squirrel', tags: ['squirrel', 'mammal', 'forest'], interest: 0.85, k: 0.009, s: 0.0055, size: 0.12, lidDir: [0.35, 0.15, 1], tint: 0.07,
-  coat: { pattern: 'plain', hairScale: 46, hairLen: 0.0022, iris: 0x140a06, irisEdge: 0x050302, pupilSize: 0.7, rim: 1.8, sheen: 1, hairBump: 0.5, inks: [[[0.134, 0.09, 0], [0.12, 0.088, 0.008], 0.001, 0x1a0e0a, 0.8, 0.0006]] }, cards: { rim: 2 },
+  coat: { pattern: 'plain', fur: 0.0075, furFine: 0.95, hairScale: 46, hairLen: 0.0022, iris: 0x140a06, irisEdge: 0x050302, pupilSize: 0.7, rim: 1.8, sheen: 1, hairBump: 0.5, inks: [[[0.134, 0.09, 0], [0.12, 0.088, 0.008], 0.001, 0x1a0e0a, 0.8, 0.0006]] }, cards: { rim: 2 },
   sculpt: (S, B, H, rng) => {
     const e: P3 = [0.111, 0.1105, 0.0125]; buildQuad(S, B, { k: 0.015, j: { body: [0, 0.06], hips: [-0.045, 0.062], chest: [0.032, 0.066], belly: [-0.008, 0.05], neck: [[0.06, 0.08], [0.072, 0.09]], head: [0.083, 0.1], jaw: [0.1, 0.095], ear: [0.088, 0.119, 0.0095], eye: e, tail: [[-0.078, 0.05], [-0.1, 0.075], [-0.108, 0.115], [-0.105, 0.155], [-0.12, 0.185]],
         front: [[0.042, 0.072, 0.009], [0.058, 0.052, 0.014], [0.04, 0.038, 0.014], [0.052, 0.014, 0.012], [0.055, 0.005, 0.012], [0.069, 0, 0.012]], hind: [[-0.055, 0.056, 0.014], [-0.018, 0.037, 0.022], [-0.068, 0.016, 0.017], [-0.035, 0.0055, 0.017], [-0.01, 0, 0.017]] },

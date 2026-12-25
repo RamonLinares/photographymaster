@@ -109,10 +109,12 @@ export function sharp(m: PhotoMeta, h: SubjectHit | undefined, max = 5, name?: s
   if (mo >= sh) return no(`The ${n} moved ${Math.round(mo)} px during ${fmtShutter(m.shutter)}. Use a faster shutter, or pan along with it.`);
   return no(`Your hands moved during ${fmtShutter(m.shutter)}. Press 7 for the tripod, or pick a faster shutter.`);
 }
+/** "3 zebras", "2 people": the name of what was counted */
+const many = (w: string, n: number) => n === 1 ? w : /(s|x|ch|sh)$/.test(w) ? (/(us|ss|x|ch|sh)$/.test(w) ? w + 'es' : w) : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w === 'person' ? 'people' : /people|children|men|women|crowd$/.test(w) ? w : w + 's';
 /** At least n subjects with the tag, reasonably visible. */
 export function count(m: PhotoMeta, tag: Tag, n: number, o: TagOpts = {}): CheckResult {
   const c = withTag(m, tag).filter(h => judge(m, h, { inFrame: 0.6, minCoverage: 0.001, ...o }, '').ok).length;
-  return c >= n ? ok(`${c} of them together in one picture.`) : no(c ? `I count ${c} clear ${nice(tag)}${c > 1 ? ' subjects' : ''}; this one needs ${n}. Step back or wait for them to come together.` : `I can't see a clear ${nice(tag)} yet. You need ${n} in one frame.`);
+  return c >= n ? ok(`${c} ${many(nice(tag), c)} together in one picture.`) : no(c ? `I count ${c} clear ${nice(tag)}${c > 1 ? ' subjects' : ''}; this one needs ${n}. Step back or wait for them to come together.` : `I can't see a clear ${nice(tag)} yet. You need ${n} in one frame.`);
 }
 /** A subject (optionally limited by tag) is doing `name` with intensity >= min. name may be a RegExp or a list. */
 export function action(m: PhotoMeta, name: string | string[] | RegExp, min = 0.6, tag?: Tag): CheckResult & { hit?: SubjectHit } {

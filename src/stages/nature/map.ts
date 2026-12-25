@@ -1,5 +1,5 @@
 /** Larkspur Lake: geography. x = east, z = south, lake surface at y = 0. Everything else asks this file where things are. */
-import { fbm, ridged, sstep, clamp, lerp } from '../../kits/veg/noise'; import { erodedFbm } from '../../kits/terrain';
+import { fbm, h2, ridged, sstep, clamp, lerp } from '../../kits/veg/noise'; import { erodedFbm } from '../../kits/terrain';
 export type P2 = [number, number]; export { sstep, clamp, lerp, fbm };
 export const LAKE = { x: 0, z: -62, rx: 78, rz: 50 };
 /** < 1 = water */
@@ -46,20 +46,32 @@ export const FALL = { x: -112.3, y: 17.05, z: -121, h: 13.0 };
 // ---------- height ----------
 /** summits: x, z, foot radius, height. Distances from the lake put them 12-18 degrees above the water, so a 24 mm lens holds them and their reflection */
 export const PEAKS: [number, number, number, number][] = [[-105, -700, 330, 262], [-10, -790, 270, 205], [120, -735, 290, 232], [-300, -640, 290, 178], [265, -690, 250, 168], [-470, -520, 300, 190], [410, -600, 280, 150], [-620, -260, 330, 200], [-560, 60, 300, 150], [560, -430, 260, 96], [-330, 420, 300, 110], [40, 560, 320, 105]];
+const warpX = (x: number, z: number) => fbm(x * 0.008, z * 0.008, 4, 31) * 78, warpZ = (x: number, z: number) => fbm(x * 0.008, z * 0.008, 4, 47) * 78;
+/** where the warped summits really stand: [x, z, warp x, warp z] */ let tops: number[][] | null = null; const summits = () => tops ??= PEAKS.map(([px, pz]) => { let b = [px, pz, 0, 0], e = 1e9; for (const [st, n] of [[8, 13], [2, 4]]) { const cx = b[0], cz = b[1]; for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const x = cx + i * st, z = cz + j * st, a = warpX(x, z), c = warpZ(x, z), d = Math.hypot(x + a - px, z + c - pz); if (d < e) { e = d; b = [x, z, a, c]; } } } return b; });
 export function mountain(x: number, z: number) {
   const r = Math.hypot(x, z + 40); if (r < 165) return 0; const az = Math.atan2(x, -(z + 40)); const g = (c: number, w: number) => { let d = az - c; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.exp(-(d * d) / (w * w)); };
   const gap = 1 - 0.94 * g(2.06, 0.5), D = (0.42 + 0.5 * g(0, 1.05) + 0.35 * g(-1.6, 0.75)) * gap; const e = erodedFbm(x * 0.0034 + 7.7, z * 0.0034 + 2.1, 8, 5);
-  const wx = x + fbm(x * 0.008, z * 0.008, 4, 31) * 78, wz = z + fbm(x * 0.008, z * 0.008, 4, 47) * 78; let pk = 0; for (const [px, pz, R, H] of PEAKS) { const dx = wx - px, dz = wz - pz, d = Math.hypot(dx, dz) / R; if (d >= 1) continue; const a = Math.atan2(dz, dx), arete = 1 + 0.2 * Math.abs(Math.sin(a * 2.5 + px)) * Math.min(1, d * 5); const t = Math.max(0, 1 - d * arete); pk = Math.max(pk, H * (0.62 * t * t + 0.38 * Math.pow(t, 0.9)) ); }
+  const wx = warpX(x, z), wz = warpZ(x, z), top = summits(); let pk = 0; for (let i = 0; i < PEAKS.length; i++) { const [px, , R0, H] = PEAKS[i], R = R0 * 1.12, q = top[i], dx = x - q[0] + (wx - q[2]) * 0.42, dz = z - q[1] + (wz - q[3]) * 0.42, d = Math.hypot(dx, dz) / R; if (d >= 1) continue; const a = Math.atan2(dz, dx), arete = 1 + (0.36 * Math.abs(Math.sin(a * 1.5 + px)) + 0.13 * Math.abs(Math.sin(a * 3.5 + px * 2 + d * 3))) * Math.min(1, d * 5); const t = Math.max(0, 1 - d * arete); pk = Math.max(pk, H * (0.62 * t * t + 0.38 * Math.pow(t, 0.9)) ); }
   const rg = ridged(x * 0.011, z * 0.011, 5, 7); pk *= 0.8 + 0.34 * rg; // cut couloirs into the faces
   return sstep(165, 540, r) * D * Math.max(0, e * 330 - 58) + pk * gap + sstep(165, 420, r) * 5 + sstep(30, 110, pk) * (rg - 0.6) * 22;
 }
-export function height(x: number, z: number) {
+/** 0..1 cone of broken rock at the foot of the cliff, kept off the paths and out of the gorge */
+export const talus = (x: number, z: number, s = cliffS(x, z)) => s > 0 || s < -13 ? 0 : sstep(-11 + 4 * fbm(x * 0.11, z * 0.11, 2, 91), -2.5, s) * sstep(18, 26, Math.abs(x - GX)) * sstep(5, 9, trailD(x, z)) * (0.75 + fbm(x * 0.07, z * 0.07, 2, 92));
+// ---------- the open valley south-east of the meadow: nobody walks there, the overlook looks into it ----------
+/** x, z, width: it winds away towards the sunrise */
+export const RIVER: [number, number, number][] = [[78, 108, 3], [98, 105, 9], [122, 91, 13], [150, 98, 16], [163, 126, 18], [196, 140, 21], [222, 118, 23], [256, 124, 26], [274, 160, 28], [308, 188, 30], [352, 176, 33], [392, 196, 35], [410, 238, 38], [470, 268, 42], [540, 262, 46], [610, 320, 50], [700, 380, 56], [820, 520, 60]];
+const VALLEY: P2[] = [[70, 100], [110, 98], [170, 118], [260, 142], [370, 196], [480, 255], [640, 350], [860, 560]];
+/** 0..1: how much of the hills the river has carried away here. Zero everywhere near the walkable world */
+export function carved(x: number, z: number) { if (x < 60 || z < 20 || x > 980) return 0; const e = Math.hypot((x - 20) / 76, (z - 8) / 60); if (e < 1.15) return 0; return sstep(1.15, 1.8, e) * (1 - sstep(0.5, 1.15, near(VALLEY, x, z).d / lerp(44, 118, sstep(90, 330, x)))) * (1 - sstep(700, 980, x)); }
+export function height(x: number, z: number) { const h = rawHeight(x, z), k = carved(x, z); return k > 0 ? lerp(h, Math.min(h, lerp(2.6, 9.5, sstep(250, 800, x)) + fbm(x * 0.02, z * 0.02, 2, 91) * 1.1), k) : h; }
+/** the ground before the river cut into it */
+export function rawHeight(x: number, z: number) {
   const m = mountain(x, z); if (Math.hypot(x, z + 40) > 330) return 6 + m;
   const d = lakeD(x, z), out = sstep(1.08, 1.5, d); const tr = 1 - sstep(1, 4, trailD(x, z));
   let land = 0.22 + 0.75 * sstep(1.02, 1.2, d) + Math.max(0, z + 6) * 0.045 + 10 * sstep(62, 105, z) + 4.4 * Math.exp(-((x - 35) ** 2 / 780 + (z - 49) ** 2 / 330)) + Math.max(0, -x - 72) * 0.075 + Math.max(0, x - 82) * 0.07;
-  land += out * (fbm(x * 0.028, z * 0.028, 3, 4) * 2.6 + fbm(x * 0.13, z * 0.13, 3, 9) * 0.7 * (1 - tr * 0.7)); land += 26 * sstep(-108, -165, z) * sstep(-40, -22, x);
-  const s = cliffS(x, z), w = Math.max(lerp(1.7, 58, sstep(-134, -168, x)), lerp(1.7, 150, sstep(-150, -235, z))); /* behind the overlook the cliff runs out into a slope */ const top = 17.4 + 8 * sstep(-108, -64, x) + fbm(x * 0.05, z * 0.05, 3, 6) * 1.6 + fbm(x * 0.16, z * 0.16, 3, 11) * 0.5 * (1 - tr) + Math.min(30, Math.max(0, -154 - z) * 0.32); const wob = w < 6 ? fbm(x * 0.22, z * 0.22, 3, 2) * 1.8 + fbm(x * 0.075, z * 0.075, 2, 13) * 6 * (x > GX ? sstep(62, 68, x - GX) : sstep(25, 32, GX - x)) * sstep(3, 12, Math.hypot(x + 47, z + 131)) : 0;
-  if (w < 6) { const g = x > GX ? sstep(62, 67, x - GX) : sstep(24, 30, GX - x), W = lerp(w, 6.4 + 2.4 * fbm(x * 0.06, z * 0.06, 2, 71), g), u = clamp((s + wob) / W + 0.5), n = 4, q = u * n + fbm(x * 0.09, z * 0.09, 2, 23) * 0.9 * u * (1 - u) * 4, stair = clamp((Math.floor(q) + sstep(0.5, 1, q - Math.floor(q))) / n); land = lerp(land, top, lerp(sstep(0, 1, u), stair, g * 0.85)); } // broken into ledges, sheer at the fall
+  land += out * (fbm(x * 0.028, z * 0.028, 3, 4) * 2.6 + fbm(x * 0.13, z * 0.13, 3, 9) * 0.7 * (1 - tr * 0.7)); { const hl = sstep(-40, -22, x); if (hl > 0 && z < -106) land += hl * (26 * sstep(-108, -165, z) + sstep(-110, -132, z) * ((ridged(x * 0.019, z * 0.0105, 3, 63) - 0.55) * 15 + fbm(x * 0.045, z * 0.045, 3, 64) * 4.5)); }
+  const s = cliffS(x, z), w = Math.max(lerp(1.7, 58, sstep(-134, -168, x)), lerp(1.7, 150, sstep(-150, -235, z))); /* behind the overlook the cliff runs out into a slope */ const top = 17.4 + 8 * sstep(-108, -64, x) + fbm(x * 0.05, z * 0.05, 3, 6) * 1.6 + fbm(x * 0.16, z * 0.16, 3, 11) * 0.5 * (1 - tr) + Math.min(30, Math.max(0, -154 - z) * 0.32); const wob = w < 6 ? fbm(x * 0.22, z * 0.22, 3, 2) * 0.9 : 0;
+  if (w < 6) { const u = clamp((s + wob) / w + 0.5); land += 2.6 * talus(x, z, s); land = lerp(land, top, u * u * (3 - 2 * u)); } // sheer: the sculpted walls of gorge.ts and cliff.ts stand in front of it
   else land = lerp(land, top, sstep(-w / 2, w / 2, s));
   const bed = -0.05 - 0.42 * sstep(1, 0.95, d) - 3.4 * sstep(0.95, 0.55, d); let h = lerp(bed, land, sstep(0.985, 1.045, d));
   for (const [q, lo] of [[LOW, true], [UP, false]] as const) { if (lo ? s > 0 : s < -0.6) continue; const k = onStream(q, x, z), hw = k.w / 2; if (k.d < hw * 3 + 3) { const depth = lo && z < -110 ? 0.75 : 0.36; const bank = Math.max(h, k.y + 0.32); h = lerp(bank, h, sstep(hw * 1.5, hw * 3 + 3, k.d)); h = lerp(Math.min(h, k.y - depth), h, sstep(hw * 0.55, hw * 1.12, k.d)); } }
@@ -70,6 +82,16 @@ export function height(x: number, z: number) {
 // ---------- inner / outer terrain ----------
 export const INNER = { cx: -25, cz: -50, size: 384, seg: 384 }; export const OUTER = { cx: 0, cz: -40, size: 2700, seg: 360 };
 export const outerHeight = (x: number, z: number) => { const e = INNER.size / 2 - Math.max(Math.abs(x - INNER.cx), Math.abs(z - INNER.cz)); return height(x, z) - 14 * sstep(2, 22, e) - 40 * sstep(24, 60, e); };
+/** erosion noise after Clay John: stripes that run down the slope (gx, gz), so octave after octave cuts branching gullies. Returns height -1..1 */
+function gully(px: number, pz: number, dx: number, dz: number) { const ix = Math.floor(px), iz = Math.floor(pz), fx = px - ix, fz = pz - iz; let v = 0, w = 0; for (let i = -1; i <= 2; i++) for (let j = -1; j <= 2; j++) { const ax = fx - i - (h2(ix + i, iz + j, 61) - 0.5), az = fz - j - (h2(ix + i, iz + j, 62) - 0.5), k = Math.exp(-2 * (ax * ax + az * az)); v += Math.cos((ax * dx + az * dz) * 6.2832) * k; w += k; } return v / w; }
+/** the outer valley on its own grid, with the two widest orders of gullies cut into every mountain face (massif.ts adds the finer ones in its baked relief) */
+export function farGrid() {
+  const n = OUTER.seg + 1, q = OUTER.size / OUTER.seg, x0 = OUTER.cx - OUTER.size / 2, z0 = OUTER.cz - OUTER.size / 2, H = new Float32Array(n * n), O = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) H[j * n + i] = outerHeight(x0 + i * q, z0 + j * q);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, y = H[k], x = x0 + i * q, z = z0 + j * q; O[k] = y; if (i < 2 || j < 2 || i > n - 3 || j > n - 3 || y < 14) continue; const r = Math.hypot(x, z + 40); if (r < 250) continue; const gx = (H[k + 2] - H[k - 2]) / (4 * q), gz = (H[k + 2 * n] - H[k - 2 * n]) / (4 * q), m = sstep(250, 330, r) * sstep(14, 80, y); const a = gully(x / 118, z / 118, gz * 1.05, -gx * 1.05), b = gully(x / 56 + 9.3, z / 56, gz * 1.1, -gx * 1.1); O[k] = y + m * (a * 9.5 + b * 4.6 - 2); }
+  return { H: O, n, x0, z0, q, at: (x: number, z: number) => O[clamp(Math.round((z - z0) / q), 0, n - 1) * n + clamp(Math.round((x - x0) / q), 0, n - 1)] };
+}
+/** share of the ground under trees on the slopes round the lake: masses with ragged edges, glades, thinning towards the tree line */
+export function cover(x: number, z: number, y: number) { const n = fbm(x * 0.0105 + 1.7, z * 0.0105, 3, 5) * 1.5 + fbm(x * 0.043, z * 0.043, 2, 8) * 0.55; const north = sstep(-96, -130, z) * sstep(-70, -20, x); return sstep(-0.22 - 0.16 * north, 0.2 - 0.16 * north, n + 0.12 - 1.5 * sstep(46, 92, y + fbm(x * 0.03, z * 0.03, 2, 8) * 46)); }
 // ---------- decks ----------
 export const PIER = { x: 6, z0: -8.2, z1: -31, w: 1.9, head: 5.2, headD: 3.2, y: 0.62 };
 export const BRIDGE = { x: -93, z: -90.5, len: 13, w: 1.5, yaw: -0.415, y: 2.1, rise: 0.55 };
