@@ -74,5 +74,6 @@ export class Player implements PlayerView {
   }
   /** how far the view has moved from the walking camera to the eye. The blend itself runs late on purpose: whoever watches it (the body that disappears, the frame that appears) then acts when the view is really there */
   easeAim() { const t = Math.pow(this.aimBlend, 1 / RAISE); return t * t * t * (t * (t * 6 - 15) + 10); }
+  /** corrects the view without counting as a swing of the camera */ nudge(y: number, p: number) { const q = Math.max(-1.45, Math.min(1.45, this.pitch + p)); this.yaw += y; this.py += y; this.pp += q - this.pitch; this.pitch = q; }
   teleport(x: number, z: number, yaw: number, pitch = 0, stage?: StageInstance) { this.position.set(x, stage ? stage.groundHeight(x, z) : 0, z); this.yaw = this.bodyYaw = this.py = yaw; this.pitch = this.pp = pitch; this.vel.set(0, 0, 0); this.panVel.set(0, 0); this.turn = this.bodyV = this.bodyTurn = 0; this.lift = this.hold = this.holdS = 0; this.snap = true; this.rise = -1e9; this.slipT = this.push = 0; }
 }

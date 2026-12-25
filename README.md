@@ -44,7 +44,8 @@ Photos and progress stay in your browser. Nothing is uploaded.
 | `W` `A` `S` `D`, mouse | Walk and look |
 | Two-finger swipe, or arrow keys | Look around without a mouse |
 | Right click or `F` | Raise or lower the camera (`Esc` also lowers it) |
-| Click | Take the picture |
+| Click | Take a picture, also while walking: the camera comes up by itself |
+| Hold the click | While walking: aim first, let go to take the picture (`F` cancels) |
 | `Tab` | Camera settings you can click, with the camera raised |
 | `Shift` | Lock focus on a person and follow them; again to let go |
 | `Q` `E` / `Z` `X` / `T` `Y` | Aperture / shutter speed / ISO |
@@ -80,6 +81,7 @@ The tests drive the installed Google Chrome and need the dev server running.
 | `node tests/fps.mjs all` | Frame rate and loading time |
 | `node tests/leak.mjs street` | Memory after repeated visits |
 | `node tests/task.mjs` | Mission guidance: tick lists, lens warnings, comparing photos |
+| `node tests/quick.mjs` | One click from walking to picture, and holding the click to aim |
 | `node tests/finder.mjs` | Simple and full viewfinder, also on phones |
 | `node tests/ease.mjs` | Climbing, lens swap, blur help, football cues, too early or too late |
 | `node tests/heading.mjs` | Walking: turning, sidestepping, finding a way round |
