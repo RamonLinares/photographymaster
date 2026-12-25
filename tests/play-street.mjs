@@ -18,7 +18,7 @@ const SPEC = {
   careless: [
     { name: 'c1-candid-far', id: 'street-candid', stand: [-20, 28], on: 'cook', lens: 'aurelle-24-70', focal: 70 },
     { name: 'c2-layers-empty', id: 'street-layers', stand: [7.3, 6], at: [-2, 1.5, -2], until: "g.subjects.filter(s => s.tags.includes('crossing')).length === 0", lens: 'brevik-28' },
-    { name: 'c3-puddle-standing', id: 'street-puddle', stand: [-51.4, 20.9], at: [-51.2, .15, 17], lens: 'brevik-35' },
+    { name: 'c3-puddle-from-above', id: 'street-puddle', stand: [-51.2, 17.6], at: [-51.2, .15, 17], lens: 'brevik-35' },
     { name: 'c4-silhouette-auto', id: 'street-silhouette', stand: [-49.5, 28.4], on: 'umbrella-a', wait: { id: 'umbrella-a', name: 'pause_in_the_light', min: .8 }, lens: 'velmora-50' },
     { name: 'c5-neon-reading', id: 'street-neon', stand: [-22.6, 28.1], on: 'reader', wait: { id: 'reader', name: 'reading', min: .3 }, lens: 'velmora-50', ap: 1.8 },
     { name: 'c6-geometry-early', id: 'street-geometry', stand: [14.6, 52], at: [14.2, 2.2, 40], until: "Math.abs(find('figure').root.position.z - 40) > 5", lens: 'brevik-35' },

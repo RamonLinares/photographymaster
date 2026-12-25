@@ -1,21 +1,21 @@
 /** The wet street. One water model in world space runs through asphalt, paving, kerbs, paint and iron: damp stone, a running film, then standing water, without a hard edge anywhere.
  *  Every lamp, window and neon has its light on the ground baked into one plan picture, and the mirrored scene is smeared towards the viewer the way real wet asphalt does it. */
 import * as THREE from 'three'; import type { LampAnchor } from './world'; import type { Rng } from '../../core/rng'; import { materialTextures, wetReflection, makeTexture, heightToNormal } from '../../kits/materials'; import { macroTexture } from '../../kits/arch/texgen'; import { layered } from '../../kits/layer'; import { POLAR } from '../../core/shaders';
-import { ALLEY, ARC, AX, BX, BZ, CZ, KERB, PLAZA, V } from './util';
+import { ALLEY, ARC, AX, BX, BZ, CZ, KERB, PLAZA, V } from './util'; import { PUDDLES } from './mirror';
 /** plan picture: 160 x 200 m */ const BOX = { x: -86, z: -100, w: 160, d: 200, W: 512, H: 640 };
-const U = { gLit: { value: null as THREE.Texture | null }, gBox: { value: new THREE.Vector4(BOX.x, BOX.z, 1 / BOX.w, 1 / BOX.d) }, gPud: { value: new THREE.Vector4(-51.2, 17, 2.7, 1.75) }, gTime: { value: 0 }, gMac: { value: null as THREE.Texture | null }, gPol: POLAR };
+const U = { gLit: { value: null as THREE.Texture | null }, gBox: { value: new THREE.Vector4(BOX.x, BOX.z, 1 / BOX.w, 1 / BOX.d) }, gPud: { value: PUDDLES.map(q => new THREE.Vector4(q.x, q.z, q.rx, q.rz)) }, gTime: { value: 0 }, gMac: { value: null as THREE.Texture | null }, gPol: POLAR };
 const PARS = /* glsl */`
-varying vec3 vKW;uniform sampler2D gMac,gLit,kRT;uniform mat4 kRM;uniform vec4 kRP,gBox,gPud;uniform float gTime,gPol,gWet;
-float gFill=0.,gPool=0.,gGut=0.;vec2 gRip=vec2(0.);
+varying vec3 vKW;uniform sampler2D gMac,gLit,kRT;uniform mat4 kRM;uniform vec4 kRP,gBox,gPud[${PUDDLES.length}];uniform float gTime,gPol,gWet;
+float gFill=0.,gPool=0.,gGut=0.,gDeep=0.;vec2 gRip=vec2(0.);
 float gH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 /* rings of falling drops: one drop at a time in every cell */
 vec2 gRing(vec2 p,float s,float k){vec2 q=p*s,c=floor(q),f=q-c;float h=gH(c+k),t=gTime*(.9+.5*h)+h*9.,i=floor(t);t-=i;vec2 o=vec2(gH(c+i*.37+k),gH(c-i*.61+k+7.))*.44+.28;vec2 d=f-o;float r=length(d)+1e-3,R=t*.30,w=sin((r-R)*74.)*smoothstep(.085,.0,abs(r-R))*(1.-t)*(1.-t)*smoothstep(.0,.05,t);return d/r*w;}
 void gWater(float micro){vec2 p=vKW.xz;vec3 a=texture2D(gMac,p*vec2(.071,.083)+.13).rgb,b=texture2D(gMac,p*.27+.57).rgb;float dk=max(${AX.toFixed(1)}-abs(p.x),${CZ.toFixed(1)}-abs(p.y));
  float lv=(a.g-.5)*1.65+(b.r-.5)*.62+gWet;gGut=dk>-.02?smoothstep(1.25,.06,dk+(b.g-.5)*.5):0.;lv+=gGut*.62;
  /* ruts where the wheels run */ if(dk>.4){float l=abs(p.x)<${AX.toFixed(1)}&&abs(p.y)>${(CZ + 5).toFixed(1)}?abs(abs(abs(p.x)-3.31)-1.64):9.;lv+=.13*smoothstep(.45,.0,abs(l-.78));}
- vec2 e=(p-gPud.xy)/gPud.zw;lv+=1.5*smoothstep(1.42,.60,length(e)+(b.g-.5)*.55);
+ /* the puddles: a shore with an uneven edge, and water deep enough to hide the stones */ float pe=9.;for(int i=0;i<${PUDDLES.length};i++){pe=min(pe,length((p-gPud[i].xy)/gPud[i].zw));}lv+=1.5*smoothstep(1.42,.60,pe+(b.g-.5)*.55);gDeep=smoothstep(1.10,.90,pe+(b.g-.5)*.34+(a.r-.5)*.3-micro*.12);
  gFill=smoothstep(-.95,-.02,lv-micro*.5);gPool=smoothstep(-.13,.30,lv-micro*.62);
- float dv=distance(cameraPosition,vKW),k=smoothstep(17.,5.,dv)*(.10+.90*gPool);if(k>.01){gRip=(gRing(p,3.1,0.)+gRing(p+5.3,4.7,3.)*.8+gRing(p*1.03+11.,2.1,8.)*.9)*k*.17;}
+ float dv=distance(cameraPosition,vKW),k=smoothstep(17.,5.,dv)*(.10+.90*gPool);if(k>.01){gRip=(gRing(p,3.1,0.)+gRing(p+5.3,4.7,3.)*.8+gRing(p*1.03+11.,2.1,8.)*.9)*k*mix(.17,.075,gDeep);}
  /* water running along the kerb */ if(gGut>.05){bool ew=${CZ.toFixed(1)}-abs(p.y)>${AX.toFixed(1)}-abs(p.x);vec2 q=ew?p.yx:p;float n1=texture2D(gMac,vec2(q.x*1.9,q.y*.55-gTime*.21)).g,n2=texture2D(gMac,vec2(q.x*1.9+.03,q.y*.55-gTime*.21)).g,n3=texture2D(gMac,vec2(q.x*1.9,q.y*.55+.03-gTime*.21)).g;vec2 g=vec2(n1-n2,n1-n3)*.55*gGut*smoothstep(26.,8.,dv);gRip+=ew?g.yx:g;}}
 float gIGN(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 vec2 gUv(vec3 q){vec4 r=kRM*vec4(q,1.);return r.xy/max(r.w,1e-3);}
@@ -32,7 +32,7 @@ const LIGHT = /* glsl */`
  reflectedLight.directDiffuse+=texture2D(gLit,(vKW.xz-gBox.xy)*gBox.zw).rgb*material.diffuseColor*.31831;
  if(kRP.y>.5&&abs(vKW.y-kRP.x)<.4&&N.y>.35){float ct=clamp(-dot(e,normalize(mix(vec3(0.,1.,0.),N,.35))),0.,1.);
   /* relief that is too small to see from far away still spreads the light */ float a=mix(mix(.28,G_SMEAR,gFill),.004,gPool)+mix(.10,.015,gPool)*smoothstep(3.,26.,dv);
-  float F=mix(.046,1.,pow(1.-ct,4.7))*mix(.40,1.25,gFill)*mix(.92,.84,gPool)*(1.-.75*gPol);reflectedLight.indirectSpecular=gMirror(N,e,dv,a)*F;}
+  float F=mix(.046,1.,pow(1.-ct,4.7))*mix(.40,1.25,gFill)*mix(.92,.84,gPool)*(1.-.75*gPol);F=mix(F,min(1.,F*1.55+.11)*(1.-.75*gPol),gDeep);a=mix(a,.0025,gDeep);reflectedLight.indirectSpecular=gMirror(N,e,dv,a)*F;}
 }`;
 type Std = THREE.MeshStandardMaterial;
 /** adds the water, the baked light and the long reflections to a standard material. proj 'world': pattern laid out over the whole town */
@@ -65,11 +65,11 @@ vec4 gTex(sampler2D s){
 #if defined(USE_ROUGHNESSMAP) && !defined(G_IRON)
  gMic=texelRoughness.b-gT.w;
 #endif
- gWater(gMic);diffuseColor.rgb*=mix(1.,G_DARK,gFill)*mix(1.,.86,gPool);roughnessFactor=mix(mix(.62,.27,gFill),.05,gPool);`).replace('#include <metalnessmap_fragment>', T(C.metalnessmap_fragment)).replace('#include <normal_fragment_begin>', C.normal_fragment_begin.replace(/vNormalMapUv/g, 'kUv')).replace('#include <normal_fragment_maps>', `${T(C.normal_fragment_maps).replace(/vNormalMapUv/g, 'kUv')}
- normal=normalize(mix(normal,nonPerturbedNormal,max(gPool*.99,gFill*.72)));normal=normalize(normal+(viewMatrix*vec4(gRip.x,0.,gRip.y,0.)).xyz);`)
-      /* lamps are in the plan picture; the moving point lights only add their glints here */ .replace('#include <lights_fragment_begin>', C.lights_fragment_begin.replace('#if ( NUM_SPOT_LIGHTS > 0 )', 'reflectedLight.directDiffuse*=0.;reflectedLight.directSpecular*=.45;\n#if ( NUM_SPOT_LIGHTS > 0 )')).replace('#include <aomap_fragment>', T(C.aomap_fragment)).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LIGHT}`);
+ gWater(gMic);diffuseColor.rgb*=mix(1.,G_DARK,gFill)*mix(1.,.86,gPool)*mix(1.,.10,gDeep);gPool=max(gPool,gDeep);gFill=max(gFill,gDeep);roughnessFactor=mix(mix(.62,.27,gFill),.05,gPool);`).replace('#include <metalnessmap_fragment>', T(C.metalnessmap_fragment)).replace('#include <normal_fragment_begin>', C.normal_fragment_begin.replace(/vNormalMapUv/g, 'kUv')).replace('#include <normal_fragment_maps>', `${T(C.normal_fragment_maps).replace(/vNormalMapUv/g, 'kUv')}
+ normal=normalize(mix(normal,nonPerturbedNormal,max(max(gPool*.99,gDeep),gFill*.72)));normal=normalize(normal+(viewMatrix*vec4(gRip.x,0.,gRip.y,0.)).xyz);`)
+      /* lamps are in the plan picture; the moving point lights only add their glints here */ .replace('#include <lights_fragment_begin>', C.lights_fragment_begin.replace('#if ( NUM_SPOT_LIGHTS > 0 )', 'reflectedLight.directDiffuse*=0.;reflectedLight.directSpecular*=.45;\n#if ( NUM_SPOT_LIGHTS > 0 )')).replace('#include <aomap_fragment>', T(C.aomap_fragment).replace('* aoMapIntensity', '* aoMapIntensity * ( 1. - .85 * gDeep )')).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LIGHT}`);
     sh.fragmentShader = f; };
-  m.customProgramCacheKey = () => 'gw5' + o.key + !!o.paint + JSON.stringify(m.defines); return m;
+  m.customProgramCacheKey = () => 'gw7' + o.key + !!o.paint + JSON.stringify(m.defines); return m;
 }
 const made = new Map<string, Std>();
 /** the wet twin of a kit surface */

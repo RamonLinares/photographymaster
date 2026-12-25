@@ -38,7 +38,7 @@ const VERB: Record<string, string> = { is: 'are', was: 'were', has: 'have', does
 /** subjects that come in the plural: "paper lanterns", "daisies by the path" */
 export const plural = (n: string) => { const w = n.split(/,| (?:by|on|in|at|from|with|under|of|over|across|reading|plating)\b/)[0].trim(); return /s$/.test(w) && !/(ss|us|is|’s|'s)$/.test(w); };
 /** a subject's label as it reads after "the" */
-export const noun = (label: string) => { if (/^(The )?[A-Z][a-z’']+( [A-Z][a-z’']+)+$/.test(label)) return label.replace(/^The /, ''); /* a name of its own keeps its capitals */ const l = label.toLowerCase(), t = /, the (.+)$/.exec(l); return t ? t[1] : l === 'waiting for the bus' ? 'person at the bus stop' : l.replace(/^the /, ''); };
+export const noun = (label: string) => { if (/^[A-Z][a-z’']+ [A-Z][a-z]+ [a-z]/.test(label) || /^(The )?[A-Z][a-z’']+( [A-Z][a-z’']+)+$/.test(label)) return label.replace(/^The /, ''); /* a name of its own keeps its capitals */ const l = label.toLowerCase(), t = /, the (.+)$/.exec(l); return t ? t[1] : l === 'waiting for the bus' ? 'person at the bus stop' : l.replace(/^the /, ''); };
 /** actions named by a verb */
 export const nounOf = (a: string) => ({ celebrate: 'celebration', photograph: 'shot', present: 'presentation', laugh: 'laugh', 'burst into flight': 'burst into flight', 'step into the light': 'step into the light' } as Record<string, string>)[a] ?? a;
 /** repairs sentences put together from labels: "the the falls is" becomes "the falls are" */
