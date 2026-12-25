@@ -46,7 +46,7 @@ Photos and progress stay in your browser. Nothing is uploaded.
 | Right click or `F` | Raise or lower the camera (`Esc` also lowers it) |
 | Click | Take a picture, also while walking: the camera comes up by itself |
 | Hold the click | While walking: aim first, let go to take the picture (`F` cancels) |
-| `Tab` | Camera settings you can click, with the camera raised |
+| `Tab` | Help choosing settings, with buttons you can click |
 | `Shift` | Lock focus on a person and follow them; again to let go |
 | `Q` `E` / `Z` `X` / `T` `Y` | Aperture / shutter speed / ISO |
 | `7` / `8` / `9` / `L` | Tripod / ND filter / polarizer / flash |
