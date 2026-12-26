@@ -10,8 +10,8 @@ export const FB = ['fa*', 'fb*', 'fc*', 'fd*', 'ff*'], HB = ['ha*', 'hb*', 'hc*'
 export const names = (p: string, n: number) => Array.from({ length: n }, (_, i) => p + i);
 /** hoofed lying (sternal) / cat sphinx / columnar */
 export const LEGS: Record<'hoof' | 'paw' | 'column' | 'hare', LegDef[]> = {
-  hoof: [{ bones: FB, flex: [-0.55, 1.1, -0.35], fold: [0.0, 0.55, -1.75], rest: [30, -50, 82, -100, -95] }, { bones: HB, flex: [-1, 1.05], fold: [-0.75, 0.7], rest: [62, -78, 84, 80] }],
-  paw: [{ bones: FB, flex: [-0.6, 1.1, -0.2], fold: [-0.1, 0.8, -1.1], rest: [45, -50, 78, 84, 90] }, { bones: HB, flex: [-1, 1], fold: [-0.8, 0.75], rest: [72, -72, 84, 90] }],
+  hoof: [{ bones: FB, flex: [-0.55, 1.1, -0.35], fold: [0.0, 0.55, -1.75], rest: [30, -50, 82, -100, -95] }, { bones: HB, flex: [-1, 1.05], fold: [-0.75, 0.7], rest: [62, -68, 84, 80] }],
+  paw: [{ bones: FB, flex: [-0.6, 1.1, -0.2], fold: [-0.1, 0.8, -1.1], rest: [45, -50, 78, 84, 90] }, { bones: HB, flex: [-1, 1], fold: [-0.8, 0.75], rest: [66, -61, 84, 90] }],
   column: [{ bones: FB, flex: [-0.45, 0.9, -0.3], fold: [0, 0.35, -1.0] }, { bones: HB, flex: [-0.8, 0.7], fold: [-0.75, 0.4] }],
   hare: [{ bones: FB, flex: [-0.7, 1.2, -0.3], fold: [-0.1, 0.7, -0.8], rest: [20, -50, 60, 70, 88] }, { bones: HB, flex: [-1, 1], fold: [-0.5, 0.5], rest: [70, -85, 84, 88] }],
 };
