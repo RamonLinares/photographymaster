@@ -148,7 +148,7 @@ export class Sculpt {
     for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
       const q = k * sz + j * sy + i; let m = 0; for (let c = 0; c < 8; c++) { c8[c] = D[q + off[c]]; if (c8[c] < 0) m |= 1 << c; } if (m === 0 || m === 255) continue;
       const cx = ox + (i + 0.5) * h, cy = oy + (j + 0.5) * h, cz = oz + (k + 0.5) * h; if (b.limited && (cy < b.y0 - h || cy > b.y1 + h || cz < b.z0 - h || cz > b.z1 + h || cx > b.x1 + h)) continue;
-      let skip = false; for (const f of finer) { const g = h * 0.9; if (cx < f.x1 - (f.limited ? g : -9) && cy > f.y0 + g && cy < f.y1 - g && cz > f.z0 + g && cz < f.z1 - g) skip = true; } if (skip) continue;
+      let skip = false; for (const f of finer) { const g = h * 0.9, gz = h * (this.lod > 1 ? 1.5 : 0.9); /* far versions: a wider overlap at the back end (the neck), or a slit opens between coarse and fine cells */ if (cx < f.x1 - (f.limited ? g : -9) && cy > f.y0 + g && cy < f.y1 - g && cz > f.z0 + g && cz < f.z1 - gz) skip = true; } if (skip) continue;
       let X = 0, Y = 0, Z = 0, n = 0; for (let e = 0; e < 24; e += 2) { const a = E[e], d = E[e + 1]; if (((m >> a) & 1) === ((m >> d) & 1)) continue; const t = c8[a] / (c8[a] - c8[d]); X += (a & 1) + ((d & 1) - (a & 1)) * t; Y += ((a >> 1) & 1) + (((d >> 1) & 1) - ((a >> 1) & 1)) * t; Z += (a >> 2) + ((d >> 2) - (a >> 2)) * t; n++; }
       cell[q] = vx.length / 3; vx.push(i === 0 ? 0 : ox + (i + X / n) * h, oy + (j + Y / n) * h, oz + (k + Z / n) * h);
     }

@@ -107,7 +107,7 @@ else { // small contour feathers on bird bodies: overlapping scallop rows along 
  vec2 g=vPat.xy; float row=floor(g.y); vec2 c=vec2(fract(g.x+mod(row,2.)*.5)-.5,fract(g.y)); float d=length(vec2(c.x*1.25,c.y-.05)); float f=clamp(1.-length(fwidth(g))*1.6,0.,1.); float rim_=smoothstep(.45,.75,d); float st=lic(P,fl,uHair.x); diffuseColor.rgb*=1.+f*vPat.w*((.12-.34*rim_)+(st-.5)*.7)+(1.-f)*0.+(nB.r-.5)*.12; gH+=f*vPat.w*(1.-rim_)*.0012*uHair.z+(st-.5)*.0008*f*uHair.z; gHair*=.7;
 }
 #endif
-if(uWr.w>.001&&vMisc.z<.5){ /* snarl: skin folds up both sides of the nose */ vec3 q=vec3(abs(P.x),P.y-uWr.y,-P.z-uWr.x)/uWr.z; float m=smoothstep(.13,.17,q.z)*smoothstep(.31,.27,q.z)*smoothstep(-.075,-.035,q.y)*uWr.w; float ph=(q.z*1.0-q.x*.9+q.y*.35)*46.+(nB.r-.5)*1.6; float rg=pow(.5+.5*cos(ph*3.1416),2.5); gH-=m*rg*.0042*uWr.z; diffuseColor.rgb*=1.-.45*m*rg; }
+if(uWr.w>.001&&vMisc.z<.5){ /* snarl: skin folds up both sides of the nose */ vec3 q=vec3(abs(P.x),P.y-uWr.y,-P.z-uWr.x)/uWr.z; float m=smoothstep(.13,.17,q.z)*smoothstep(.31,.27,q.z)*smoothstep(-.075,-.035,q.y)*uWr.w; float ph=(q.z*1.0-q.x*.9+q.y*.35)*46.+(nB.r-.5)*1.6; float rg=pow(.5+.5*cos(ph*3.1416),2.5); gH-=m*rg*.0042*uWr.z; diffuseColor.rgb*=1.-.2*m*rg; }
 #ifdef INKS
 if(vMisc.z<.5&&P.z<uInkZ){ vec3 q=vec3(abs(P.x),P.yz); for(int i=0;i<INKS;i++){ vec3 a=uInkA[i].xyz,b=uInkB[i].xyz-a; float t=clamp(dot(q-a,b)/max(dot(b,b),1e-8),0.,1.); float d=length(q-a-b*t), r=uInkA[i].w*(1.-.45*t); float s_=max(uInkS[i],px*.8); float m=(1.-smoothstep(r-s_,r+s_,d))*uInkC[i].w; diffuseColor.rgb=mix(diffuseColor.rgb,uInkC[i].rgb,m); gH-=m*uInkB[i].w; gHair*=1.-m*.6; } }
 #endif
